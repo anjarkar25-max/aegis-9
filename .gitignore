@@ -1,0 +1,25 @@
+﻿# Secrets & local env
+.env
+.env.*
+
+# Never commit raw GRID feeds
+*.zst
+*.jsonl
+data/cache/
+
+# Python & Node
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+frontend/.next/
+
+# Keep .idea/, .junie/, and .air/ committed as JetBrains proof; ignore personal workspace noise
+.idea/workspace.xml
+.idea/usage.statistics.xml
+.idea/shelf/
+
+meta/*.csv
+val/
+lol/
+val-ability-supplements/
