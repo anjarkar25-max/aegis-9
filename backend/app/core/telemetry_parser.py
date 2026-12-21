@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Literal
 
@@ -25,6 +26,7 @@ class RoundTelemetry(BaseModel):
     economy_tiers: dict[str, str] = Field(default_factory=dict)
     winner: str | None = None
     clock: str | None = None
+    started_at: str | None = None
 
 
 class KillEvent(BaseModel):
@@ -35,8 +37,12 @@ class KillEvent(BaseModel):
     round_number: int | None = None
     killer: str
     victim: str
+    killer_team: str | None = None
+    victim_team: str | None = None
     weapon_name: str | None = None
     is_sniper: bool = False
+    is_opening_duel: bool = False
+    clock_seconds: float | None = None
     killer_coordinates: tuple[float, float] | None = None
     victim_coordinates: tuple[float, float] | None = None
 
@@ -49,7 +55,10 @@ class AbilityCastEvent(BaseModel):
     ability_name: str
     agent: str | None = None
     player: str
+    team: str | None = None
+    side: str | None = None
     round_number: int | None = None
+    clock_seconds: float | None = None
     cast_position: tuple[float, float] | None = None
     cast_position_3d: dict[str, float] | None = None
     aim_vector: dict[str, float] | None = None
@@ -394,6 +403,42 @@ def _clock_text(game_state: dict[str, Any]) -> str | None:
     return None
 
 
+def _elapsed_seconds(started_at: str | None, occurred_at: str | None) -> float | None:
+    if not started_at or not occurred_at:
+        return None
+    try:
+        start = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
+        current = datetime.fromisoformat(occurred_at.replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return max(0.0, (current - start).total_seconds())
+
+
+def _player_team(resource: dict[str, Any], teams_by_id: dict[str, str]) -> str | None:
+    state = resource.get("state", {})
+    team_id = state.get("teamId") if isinstance(state, dict) else None
+    return teams_by_id.get(str(team_id)) if team_id is not None else None
+
+
+def _team_loadout_value(team: dict[str, Any]) -> float | None:
+    players = team.get("players")
+    if isinstance(players, list):
+        values = []
+        for player in players:
+            if not isinstance(player, dict):
+                continue
+            try:
+                values.append(float(player["loadoutValue"]))
+            except (KeyError, TypeError, ValueError):
+                continue
+        if values:
+            return sum(values) / len(values)
+    game_stats = team.get("game", {})
+    if isinstance(game_stats, dict) and game_stats.get("loadoutValue") is not None:
+        return game_stats.get("loadoutValue")
+    return team.get("loadoutValue")
+
+
 def _agent_from_state(value: Any, player_id: str | None, player_name: str) -> str | None:
     if isinstance(value, dict):
         candidate_id = value.get("id")
@@ -427,6 +472,9 @@ def _ability_cast(
     map_name: str | None,
     round_number: int | None,
     series_state: dict[str, Any] | None,
+    team: str | None = None,
+    side: str | None = None,
+    clock_seconds: float | None = None,
 ) -> AbilityCastEvent | None:
     actor = _resource(event, "actor")
     actor_state = actor.get("state", {})
@@ -503,9 +551,11 @@ def _ability_cast(
         game_id=game_id,
         map_name=map_name,
         ability_name=str(ability_name),
-        agent=agent,
         player=str(player_name),
+        team=team,
+        side=side,
         round_number=round_number,
+        clock_seconds=clock_seconds,
         cast_position=cast_position,
         cast_position_3d=position_3d or None,
         aim_vector=aim,
@@ -576,10 +626,17 @@ def parse_series_events(
         if session_state is not None:
             latest_state = session_state
         active = _active_events(session)
+        clock_feed_supported = any("gameclock" in _event_type(event).casefold() for event, _ in active)
         current_game_id: str | None = None
         current_map: str | None = None
         current_round_number: int | None = None
         current_round: RoundTelemetry | None = None
+        current_round_started_at: str | None = None
+        teams_by_id: dict[str, str] = {}
+        sides_by_team: dict[str, str] = {}
+        rounds_with_kills: set[tuple[str | None, str | None, int | None]] = set()
+        live_round_clock = False
+        current_round_clock_seconds: float | None = None
 
         for event, occurred_at in active:
             event_type = _event_type(event)
@@ -590,10 +647,47 @@ def parse_series_events(
             event_map = _map_name(game_state.get("map"))
             target_state = _resource_state(event, "target")
 
+            for team in _team_states(game_state):
+                if team.get("id") is not None and team.get("name") is not None:
+                    team_name = str(team["name"])
+                    teams_by_id[str(team["id"])] = team_name
+                    if team.get("side") is not None:
+                        raw_side = str(team["side"]).casefold()
+                        sides_by_team[team_name] = {
+                            "attacker": "attack",
+                            "attack": "attack",
+                            "defender": "defense",
+                            "defense": "defense",
+                        }.get(raw_side, raw_side)
+
+            if "gameclock" in event_type.casefold():
+                clock = _resource_state(event, "actor").get("clock")
+                if isinstance(clock, dict) and isinstance(clock.get("currentSeconds"), (int, float)):
+                    current_seconds = float(clock["currentSeconds"])
+                    if clock.get("ticksBackwards") is True and current_seconds >= 100.0:
+                        live_round_clock = True
+                    if live_round_clock:
+                        current_round_clock_seconds = (
+                            max(0.0, 100.0 - current_seconds)
+                            if clock.get("ticksBackwards") is True
+                            else max(0.0, current_seconds)
+                        )
+
+            event_clock_seconds = (
+                current_round_clock_seconds
+                if clock_feed_supported
+                else _elapsed_seconds(current_round_started_at, occurred_at)
+            )
+
             if event_type == "series-started-game":
                 current_game_id = _game_identifier(event, current_game_id)
                 current_round_number = None
                 current_round = None
+                current_round_started_at = None
+                live_round_clock = False
+                current_round_clock_seconds = None
+                teams_by_id.clear()
+                sides_by_team.clear()
                 if event_map is not None:
                     current_map = event_map
                     if event_map not in maps_seen:
@@ -604,14 +698,25 @@ def parse_series_events(
                     current_game_id = event_game_id
                     current_round_number = None
                     current_round = None
+                    current_round_started_at = None
+                    live_round_clock = False
+                    current_round_clock_seconds = None
+                    rounds_with_kills.clear()
                 if event_map is not None and event_map != current_map:
                     current_map = event_map
                     current_round_number = None
                     current_round = None
+                    current_round_started_at = None
+                    live_round_clock = False
+                    current_round_clock_seconds = None
+                    rounds_with_kills.clear()
                 elif event_map is not None:
                     current_map = event_map
 
             if event_type == "game-started-round":
+                current_round_started_at = occurred_at
+                live_round_clock = False
+                current_round_clock_seconds = None
                 sequence = target_state.get("sequenceNumber")
                 try:
                     current_round_number = int(sequence)
@@ -625,9 +730,9 @@ def parse_series_events(
                 economy = {}
                 for team in teams:
                     team_name = team.get("name")
-                    game_stats = team.get("game", {})
-                    if team_name is not None and isinstance(game_stats, dict):
-                        economy[str(team_name)] = _economy_tier(game_stats.get("loadoutValue"))
+                    loadout_value = _team_loadout_value(team)
+                    if team_name is not None:
+                        economy[str(team_name)] = _economy_tier(loadout_value)
                 current_round = RoundTelemetry(
                     game_id=current_game_id,
                     round_number=current_round_number,
@@ -636,8 +741,13 @@ def parse_series_events(
                     defending_team=defense_team,
                     economy_tiers=economy,
                     clock=_clock_text(game_state),
+                    started_at=occurred_at,
                 )
                 rounds[(current_game_id, current_round_number)] = current_round
+
+            if event_type == "round-ended-freezetime":
+                live_round_clock = True
+                current_round_clock_seconds = None
 
             if event_type == "team-won-round":
                 round_state = target_state
@@ -672,6 +782,11 @@ def parse_series_events(
                 victim = victim_state.get("name") or victim_resource.get("id")
                 if killer is not None and victim is not None:
                     weapon = _weapon_name(event)
+                    killer_team = _player_team(killer_resource, teams_by_id)
+                    victim_team = _player_team(victim_resource, teams_by_id)
+                    round_key = (current_game_id, current_map, current_round_number)
+                    opening_duel = current_round_number is not None and round_key not in rounds_with_kills
+                    rounds_with_kills.add(round_key)
                     kills.append(
                         KillEvent(
                             grid_event_id=str(event.get("id")) if event.get("id") is not None else None,
@@ -681,8 +796,12 @@ def parse_series_events(
                             round_number=current_round_number,
                             killer=str(killer),
                             victim=str(victim),
+                            killer_team=killer_team,
+                            victim_team=victim_team,
                             weapon_name=weapon,
                             is_sniper=bool(weapon and weapon.casefold() in {"operator", "marshal", "outlaw"}),
+                            is_opening_duel=opening_duel,
+                            clock_seconds=event_clock_seconds,
                             killer_coordinates=_position(_player_position(killer_resource)),
                             victim_coordinates=_position(_player_position(victim_resource)),
                         )
@@ -700,6 +819,11 @@ def parse_series_events(
                         current_map,
                         current_round_number,
                         session_state,
+                        team=_player_team(_resource(event, "actor"), teams_by_id),
+                        side=sides_by_team.get(
+                            _player_team(_resource(event, "actor"), teams_by_id) or ""
+                        ),
+                        clock_seconds=event_clock_seconds,
                     )
                     if cast is not None:
                         ability_casts.append(cast)

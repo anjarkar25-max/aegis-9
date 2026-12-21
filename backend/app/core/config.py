@@ -6,6 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     STL_DATA_DIR: Path = Path("../stl-hackathon-2026-grid-starter")
+    STRATOS_DB_PATH: Path = Path("data/cache/stratos.sqlite")
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -17,6 +18,10 @@ class Settings(BaseSettings):
     @property
     def stl_data_dir(self) -> Path:
         return self.STL_DATA_DIR
+
+    @property
+    def stratos_db_path(self) -> Path:
+        return self.STRATOS_DB_PATH
 
 
 @lru_cache(maxsize=1)
