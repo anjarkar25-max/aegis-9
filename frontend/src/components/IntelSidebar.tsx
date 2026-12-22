@@ -147,7 +147,7 @@ export default function IntelSidebar({
         )}
         {!activeProfile && !error && (
           <div className="intel-empty">
-            <span className="empty-crosshair">＋</span>
+            <span className="empty-crosshair">+</span>
             <strong>{loading ? "SYNCING TELEMETRY" : "NO INGESTED SAMPLE"}</strong>
             <span>Connect the FastAPI telemetry store to populate this desk.</span>
           </div>
@@ -184,6 +184,7 @@ export default function IntelSidebar({
                   <strong>Proof rounds:</strong>
                   <RoundEvidenceChips
                     compact
+                    disableCollapse
                     onSelect={onEvidenceSelect}
                     rounds={strat.evidence_rounds}
                   />
@@ -229,7 +230,16 @@ function OperatorIntel({
         <div className="weapon-splits">
           {data.weapon_splits.map((split) => (
             <div className="weapon-row" key={split.weapon}>
-              <span className="weapon-mark" style={{ backgroundColor: split.weapon.toLowerCase() === "marshal" ? "#F59E0B" : split.weapon.toLowerCase() === "outlaw" ? "#FB7185" : "#EF4444" }} />
+              <span
+                className="weapon-mark"
+                style={{
+                  backgroundColor: split.weapon.toLowerCase() === "marshal"
+                    ? "#F59E0B"
+                    : split.weapon.toLowerCase() === "outlaw"
+                      ? "#FB7185"
+                      : "#EF4444",
+                }}
+              />
               <span className="weapon-name">{split.weapon}</span>
               <strong>{split.kills}<small> K</small> / {split.deaths}<small> D</small></strong>
               <span className="weapon-sample">{split.kill_rounds}/{split.sample_rounds} R · {split.sample_matches} M</span>
@@ -238,6 +248,7 @@ function OperatorIntel({
         </div>
         <RoundEvidenceChips
           compact
+          maxVisible={6}
           onSelect={onEvidenceSelect}
           rounds={data.sniper_rates.evidence_rounds}
         />
@@ -255,6 +266,7 @@ function OperatorIntel({
         <SampleLine matches={data.opening_duels.sample_matches} rounds={data.opening_duels.sample_rounds} />
         <RoundEvidenceChips
           compact
+          maxVisible={6}
           onSelect={onEvidenceSelect}
           rounds={data.opening_duels.evidence_rounds}
         />
@@ -263,18 +275,28 @@ function OperatorIntel({
       <section className="intel-section last-section">
         <div className="section-title-row">
           <h3>Danger-zone clusters</h3>
-          <span className="section-index">03</span>
+          <span className="section-index">{String(data.danger_zones.length).padStart(2, "0")}</span>
         </div>
         {data.danger_zones.length === 0 ? (
-          <p className="muted-copy">No sniper cluster met the backend density threshold.</p>
+          <p className="muted-copy">No sniper cluster met the calibrated density threshold.</p>
         ) : data.danger_zones.map((zone, index) => (
           <div className="zone-row" key={`${zone.map_name}-${zone.weapon_name}-${index}`}>
             <div>
-              <strong>{zone.weapon_name ?? "Sniper"} lane</strong>
-              <span>{zone.map_name} · {zone.cluster_rounds}/{zone.sample_rounds} rounds · {zone.sample_matches} matches</span>
+              <strong>
+                {zone.weapon_name ?? "Sniper"} lane
+                {zone.round_win_rate != null && (
+                  <span style={{ color: "#38BDF8", marginLeft: 8, fontSize: 11 }}>
+                    {Math.round(zone.round_win_rate * 100)}% WR
+                  </span>
+                )}
+              </strong>
+              <span>
+                {zone.map_name} · {zone.cluster_rounds}/{zone.sample_rounds} rounds · {zone.cluster_matches}M
+                {zone.small_sample_warning ? " · LOW N" : ""}
+              </span>
             </div>
-            <span className="zone-count">{zone.sample_count}</span>
-            <RoundEvidenceChips compact onSelect={onEvidenceSelect} rounds={zone.evidence_rounds} />
+            <span className="zone-count">{zone.sample_count}K</span>
+            <RoundEvidenceChips compact maxVisible={6} onSelect={onEvidenceSelect} rounds={zone.evidence_rounds} />
           </div>
         ))}
       </section>
@@ -305,7 +327,7 @@ function UtilityIntel({
               <span className="placement-name">{metric.placement_confidence.replaceAll("_", " ")}</span>
               <strong>{metric.casts}</strong>
               <span>{metric.cast_rounds}/{metric.sample_rounds} rounds · {metric.sample_matches} matches</span>
-              <RoundEvidenceChips compact onSelect={onEvidenceSelect} rounds={metric.evidence_rounds} />
+              <RoundEvidenceChips compact maxVisible={6} onSelect={onEvidenceSelect} rounds={metric.evidence_rounds} />
             </div>
           ))}
         </div>
@@ -401,6 +423,7 @@ function CoachIntel({
               </div>
               <RoundEvidenceChips
                 compact
+                maxVisible={6}
                 onSelect={onEvidenceSelect}
                 rounds={strat.evidence_rounds}
               />
@@ -425,7 +448,7 @@ function CoachIntel({
             <span>{row.economy_tier.toUpperCase()}</span>
             <strong>{row.win_rate == null ? "—" : `${(row.win_rate * 100).toFixed(0)}%`}</strong>
             <small>{row.rounds_won}/{row.rounds_decided} rounds · {row.sample_matches} matches</small>
-            <RoundEvidenceChips compact onSelect={onEvidenceSelect} rounds={row.evidence_rounds} />
+            <RoundEvidenceChips compact maxVisible={6} onSelect={onEvidenceSelect} rounds={row.evidence_rounds} />
           </div>
         ))}
       </section>
@@ -435,7 +458,7 @@ function CoachIntel({
           <h3>Brief proof index</h3>
           <span className="section-index">ALL</span>
         </div>
-        <RoundEvidenceChips onSelect={onEvidenceSelect} rounds={data.evidence_rounds} />
+        <RoundEvidenceChips maxVisible={12} onSelect={onEvidenceSelect} rounds={data.evidence_rounds} />
       </section>
     </>
   );

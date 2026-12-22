@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from backend.app.analytics.common import (
@@ -16,6 +17,64 @@ from backend.app.core.store import Store, get_store
 
 
 SNIPERS = ("operator", "marshal", "outlaw")
+SNIPER_CLUSTER_EPS = 0.11
+SNIPER_CLUSTER_MIN_SAMPLES = 2
+
+
+def _extract_winner(row: dict[str, Any]) -> str:
+    for key in ("winner_team", "winning_team", "winner"):
+        value = row.get(key)
+        if value:
+            return str(value).casefold()
+    return ""
+
+
+def _enrich_danger_zones(
+    zones: list[dict[str, Any]],
+    sniper_kills: list[dict[str, Any]],
+    sampled_rounds: list[dict[str, Any]],
+    team: str,
+) -> list[dict[str, Any]]:
+    target = team.casefold()
+    round_win_map: dict[tuple[str, str, int], bool] = {}
+    for row in sampled_rounds:
+        winner = _extract_winner(row)
+        if winner and row.get("round_number") is not None:
+            key = (str(row["series_id"]), str(row["map_name"]), int(row["round_number"]))
+            round_win_map[key] = winner == target
+
+    enriched: list[dict[str, Any]] = []
+    for zone in zones:
+        center_u = float(zone["center"]["u"])
+        center_v = float(zone["center"]["v"])
+        zone_round_keys = {
+            (str(item["series_id"]), str(item["map_name"]), int(item["round_number"]))
+            for item in zone.get("evidence_rounds", [])
+        }
+        dists = [
+            math.hypot(float(row["killer_u"]) - center_u, float(row["killer_v"]) - center_v)
+            for row in sniper_kills
+            if row.get("killer_u") is not None
+            and row.get("killer_v") is not None
+            and (str(row["series_id"]), str(row["map_name"]), int(row["round_number"])) in zone_round_keys
+        ]
+        near_dists = [d for d in dists if d <= SNIPER_CLUSTER_EPS * 1.5]
+        radius_uv = round(max(0.055, min(0.12, (max(near_dists) if near_dists else 0.055) + 0.02)), 4)
+
+        outcomes = [round_win_map[key] for key in zone_round_keys if key in round_win_map]
+        round_win_rate = round(sum(outcomes) / len(outcomes), 4) if outcomes else None
+
+        enriched.append({
+            **zone,
+            "radius_uv": radius_uv,
+            "round_win_rate": round_win_rate,
+            "round_wins": sum(outcomes) if outcomes else None,
+        })
+
+    return sorted(
+        enriched,
+        key=lambda item: (-int(item.get("sample_count", 0)), -int(item.get("cluster_rounds", 0))),
+    )
 
 
 def get_operator_profile(
@@ -135,6 +194,31 @@ def get_operator_profile(
         if all(row.get(key) is not None for key in ("killer_u", "killer_v", "victim_u", "victim_v"))
     ][:250]
 
+    raw_danger_zones = spatial_clusters(
+        sniper_kills,
+        "killer_u",
+        "killer_v",
+        "weapon_name",
+        sample_rounds=sample_rounds,
+        sample_matches=sample_matches,
+        eps=SNIPER_CLUSTER_EPS,
+        min_samples=SNIPER_CLUSTER_MIN_SAMPLES,
+    )
+    if not raw_danger_zones and len(sniper_kills) >= SNIPER_CLUSTER_MIN_SAMPLES:
+        pooled_snipers = [{**row, "weapon_name": "Sniper (Mixed)"} for row in sniper_kills]
+        raw_danger_zones = spatial_clusters(
+            pooled_snipers,
+            "killer_u",
+            "killer_v",
+            "weapon_name",
+            sample_rounds=sample_rounds,
+            sample_matches=sample_matches,
+            eps=SNIPER_CLUSTER_EPS,
+            min_samples=SNIPER_CLUSTER_MIN_SAMPLES,
+        )
+
+    danger_zones = _enrich_danger_zones(raw_danger_zones, sniper_kills, sampled_rounds, team)
+
     return {
         "team": team,
         "filters": {
@@ -167,14 +251,7 @@ def get_operator_profile(
             "small_sample_warning": rigor["small_sample_warning"],
             "evidence_rounds": evidence_rounds(sniper_kills + sniper_deaths),
         },
-        "danger_zones": spatial_clusters(
-            sniper_kills,
-            "killer_u",
-            "killer_v",
-            "weapon_name",
-            sample_rounds=sample_rounds,
-            sample_matches=sample_matches,
-        ),
+        "danger_zones": danger_zones,
         "sightline_vectors": sightlines,
         "evidence_rounds": evidence_rounds(filtered),
     }

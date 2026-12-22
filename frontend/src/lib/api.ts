@@ -110,6 +110,9 @@ export interface SpatialCluster {
   evidence_rounds: RoundEvidence[];
   weapon_name?: string;
   placement_confidence?: PlacementConfidence;
+  radius_uv?: number;
+  round_win_rate?: number | null;
+  round_wins?: number | null;
 }
 
 export interface SightlineVector {
