@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import CommandBar from "@/components/CommandBar";
 import IntelSidebar, { type IntelTab } from "@/components/IntelSidebar";
 import TacticalCanvas from "@/components/TacticalCanvas";
@@ -28,6 +28,49 @@ import {
   type SideFilter,
   type UtilityProfile,
 } from "@/lib/api";
+
+function AnimatedNumber({
+  value,
+  decimals = 0,
+  padZero = false,
+}: {
+  value: number | null | undefined;
+  decimals?: number;
+  padZero?: boolean;
+}) {
+  const [display, setDisplay] = useState<number | null>(value ?? null);
+  const prevRef = useRef<number | null>(value ?? null);
+
+  useEffect(() => {
+    if (value == null) {
+      prevRef.current = null;
+      return;
+    }
+    const startVal = prevRef.current ?? value;
+    const targetVal = value;
+    prevRef.current = targetVal;
+    if (startVal === targetVal) {
+      const id = window.requestAnimationFrame(() => setDisplay(targetVal));
+      return () => window.cancelAnimationFrame(id);
+    }
+    const duration = 320;
+    const started = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - started) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setDisplay(startVal + (targetVal - startVal) * eased);
+      if (t < 1) frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [value]);
+
+  if (value == null || display == null) return <>—</>;
+  if (decimals > 0) return <>{display.toFixed(decimals)}</>;
+  const rounded = Math.round(display);
+  return <>{padZero ? String(rounded).padStart(2, "0") : rounded}</>;
+}
 
 export default function WarRoom() {
   const [teams, setTeams] = useState<string[]>([]);
@@ -410,12 +453,12 @@ export default function WarRoom() {
             <section className="metric-strip" aria-label="Current sample overview">
               <div className="metric-tile primary-metric">
                 <span>OPERATOR SAMPLE</span>
-                <strong>{operatorData?.sample_rounds ?? "—"}<small> ROUNDS</small></strong>
+                <strong><AnimatedNumber value={operatorData?.sample_rounds} /><small> ROUNDS</small></strong>
                 <i>{operatorData?.sample_matches ?? "—"} MATCHES · {operatorData?.confidence_label.replace("_", " ") ?? "NO SAMPLE"}</i>
               </div>
               <div className="metric-tile">
                 <span>SNIPER KILL / DEATH</span>
-                <strong>{operatorData?.sniper_rates.kill_death_ratio == null ? "—" : operatorData.sniper_rates.kill_death_ratio.toFixed(2)}</strong>
+                <strong><AnimatedNumber decimals={2} value={operatorData?.sniper_rates.kill_death_ratio} /></strong>
                 <i>{operatorData?.sniper_rates.kill_rounds ?? "—"}/{operatorData?.sample_rounds ?? "—"} KILL ROUNDS · {operatorData?.sample_matches ?? "—"} MATCHES</i>
               </div>
               <div className="metric-tile">
@@ -425,7 +468,7 @@ export default function WarRoom() {
                     <small style={{ color: "#F59E0B", fontSize: 9, letterSpacing: "0.08em" }}>MAP / SIDE ONLY</small>
                   )}
                 </span>
-                <strong>{utilityData?.cast_count ?? "—"}</strong>
+                <strong><AnimatedNumber value={utilityData?.cast_count} /></strong>
                 <i>{utilityData?.sample_rounds ?? "—"} ROUNDS · {utilityData?.sample_matches ?? "—"} MATCHES</i>
               </div>
               <div className="metric-tile">

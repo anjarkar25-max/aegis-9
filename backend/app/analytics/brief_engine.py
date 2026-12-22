@@ -155,11 +155,30 @@ def get_round_replay(
             kill_counter += 1
             event["kill_index"] = kill_counter
 
+    timing_mode = "clock" if has_valid_clocks else ("occurred_at" if base_ts is not None else "sequence_fallback")
+    if timing_mode == "sequence_fallback":
+        cursor = 2.0
+        for event in timeline:
+            if event["type"] == "economy_setup":
+                event["clock_seconds"] = 0.0
+            elif event["type"] == "round_outcome":
+                continue
+            else:
+                event["clock_seconds"] = round(cursor, 2)
+                cursor += 2.2 if event["type"] == "kill" else 1.4
+        for event in timeline:
+            if event["type"] == "round_outcome":
+                event["clock_seconds"] = round(max(cursor + 1.5, 4.0), 2)
+
     return {
         "series_id": str(series_id),
         "map_name": round_row["map_name"],
         "round_number": round_number,
-        "playback": {"fps": 60, "coordinate_space": "calibrated_minimap_uv"},
+        "playback": {
+            "fps": 60,
+            "coordinate_space": "calibrated_minimap_uv",
+            "timing_mode": timing_mode,
+        },
         "timeline": timeline,
     }
 

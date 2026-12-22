@@ -950,6 +950,44 @@ export default function TacticalCanvas({
         state.matchupData &&
         state.matchupData.map_name.toLowerCase() === selectedMap
       ) {
+        // Animated Matchup Tactical Flow Vectors (Sprint 6B)
+        const dashOffset = -(now * 0.025);
+        const topExploit = state.matchupData.exploit_lanes[0];
+        if (topExploit) {
+          const ex = rect.x + topExploit.center.u * rect.width;
+          const ey = rect.y + topExploit.center.v * rect.height;
+          const sx = rect.x + 0.5 * rect.width;
+          const sy = rect.y + 0.88 * rect.height;
+          context.save();
+          context.globalAlpha = aggAlpha * 0.72;
+          context.strokeStyle = "#10B981";
+          context.lineWidth = 2.2;
+          context.setLineDash([8, 6]);
+          context.lineDashOffset = dashOffset;
+          context.beginPath();
+          context.moveTo(sx, sy);
+          context.quadraticCurveTo((sx + ex) / 2, Math.min(sy, ey) + 28, ex, ey);
+          context.stroke();
+          context.restore();
+        }
+        for (const col of state.matchupData.collision_zones.slice(0, 2)) {
+          const cx = rect.x + col.center.u * rect.width;
+          const cy = rect.y + col.center.v * rect.height;
+          const sx = rect.x + 0.5 * rect.width;
+          const sy = rect.y + 0.88 * rect.height;
+          context.save();
+          context.globalAlpha = aggAlpha * 0.45;
+          context.strokeStyle = "#00AEEF";
+          context.lineWidth = 1.6;
+          context.setLineDash([6, 6]);
+          context.lineDashOffset = dashOffset;
+          context.beginPath();
+          context.moveTo(sx, sy);
+          context.lineTo(cx, cy);
+          context.stroke();
+          context.restore();
+        }
+
         for (const lane of state.matchupData.exploit_lanes.slice(0, 2)) {
           const x = rect.x + lane.center.u * rect.width;
           const y = rect.y + lane.center.v * rect.height;
@@ -1178,7 +1216,7 @@ export default function TacticalCanvas({
               state.aimDirectionIndex,
               eventEvidence(state.replay),
               hits,
-              1,
+              age <= 4 ? 1 : Math.max(0.32, 1 - (age - 4) * 0.14),
               false,
               age,
             );
@@ -1206,7 +1244,7 @@ export default function TacticalCanvas({
               rect,
               eventEvidence(state.replay),
               hits,
-              1,
+              age <= 4.5 ? 1 : Math.max(0.38, 1 - (age - 4.5) * 0.12),
               "replay",
               age,
               event.kill_index ?? fallbackKillIdx,
@@ -1380,6 +1418,20 @@ export default function TacticalCanvas({
         .slice(-5)
         .reverse()
     : [];
+  const visibleReplayEvents = replay ? getVisibleEvents(replay, playhead) : [];
+  const atkTeamName = replaySetup?.type === "economy_setup" ? (replaySetup.attacking_team ?? "ATK") : "ATK";
+  const defTeamName = replaySetup?.type === "economy_setup" ? (replaySetup.defending_team ?? "DEF") : "DEF";
+  const atkDeaths = visibleReplayEvents.filter(
+    (e) => e.type === "kill" && e.victim_team?.toLowerCase() === atkTeamName.toLowerCase(),
+  ).length;
+  const defDeaths = visibleReplayEvents.filter(
+    (e) => e.type === "kill" && e.victim_team?.toLowerCase() === defTeamName.toLowerCase(),
+  ).length;
+  const atkAlive = Math.max(0, 5 - atkDeaths);
+  const defAlive = Math.max(0, 5 - defDeaths);
+  const firstBloodEvent = replay?.timeline.find((e) => e.type === "kill");
+  const midRoundTime = maxTime > 4 ? maxTime * 0.5 : 0;
+
   const timelineMarkers = replay
     ? replay.timeline.filter((event) => event.type === "kill" || event.type === "round_outcome")
     : [];
@@ -1828,6 +1880,39 @@ export default function TacticalCanvas({
             </div>
           </div>
           <span className="clock-readout">{clockLabel(playhead)} / {clockLabel(maxTime)}</span>
+          <div style={{ display: "inline-flex", gap: 4 }}>
+            {firstBloodEvent && (
+              <button
+                className="layer-toggle"
+                onClick={() => changePlayhead(Math.max(0, eventClock(firstBloodEvent) - 0.4))}
+                style={{ border: "1px solid rgba(245,158,11,0.45)", color: "#FBBF24", padding: "2px 6px" }}
+                title="Jump directly to First Blood"
+                type="button"
+              >
+                FB
+              </button>
+            )}
+            {midRoundTime > 0 && (
+              <button
+                className="layer-toggle"
+                onClick={() => changePlayhead(midRoundTime)}
+                style={{ border: "1px solid rgba(148,163,184,0.3)", padding: "2px 6px" }}
+                title="Jump to Mid-Round"
+                type="button"
+              >
+                MID
+              </button>
+            )}
+            <button
+              className="layer-toggle"
+              onClick={() => changePlayhead(maxTime)}
+              style={{ border: "1px solid rgba(16,185,129,0.4)", color: "#6EE7B7", padding: "2px 6px" }}
+              title="Jump to Round End"
+              type="button"
+            >
+              END
+            </button>
+          </div>
           <select
             aria-label="Replay speed"
             className="speed-select"
