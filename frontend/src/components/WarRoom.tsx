@@ -172,6 +172,11 @@ export default function WarRoom() {
     }
   }, [maps]);
 
+  const clearReplay = useCallback(() => {
+    setReplay(null);
+    setReplayError(null);
+  }, []);
+
   const selectedMapInfo = maps.find((map) => map.name === selectedMap) ?? null;
   return (
     <div className="war-room">
@@ -271,6 +276,7 @@ export default function WarRoom() {
             <TacticalCanvas
               loading={bootstrapLoading || analyticsLoading}
               mapInfo={selectedMapInfo}
+              onClearReplay={clearReplay}
               onEvidenceSelect={openEvidence}
               operatorData={operatorData}
               replay={replay}
