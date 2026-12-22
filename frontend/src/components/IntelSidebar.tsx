@@ -172,7 +172,11 @@ export default function IntelSidebar({
 
       <div className="intel-content">
         {activeTab === "operator" && operatorData && (
-          <OperatorIntel data={operatorData} onEvidenceSelect={onEvidenceSelect} onSpotlightChange={onSpotlightChange} />
+          <OperatorIntel
+            data={operatorData}
+            onEvidenceSelect={onEvidenceSelect}
+            onSpotlightChange={onSpotlightChange}
+          />
         )}
         {activeTab === "utility" && utilityData && (
           <UtilityIntel data={utilityData} onEvidenceSelect={onEvidenceSelect} />
@@ -263,7 +267,6 @@ function MatchupIntel({
   onSelectMatchup: (matchup: FeaturedMatchup) => void;
   onEvidenceSelect: (round: RoundEvidence) => void;
   onSpotlightChange?: (callout: string | null) => void;
-  onSpotlightChange?: (callout: string | null) => void;
 }) {
   if (!opponentTeam) {
     return (
@@ -351,7 +354,10 @@ function MatchupIntel({
           <p className="muted-copy">No high-density attack-vs-defense lane collisions detected on this map.</p>
         ) : data.collision_zones.slice(0, 4).map((zone, idx) => (
           <div
-            className="zone-row spotlight-card"`n            key={`${zone.callout}-${idx}`}`n            onMouseEnter={() => onSpotlightChange?.(zone.callout)}`n            onMouseLeave={() => onSpotlightChange?.(null)}
+            className="zone-row spotlight-card"
+            key={`${zone.callout}-${idx}`}
+            onMouseEnter={() => onSpotlightChange?.(zone.callout)}
+            onMouseLeave={() => onSpotlightChange?.(null)}
             style={{ borderLeft: "2px solid #EF4444", paddingLeft: 8 }}
           >
             <div>
@@ -384,7 +390,10 @@ function MatchupIntel({
         </div>
         {data.exploit_lanes.map((lane, idx) => (
           <div
-            className="zone-row spotlight-card"`n            key={`${lane.site}-${idx}`}`n            onMouseEnter={() => onSpotlightChange?.(lane.label)}`n            onMouseLeave={() => onSpotlightChange?.(null)}
+            className="zone-row spotlight-card"
+            key={`${lane.site}-${idx}`}
+            onMouseEnter={() => onSpotlightChange?.(lane.label)}
+            onMouseLeave={() => onSpotlightChange?.(null)}
             style={{ borderLeft: "2px solid #10B981", paddingLeft: 8 }}
           >
             <div>
@@ -497,8 +506,10 @@ function MatchupIntel({
                 </span>
                 <div style={{ height: 8, borderRadius: 4, background: "rgba(148,163,184,0.15)", overflow: "hidden" }}>
                   <div
+                    className="smooth-bar"
                     style={{
-                      width: `${widthPct}%`, height: "100%", transition: "width 420ms cubic-bezier(0.22, 1, 0.36, 1)",
+                      width: `${widthPct}%`,
+                      height: "100%",
                       background: win.is_optimal_strike ? "#10B981" : "#38BDF8",
                     }}
                   />
@@ -611,6 +622,7 @@ function OperatorIntel({
             >
               {siteBias.map((entry) => (
                 <span
+                  className="smooth-bar"
                   key={entry.site}
                   style={{
                     width: `${Math.max(4, entry.share * 100)}%`,
@@ -633,7 +645,12 @@ function OperatorIntel({
         {data.danger_zones.length === 0 ? (
           <p className="muted-copy">No sniper cluster met the calibrated density threshold.</p>
         ) : data.danger_zones.map((zone, index) => (
-          <div className="zone-row spotlight-card" key={`${zone.map_name}-${zone.callout ?? zone.weapon_name}-${index}`} onMouseEnter={() => onSpotlightChange?.(zone.callout ?? null)} onMouseLeave={() => onSpotlightChange?.(null)}>
+          <div
+            className="zone-row spotlight-card"
+            key={`${zone.map_name}-${zone.callout ?? zone.weapon_name}-${index}`}
+            onMouseEnter={() => onSpotlightChange?.(zone.callout ?? null)}
+            onMouseLeave={() => onSpotlightChange?.(null)}
+          >
             <div>
               <strong>
                 {zone.callout ?? `${zone.weapon_name ?? "Sniper"} lane`}
@@ -666,7 +683,6 @@ function UtilityIntel({
 }: {
   data: UtilityProfile;
   onEvidenceSelect: (round: RoundEvidence) => void;
-  onSpotlightChange?: (callout: string | null) => void;
 }) {
   const timing = data.timing_consistency;
   const cadence = timing.cadence;
@@ -750,7 +766,6 @@ function CoachIntel({
 }: {
   data: CoachBrief;
   onEvidenceSelect: (round: RoundEvidence) => void;
-  onSpotlightChange?: (callout: string | null) => void;
 }) {
   return (
     <>
