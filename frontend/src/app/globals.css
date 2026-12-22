@@ -914,7 +914,7 @@ select:focus-visible {
 
 .intel-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border-bottom: 1px solid var(--border);
   background: #0b1220;
 }
@@ -1274,7 +1274,7 @@ select:focus-visible {
 
 .cadence-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 5px;
 }
 
@@ -1586,7 +1586,7 @@ select:focus-visible {
   }
 
   .metric-strip {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .metric-tile:nth-child(3) {
@@ -1937,5 +1937,105 @@ select:focus-visible {
     border-top: 1px solid #94a3b8;
     border-bottom: 0;
     padding-top: 8px;
+  }
+}
+
+/* === SPRINT 6A LOCKED COCKPIT & BROADCAST ANIMATIONS === */
+.intel-tab {
+  padding: 0 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.intel-tab:hover:not(.active) {
+  background: rgba(148, 163, 184, 0.06);
+  color: #cbd5e1;
+}
+
+.layer-toggle {
+  border-radius: 3px;
+  padding: 3px 6px;
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.layer-toggle:hover {
+  color: #e2e8f0;
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.layer-toggle.selected {
+  color: #e2f1ff;
+  background: rgba(0, 174, 239, 0.09);
+}
+
+.spotlight-card {
+  cursor: pointer;
+  transition: transform 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.spotlight-card:hover {
+  transform: translateX(3px);
+  background: rgba(0, 174, 239, 0.1) !important;
+  box-shadow: inset 0 0 0 1px rgba(0, 174, 239, 0.32);
+}
+
+.smooth-bar {
+  transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes feedSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.feed-card-anim {
+  animation: feedSlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.war-room.theater-active .masthead {
+  min-height: 50px;
+  padding: 0 22px;
+}
+
+.war-room.theater-active .war-room-main {
+  padding: 10px 22px 14px;
+}
+
+.war-room.theater-active .command-rail {
+  min-height: 56px;
+  padding: 7px 12px;
+}
+
+@media (min-width: 901px) {
+  .canvas-column {
+    position: sticky;
+    top: 14px;
+  }
+
+  .intel-sidebar {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 28px);
+    position: sticky;
+    top: 14px;
+  }
+
+  .intel-content {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .war-room.theater-active .canvas-wrap {
+    height: calc(100vh - 245px);
+    min-height: 460px;
   }
 }

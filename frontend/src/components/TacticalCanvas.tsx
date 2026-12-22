@@ -25,6 +25,7 @@ interface TacticalCanvasProps {
   operatorData: OperatorProfile | null;
   utilityData: UtilityProfile | null;
   matchupData?: MatchupCollision | null;
+  spotlightCallout?: string | null;
   replay: RoundReplay | null;
   loading: boolean;
   onEvidenceSelect: (round: RoundEvidence) => void;
@@ -74,6 +75,7 @@ interface CanvasState {
   operatorData: OperatorProfile | null;
   utilityData: UtilityProfile | null;
   matchupData: MatchupCollision | null;
+  spotlightCallout: string | null;
   aimDirectionIndex: Map<string, CastToAimVector>;
   replay: RoundReplay | null;
   showOperator: boolean;
@@ -121,6 +123,40 @@ function shortWeapon(weaponName: string | null | undefined) {
   if (lower === "outlaw") return "OUTLAW";
   if (lower === "marshal") return "MARSHAL";
   return (weaponName ?? "SNIPER").toUpperCase();
+}
+
+function matchesSpotlight(spotlight: string | null, ...candidates: Array<string | null | undefined>) {
+  if (!spotlight) return false;
+  const target = spotlight.trim().toLowerCase();
+  return candidates.some((item) => item && item.trim().toLowerCase() === target);
+}
+
+function drawTargetReticle(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  now: number,
+  color = "#00AEEF",
+) {
+  const spin = (now * 0.0014) % (Math.PI * 2);
+  const pulse = 1 + Math.sin(now * 0.006) * 0.08;
+  const r = (radius + 9) * pulse;
+  context.save();
+  context.translate(x, y);
+  context.rotate(spin);
+  context.strokeStyle = color;
+  context.lineWidth = 2;
+  context.shadowColor = color;
+  context.shadowBlur = 14;
+  for (let i = 0; i < 4; i += 1) {
+    const start = (i * Math.PI) / 2 + 0.18;
+    const end = start + Math.PI / 2 - 0.36;
+    context.beginPath();
+    context.arc(0, 0, r, start, end);
+    context.stroke();
+  }
+  context.restore();
 }
 
 function drawDiamond(
@@ -220,8 +256,10 @@ function drawCalloutPill(
   centerY: number,
   borderColor: string,
   bgColor = "rgba(7, 11, 20, 0.9)",
+  alpha = 1,
 ) {
   context.save();
+  context.globalAlpha = alpha;
   context.font = "bold 9px ui-monospace, monospace";
   const label = text.toUpperCase();
   const textWidth = context.measureText(label).width;
@@ -348,6 +386,7 @@ export default function TacticalCanvas({
   operatorData,
   utilityData,
   matchupData = null,
+  spotlightCallout = null,
   replay,
   loading,
   onEvidenceSelect,
@@ -361,6 +400,7 @@ export default function TacticalCanvas({
   const imageRef = useRef<HTMLImageElement | null>(null);
   const imageFailedRef = useRef(false);
   const mapRectRef = useRef<MapRect>({ x: 17, y: 17, width: 100, height: 100 });
+  const cursorUvRef = useRef<{ u: number; v: number; active: boolean }>({ u: 0, v: 0, active: false });
   const hitsRef = useRef<CanvasHit[]>([]);
   const draftStrokeRef = useRef<TelestratorStroke | null>(null);
   const drawingRef = useRef(false);
@@ -402,6 +442,7 @@ export default function TacticalCanvas({
     operatorData,
     utilityData,
     matchupData,
+    spotlightCallout,
     aimDirectionIndex: new Map(),
     replay,
     showOperator,
@@ -433,6 +474,7 @@ export default function TacticalCanvas({
       operatorData,
       utilityData,
       matchupData,
+      spotlightCallout,
       aimDirectionIndex,
       replay,
       showOperator,
@@ -450,6 +492,7 @@ export default function TacticalCanvas({
     operatorData,
     utilityData,
     matchupData,
+    spotlightCallout,
     replay,
     showOperator,
     showAllDuels,
@@ -519,7 +562,7 @@ export default function TacticalCanvas({
       previousFrame = timestamp;
       const next = Math.min(maxTime, playheadRef.current + elapsed);
       playheadRef.current = next;
-      if (timestamp - lastDisplayUpdate > 65 || next >= maxTime) {
+      if (timestamp - lastDisplayUpdate > 50 || next >= maxTime) {
         setPlayback({ key: replayKey, seconds: next, playing: next < maxTime });
         lastDisplayUpdate = timestamp;
       }
@@ -581,12 +624,21 @@ export default function TacticalCanvas({
       hits: CanvasHit[],
       alpha = 1,
       mode: "sniper" | "duel" | "replay" = "sniper",
+      replayAgeSeconds?: number,
+      killIndex?: number,
+      isOpeningDuel?: boolean,
     ) => {
       const startX = rect.x + vector.killer_u * rect.width;
       const startY = rect.y + vector.killer_v * rect.height;
       const endX = rect.x + vector.victim_u * rect.width;
       const endY = rect.y + vector.victim_v * rect.height;
-      const color = mode === "duel" ? "#94A3B8" : weaponColor(vector.weapon_name);
+      const color = mode === "duel" ? "#94A3B8" : isOpeningDuel ? "#F59E0B" : weaponColor(vector.weapon_name);
+
+      const isTracerAnimating = mode === "replay" && replayAgeSeconds !== undefined && replayAgeSeconds >= 0 && replayAgeSeconds < 0.35;
+      const travelT = isTracerAnimating ? Math.max(0.08, Math.min(1, replayAgeSeconds / 0.32)) : 1;
+      const curEndX = startX + (endX - startX) * travelT;
+      const curEndY = startY + (endY - startY) * travelT;
+
       context.save();
       context.globalAlpha = alpha;
       context.strokeStyle = color;
@@ -597,17 +649,61 @@ export default function TacticalCanvas({
       }
       context.beginPath();
       context.moveTo(startX, startY);
-      context.lineTo(endX, endY);
+      context.lineTo(curEndX, curEndY);
       context.stroke();
+
+      if (isTracerAnimating) {
+        context.fillStyle = "#FFFFFF";
+        context.shadowColor = "#FFFFFF";
+        context.shadowBlur = 14;
+        context.beginPath();
+        context.arc(curEndX, curEndY, 4.5, 0, Math.PI * 2);
+        context.fill();
+      }
+
       context.shadowBlur = 0;
       context.fillStyle = mode === "duel" ? "#CBD5E1" : "#F8FAFC";
       context.beginPath();
       context.arc(startX, startY, mode === "replay" ? 3.8 : mode === "duel" ? 2.2 : 3.2, 0, Math.PI * 2);
       context.fill();
-      context.fillStyle = color;
-      context.beginPath();
-      context.arc(endX, endY, mode === "replay" ? 4.8 : mode === "duel" ? 2.8 : 4.2, 0, Math.PI * 2);
-      context.fill();
+
+      if (!isTracerAnimating) {
+        context.fillStyle = color;
+        context.beginPath();
+        context.arc(endX, endY, mode === "replay" ? 4.8 : mode === "duel" ? 2.8 : 4.2, 0, Math.PI * 2);
+        context.fill();
+      }
+
+      // Impact shockwave ripple during replay
+      if (mode === "replay" && replayAgeSeconds !== undefined && replayAgeSeconds >= 0.25 && replayAgeSeconds <= 1.05) {
+        const wave = (replayAgeSeconds - 0.25) / 0.8;
+        context.strokeStyle = color;
+        context.globalAlpha = (1 - wave) * 0.85;
+        context.lineWidth = 2;
+        context.beginPath();
+        context.arc(endX, endY, 6 + wave * 26, 0, Math.PI * 2);
+        context.stroke();
+      }
+
+      // Chronological sequence badge (1, 2, 3...)
+      if (mode === "replay" && killIndex && !isTracerAnimating) {
+        const midX = (startX + endX) / 2;
+        const midY = (startY + endY) / 2;
+        context.globalAlpha = 0.96;
+        context.fillStyle = "rgba(7, 11, 20, 0.94)";
+        context.strokeStyle = color;
+        context.lineWidth = 1.4;
+        context.beginPath();
+        context.arc(midX, midY, 8.5, 0, Math.PI * 2);
+        context.fill();
+        context.stroke();
+        context.fillStyle = "#F8FAFC";
+        context.font = "bold 9px ui-monospace, monospace";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(String(killIndex), midX, midY + 0.5);
+      }
+
       context.restore();
 
       const sector = vector.callout ? ` · ${vector.callout}` : "";
@@ -632,11 +728,22 @@ export default function TacticalCanvas({
       hits: CanvasHit[],
       alpha = 1,
       compact = false,
+      replayAgeSeconds?: number,
     ) => {
       const x = rect.x + point.u * rect.width;
       const y = rect.y + point.v * rect.height;
       context.save();
       context.globalAlpha = alpha;
+      if (replayAgeSeconds !== undefined && replayAgeSeconds >= 0 && replayAgeSeconds <= 0.85) {
+        const bloom = replayAgeSeconds / 0.85;
+        context.strokeStyle = PLACEMENT_COLORS[point.placement_confidence];
+        context.globalAlpha = (1 - bloom) * 0.65;
+        context.lineWidth = 1.6;
+        context.beginPath();
+        context.arc(x, y, 5 + bloom * 22, 0, Math.PI * 2);
+        context.stroke();
+        context.globalAlpha = alpha;
+      }
       if (point.placement_confidence === "aim_inferred" && map) {
         const direction = aimDirectionIndex.get(
           aimDirectionKey(
@@ -671,7 +778,7 @@ export default function TacticalCanvas({
       });
     };
 
-    const renderFrame = () => {
+    const renderFrame = (now: number) => {
       context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
       context.clearRect(0, 0, width, height);
       context.fillStyle = "#0A1020";
@@ -689,7 +796,7 @@ export default function TacticalCanvas({
         rect.x = (width - rect.width) / 2;
         rect.y = (height - rect.height) / 2;
         context.drawImage(image, rect.x, rect.y, rect.width, rect.height);
-        context.fillStyle = state.replay ? "rgba(7,11,20,.48)" : "rgba(7,11,20,.34)";
+        context.fillStyle = state.replay ? "rgba(7,11,20,.50)" : "rgba(7,11,20,.34)";
         context.fillRect(rect.x, rect.y, rect.width, rect.height);
         drawGrid(rect);
       } else {
@@ -708,6 +815,8 @@ export default function TacticalCanvas({
       const selectedMap = state.mapInfo?.name.toLowerCase();
       const renderAggregate = !state.replay || state.showAggregateInReplay;
       const aggAlpha = state.replay ? 0.16 : 1;
+      const pulsePhase = (now % 2400) / 2400;
+      const spotlight = state.replay ? null : state.spotlightCallout;
       const placedLabels: Array<{ x: number; y: number }> = [];
 
       const placeLabelY = (x: number, preferredY: number) => {
@@ -726,18 +835,20 @@ export default function TacticalCanvas({
         for (const vector of state.operatorData.sightline_vectors) {
           if (vector.map_name.toLowerCase() !== selectedMap) continue;
           if (isSniperVector(vector)) continue;
+          const isSpot = matchesSpotlight(spotlight, vector.callout);
+          const alpha = spotlight ? (isSpot ? 0.72 : 0.08) : (state.replay ? 0.1 : 0.34);
           drawSightline(
             vector,
             rect,
             { series_id: vector.series_id, map_name: vector.map_name, round_number: vector.round_number },
             hits,
-            state.replay ? 0.1 : 0.34,
+            alpha,
             "duel",
           );
         }
       }
 
-      // 2. Danger-zone radial halos (background pass)
+      // 2. Danger-zone radial halos + ambient radar pulse
       const mapZones = (renderAggregate && state.showOperator && state.operatorData)
         ? state.operatorData.danger_zones.filter((zone) => zone.map_name.toLowerCase() === selectedMap)
         : [];
@@ -750,9 +861,11 @@ export default function TacticalCanvas({
           : 14 + Math.sqrt(zone.sample_count) * 6;
         const radius = Math.max(18, Math.min(62, rawRadius));
         const color = weaponColor(zone.weapon_name);
+        const isSpot = matchesSpotlight(spotlight, zone.callout, zone.site ? `Site ${zone.site}` : null);
+        const zoneAlpha = spotlight ? (isSpot ? 1 : 0.16) : aggAlpha;
 
         context.save();
-        context.globalAlpha = aggAlpha;
+        context.globalAlpha = zoneAlpha;
         const halo = context.createRadialGradient(x, y, 2, x, y, radius);
         halo.addColorStop(0, `${color}66`);
         halo.addColorStop(0.7, `${color}22`);
@@ -763,13 +876,27 @@ export default function TacticalCanvas({
         context.fill();
 
         context.strokeStyle = `${color}cc`;
-        context.lineWidth = 1.4;
+        context.lineWidth = isSpot ? 2.1 : 1.4;
         context.setLineDash([4, 4]);
         context.beginPath();
         context.arc(x, y, radius * 0.72, 0, Math.PI * 2);
         context.stroke();
         context.setLineDash([]);
+
+        // Ambient radar pulse on lethal/high-volume holds
+        if (!state.replay && ((zone.round_win_rate ?? 0) >= 0.75 || zone.sample_count >= 3 || isSpot)) {
+          context.strokeStyle = color;
+          context.globalAlpha = zoneAlpha * (1 - pulsePhase) * 0.48;
+          context.lineWidth = 1.4;
+          context.beginPath();
+          context.arc(x, y, radius * (0.65 + pulsePhase * 0.65), 0, Math.PI * 2);
+          context.stroke();
+        }
         context.restore();
+
+        if (isSpot) {
+          drawTargetReticle(context, x, y, radius * 0.78, now, "#00AEEF");
+        }
       }
 
       // 3. Utility points
@@ -781,7 +908,7 @@ export default function TacticalCanvas({
             if (point.placement_confidence === "confirmed_placement" && !state.showConfirmed) continue;
             if (point.placement_confidence === "cast_origin" && !state.showCastOrigin) continue;
             if (point.placement_confidence === "aim_inferred" && !state.showAimInferred) continue;
-            const pointAlpha = point.placement_confidence === "cast_origin"
+            const baseAlpha = point.placement_confidence === "cast_origin"
               ? (state.replay ? 0.12 : 0.42)
               : (state.replay ? 0.18 : 0.88);
             drawUtilityPoint(
@@ -791,7 +918,7 @@ export default function TacticalCanvas({
               state.aimDirectionIndex,
               { series_id: point.series_id, map_name: point.map_name, round_number: point.round_number },
               hits,
-              pointAlpha,
+              spotlight ? baseAlpha * 0.25 : baseAlpha,
               point.placement_confidence === "cast_origin",
             );
           }
@@ -803,31 +930,35 @@ export default function TacticalCanvas({
         for (const vector of state.operatorData.sightline_vectors) {
           if (vector.map_name.toLowerCase() !== selectedMap) continue;
           if (!isSniperVector(vector)) continue;
+          const isSpot = matchesSpotlight(spotlight, vector.callout);
+          const alpha = spotlight ? (isSpot ? 1 : 0.16) : (state.replay ? 0.16 : 0.94);
           drawSightline(
             vector,
             rect,
             { series_id: vector.series_id, map_name: vector.map_name, round_number: vector.round_number },
             hits,
-            state.replay ? 0.16 : 0.94,
+            alpha,
             "sniper",
           );
         }
       }
 
-      // 5. Head-to-Head Matchup Collision & Exploit Overlay (Sprint 5)
+      // 5. Head-to-Head Matchup Collision & Exploit Overlay
       if (
         renderAggregate &&
         state.showMatchupLayer &&
         state.matchupData &&
         state.matchupData.map_name.toLowerCase() === selectedMap
       ) {
-        // Green Exploit Lanes (top 2 weakest defensive sectors)
         for (const lane of state.matchupData.exploit_lanes.slice(0, 2)) {
           const x = rect.x + lane.center.u * rect.width;
           const y = rect.y + lane.center.v * rect.height;
           const radius = 32;
+          const isSpot = matchesSpotlight(spotlight, lane.label, lane.site);
+          const laneAlpha = spotlight ? (isSpot ? 1 : 0.18) : aggAlpha;
+
           context.save();
-          context.globalAlpha = aggAlpha;
+          context.globalAlpha = laneAlpha;
           const glow = context.createRadialGradient(x, y, 4, x, y, radius);
           glow.addColorStop(0, "rgba(16, 185, 129, 0.36)");
           glow.addColorStop(1, "rgba(16, 185, 129, 0)");
@@ -837,7 +968,7 @@ export default function TacticalCanvas({
           context.fill();
 
           context.strokeStyle = "#10B981";
-          context.lineWidth = 1.8;
+          context.lineWidth = isSpot ? 2.4 : 1.8;
           context.setLineDash([5, 4]);
           context.beginPath();
           context.arc(x, y, radius * 0.78, 0, Math.PI * 2);
@@ -859,9 +990,11 @@ export default function TacticalCanvas({
           context.fillText(`E${lane.exploit_score}`, x, y + 0.5);
           context.restore();
 
+          if (isSpot) drawTargetReticle(context, x, y, radius * 0.82, now, "#10B981");
+
           if (!state.replay) {
             const labelY = placeLabelY(x, y + 20);
-            drawCalloutPill(context, `EXPLOIT · ${lane.label}`, x, labelY, "#10B981", "rgba(6, 28, 22, 0.92)");
+            drawCalloutPill(context, `EXPLOIT · ${lane.label}`, x, labelY, "#10B981", "rgba(6, 28, 22, 0.92)", laneAlpha);
             if (lane.evidence_rounds[0]) {
               hits.push({
                 kind: "danger_zone",
@@ -876,13 +1009,15 @@ export default function TacticalCanvas({
           }
         }
 
-        // Red Collision Zones (top 3 attack-vs-defense choke collisions)
-        for (const zone of state.matchupData.collision_zones.slice(0, 3)) {
+        for (const [idx, zone] of state.matchupData.collision_zones.slice(0, 3).entries()) {
           const x = rect.x + zone.center.u * rect.width;
           const y = rect.y + zone.center.v * rect.height;
           const radius = Math.max(24, Math.min(48, zone.radius_uv * Math.min(rect.width, rect.height)));
+          const isSpot = matchesSpotlight(spotlight, zone.callout);
+          const colAlpha = spotlight ? (isSpot ? 1 : 0.18) : aggAlpha;
+
           context.save();
-          context.globalAlpha = aggAlpha;
+          context.globalAlpha = colAlpha;
           const glow = context.createRadialGradient(x, y, 4, x, y, radius);
           glow.addColorStop(0, "rgba(239, 68, 68, 0.44)");
           glow.addColorStop(0.7, "rgba(239, 68, 68, 0.16)");
@@ -893,10 +1028,20 @@ export default function TacticalCanvas({
           context.fill();
 
           context.strokeStyle = "#EF4444";
-          context.lineWidth = 2;
+          context.lineWidth = isSpot ? 2.6 : 2;
           context.beginPath();
           context.arc(x, y, radius * 0.72, 0, Math.PI * 2);
           context.stroke();
+
+          if (!state.replay && (idx < 2 || isSpot)) {
+            context.strokeStyle = "#EF4444";
+            context.globalAlpha = colAlpha * (1 - pulsePhase) * 0.5;
+            context.lineWidth = 1.4;
+            context.beginPath();
+            context.arc(x, y, radius * (0.7 + pulsePhase * 0.65), 0, Math.PI * 2);
+            context.stroke();
+            context.globalAlpha = colAlpha;
+          }
 
           context.fillStyle = "rgba(38, 9, 14, 0.94)";
           context.beginPath();
@@ -913,9 +1058,11 @@ export default function TacticalCanvas({
           context.fillText(`R${zone.risk_score}`, x, y + 0.5);
           context.restore();
 
+          if (isSpot) drawTargetReticle(context, x, y, radius * 0.82, now, "#EF4444");
+
           if (!state.replay) {
             const labelY = placeLabelY(x, y - 20);
-            drawCalloutPill(context, `COLLISION · ${zone.callout}`, x, labelY, "#EF4444", "rgba(38, 9, 14, 0.92)");
+            drawCalloutPill(context, `COLLISION · ${zone.callout}`, x, labelY, "#EF4444", "rgba(38, 9, 14, 0.92)", colAlpha);
             if (zone.evidence_rounds[0]) {
               hits.push({
                 kind: "danger_zone",
@@ -932,7 +1079,7 @@ export default function TacticalCanvas({
       }
 
       // 6. Danger-zone center badges + deduplicated callout pills
-      const calloutPillGroups = new Map<string, { x: number; y: number; weapons: string[]; color: string }>();
+      const calloutPillGroups = new Map<string, { x: number; y: number; weapons: string[]; color: string; alpha: number }>();
       for (const zone of mapZones) {
         const x = rect.x + zone.center.u * rect.width;
         const y = rect.y + zone.center.v * rect.height;
@@ -941,9 +1088,11 @@ export default function TacticalCanvas({
           : 14 + Math.sqrt(zone.sample_count) * 6;
         const radius = Math.max(18, Math.min(62, rawRadius));
         const color = weaponColor(zone.weapon_name);
+        const isSpot = matchesSpotlight(spotlight, zone.callout, zone.site ? `Site ${zone.site}` : null);
+        const zoneAlpha = spotlight ? (isSpot ? 1 : 0.18) : aggAlpha;
 
         context.save();
-        context.globalAlpha = aggAlpha;
+        context.globalAlpha = zoneAlpha;
         context.fillStyle = "rgba(10,16,32,.9)";
         context.beginPath();
         context.arc(x, y, 10.5, 0, Math.PI * 2);
@@ -967,8 +1116,9 @@ export default function TacticalCanvas({
             if (!existing.weapons.includes(weaponTag)) existing.weapons.push(weaponTag);
             existing.x = (existing.x + x) / 2;
             existing.y = Math.max(existing.y, y);
+            existing.alpha = Math.max(existing.alpha, zoneAlpha);
           } else {
-            calloutPillGroups.set(key, { x, y, weapons: [weaponTag], color });
+            calloutPillGroups.set(key, { x, y, weapons: [weaponTag], color, alpha: zoneAlpha });
           }
         }
 
@@ -997,14 +1147,17 @@ export default function TacticalCanvas({
             ? `${calloutLower} · ${group.weapons.join("+")}`
             : calloutLower;
           const labelY = placeLabelY(group.x, group.y + 19);
-          drawCalloutPill(context, pillText, group.x, labelY, `${group.color}bb`);
+          drawCalloutPill(context, pillText, group.x, labelY, `${group.color}bb`, "rgba(7, 11, 20, 0.9)", group.alpha);
         }
       }
 
-      // 7. Live 60fps Round Replay events
+      // 7. Live 60fps Round Replay events with Ballistic Tracers & Shockwaves
       if (state.replay) {
-        const visibleEvents = getVisibleEvents(state.replay, playheadRef.current);
+        const currentT = playheadRef.current;
+        const visibleEvents = getVisibleEvents(state.replay, currentT);
+        let fallbackKillIdx = 0;
         for (const event of visibleEvents) {
+          const age = currentT - eventClock(event);
           if (event.type === "ability_cast" && event.position.u != null && event.position.v != null) {
             const point: UtilityPoint = {
               u: event.position.u,
@@ -1026,25 +1179,39 @@ export default function TacticalCanvas({
               eventEvidence(state.replay),
               hits,
               1,
+              false,
+              age,
             );
           } else if (
             event.type === "kill" &&
             event.sightline.killer_u != null && event.sightline.killer_v != null &&
             event.sightline.victim_u != null && event.sightline.victim_v != null
           ) {
+            fallbackKillIdx += 1;
             const vector: SightlineVector = {
               killer_u: event.sightline.killer_u,
               killer_v: event.sightline.killer_v,
               victim_u: event.sightline.victim_u,
               victim_v: event.sightline.victim_v,
               weapon_name: event.weapon_name,
+              callout: event.callout ?? undefined,
               killer: event.killer,
               victim: event.victim,
               series_id: state.replay.series_id,
               map_name: state.replay.map_name,
               round_number: state.replay.round_number,
             };
-            drawSightline(vector, rect, eventEvidence(state.replay), hits, 1, "replay");
+            drawSightline(
+              vector,
+              rect,
+              eventEvidence(state.replay),
+              hits,
+              1,
+              "replay",
+              age,
+              event.kill_index ?? fallbackKillIdx,
+              event.is_opening_duel,
+            );
           }
         }
       }
@@ -1055,6 +1222,29 @@ export default function TacticalCanvas({
       }
       if (draftStrokeRef.current) {
         drawTelestratorStroke(context, draftStrokeRef.current, rect);
+      }
+
+      // 9. Broadcast Coordinate HUD (bottom-left)
+      const cursor = cursorUvRef.current;
+      if (cursor.active) {
+        const hudText = `UV ${cursor.u.toFixed(3)} · ${cursor.v.toFixed(3)}${spotlight ? ` · LOCK ${spotlight.toUpperCase()}` : ""}`;
+        context.save();
+        context.font = "bold 9px ui-monospace, monospace";
+        const tw = context.measureText(hudText).width;
+        const bx = rect.x + 10;
+        const by = rect.y + rect.height - 26;
+        context.fillStyle = "rgba(7, 11, 20, 0.84)";
+        context.strokeStyle = "rgba(0, 174, 239, 0.36)";
+        context.lineWidth = 1;
+        context.beginPath();
+        context.roundRect(bx, by, tw + 14, 18, 3);
+        context.fill();
+        context.stroke();
+        context.fillStyle = "#7DD3FC";
+        context.textAlign = "left";
+        context.textBaseline = "middle";
+        context.fillText(hudText, bx + 7, by + 9.5);
+        context.restore();
       }
 
       hitsRef.current = hits;
@@ -1076,9 +1266,12 @@ export default function TacticalCanvas({
     const x = clientX - bounds.left;
     const y = clientY - bounds.top;
     const rect = mapRectRef.current;
-    const u = Math.max(0, Math.min(1, (x - rect.x) / Math.max(1, rect.width)));
-    const v = Math.max(0, Math.min(1, (y - rect.y) / Math.max(1, rect.height)));
-    return { x, y, u, v };
+    const rawU = (x - rect.x) / Math.max(1, rect.width);
+    const rawV = (y - rect.y) / Math.max(1, rect.height);
+    const inside = rawU >= 0 && rawU <= 1 && rawV >= 0 && rawV <= 1;
+    const u = Math.max(0, Math.min(1, rawU));
+    const v = Math.max(0, Math.min(1, rawV));
+    return { x, y, u, v, inside };
   }
 
   function locateHit(event: {
@@ -1109,14 +1302,16 @@ export default function TacticalCanvas({
   }
 
   function handlePointerMove(event: PointerEvent<HTMLCanvasElement>) {
+    const coords = screenToMapUv(event.clientX, event.clientY, event.currentTarget);
+    cursorUvRef.current = { u: coords.u, v: coords.v, active: coords.inside };
+
     if (drawingRef.current && draftStrokeRef.current) {
-      const { u, v } = screenToMapUv(event.clientX, event.clientY, event.currentTarget);
       if (draftStrokeRef.current.tool === "arrow") {
-        draftStrokeRef.current.points[1] = { u, v };
+        draftStrokeRef.current.points[1] = { u: coords.u, v: coords.v };
       } else {
         const last = draftStrokeRef.current.points[draftStrokeRef.current.points.length - 1];
-        if (Math.hypot(u - last.u, v - last.v) > 0.004) {
-          draftStrokeRef.current.points.push({ u, v });
+        if (Math.hypot(coords.u - last.u, coords.v - last.v) > 0.004) {
+          draftStrokeRef.current.points.push({ u: coords.u, v: coords.v });
         }
       }
       return;
@@ -1182,7 +1377,7 @@ export default function TacticalCanvas({
   const recentFeedEvents = replay
     ? getVisibleEvents(replay, playhead)
         .filter((event) => event.type === "kill" || event.type === "ability_cast")
-        .slice(-4)
+        .slice(-5)
         .reverse()
     : [];
   const timelineMarkers = replay
@@ -1195,6 +1390,15 @@ export default function TacticalCanvas({
   const confirmedCount = utilityData?.placement_confidence_counts.confirmed_placement ?? 0;
   const originCount = utilityData?.placement_confidence_counts.cast_origin ?? 0;
   const inferredCount = utilityData?.placement_confidence_counts.aim_inferred ?? 0;
+  const showEmptySniperBridge =
+    !replay &&
+    !loading &&
+    !emptyMapHint &&
+    !matchupData &&
+    showOperator &&
+    !showAllDuels &&
+    sniperCount === 0 &&
+    duelCount > 0;
 
   return (
     <section className="tactical-panel">
@@ -1397,6 +1601,7 @@ export default function TacticalCanvas({
           onClick={handleCanvasClick}
           onPointerDown={handlePointerDown}
           onPointerLeave={() => {
+            cursorUvRef.current.active = false;
             if (!drawingRef.current) setHoverCard(null);
           }}
           onPointerMove={handlePointerMove}
@@ -1414,6 +1619,45 @@ export default function TacticalCanvas({
         )}
         {!mapInfo && <div className="canvas-empty-state">Waiting for map index from FastAPI.</div>}
         {imageFailed && <span className="fallback-indicator">GRID FALLBACK</span>}
+        {showEmptySniperBridge && (
+          <div
+            style={{
+              position: "absolute",
+              bottom: 16,
+              left: "50%",
+              transform: "translateX(-50%)",
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              background: "rgba(10, 16, 32, 0.92)",
+              border: "1px solid rgba(0, 174, 239, 0.42)",
+              borderRadius: 999,
+              padding: "6px 12px 6px 14px",
+              backdropFilter: "blur(8px)",
+              fontSize: 10,
+              fontFamily: "ui-monospace, monospace",
+              color: "#CBD5E1",
+            }}
+          >
+            <span>0 SNIPER KILLS IN THIS FILTER</span>
+            <button
+              onClick={() => setShowAllDuels(true)}
+              style={{
+                background: "#00AEEF",
+                color: "#06101F",
+                border: "none",
+                borderRadius: 999,
+                padding: "4px 10px",
+                fontSize: 10,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+              type="button"
+            >
+              SHOW ALL {duelCount} DUELS →
+            </button>
+          </div>
+        )}
         {!replay && !loading && emptyMapHint && onSelectMap && (
           <div
             style={{
@@ -1483,15 +1727,16 @@ export default function TacticalCanvas({
               display: "flex",
               flexDirection: "column",
               gap: 4,
-              maxWidth: 260,
+              maxWidth: 280,
               pointerEvents: "none",
             }}
           >
             {recentFeedEvents.map((event, idx) => (
               <div
-                key={`${event.type}-${event.clock_seconds ?? 0}-${idx}`}
+                className="feed-card-anim"
+                key={`${event.type}-${event.clock_seconds ?? 0}-${event.type === "kill" ? event.kill_index ?? idx : idx}`}
                 style={{
-                  background: "rgba(10, 16, 32, 0.86)",
+                  background: "rgba(10, 16, 32, 0.88)",
                   border: `1px solid ${event.type === "kill" ? "rgba(239,68,68,0.55)" : "rgba(0,174,239,0.42)"}`,
                   borderRadius: 6,
                   padding: "4px 8px",
@@ -1504,6 +1749,7 @@ export default function TacticalCanvas({
                 <span style={{ color: "#94A3B8", marginRight: 6 }}>{clockLabel(eventClock(event))}</span>
                 {event.type === "kill" ? (
                   <span>
+                    {event.kill_index ? <strong style={{ color: "#F59E0B", marginRight: 4 }}>#{event.kill_index}</strong> : null}
                     <strong style={{ color: "#F87171" }}>{event.killer}</strong>
                     {event.weapon_name ? ` [${event.weapon_name}]` : ""} → {event.victim}
                     {event.is_opening_duel ? " ★" : ""}
@@ -1605,7 +1851,7 @@ export default function TacticalCanvas({
         </div>
       ) : (
         <div className="canvas-footer">
-          <span>CLICK ANY COLLISION RING, EXPLOIT TARGET, OR SIGHTLINE TO LAUNCH 60 FPS REPLAY</span>
+          <span>HOVER INTEL CARDS TO SPOTLIGHT ON MAP · CLICK ANY LANE TO LAUNCH 60 FPS REPLAY</span>
           <span>{operatorData?.sample_rounds ?? 0} ROUNDS IN CURRENT OPERATOR SAMPLE</span>
         </div>
       )}

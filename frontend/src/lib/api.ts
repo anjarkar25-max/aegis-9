@@ -446,6 +446,7 @@ export interface AbilityCastReplayEvent {
   agent: string | null;
   ability_name: string;
   position: { u: number | null; v: number | null };
+  world_z?: number | null;
   placement_confidence: PlacementConfidence;
   aim_vector: AimVector;
   gap_exceeded: boolean;
@@ -461,6 +462,8 @@ export interface KillReplayEvent {
   victim_team: string | null;
   weapon_name: string | null;
   is_opening_duel: boolean;
+  kill_index?: number;
+  callout?: string | null;
   sightline: {
     killer_u: number | null;
     killer_v: number | null;

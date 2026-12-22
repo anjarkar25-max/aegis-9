@@ -50,6 +50,7 @@ export default function WarRoom() {
   const [replay, setReplay] = useState<RoundReplay | null>(null);
 
   const [theaterMode, setTheaterMode] = useState(false);
+  const [spotlightCallout, setSpotlightCallout] = useState<string | null>(null);
   const [apiLatencyMs, setApiLatencyMs] = useState<number | null>(null);
   const [bootstrapLoading, setBootstrapLoading] = useState(true);
   const [analyticsLoadedKey, setAnalyticsLoadedKey] = useState("");
@@ -322,7 +323,7 @@ export default function WarRoom() {
   const selectedMapInfo = maps.find((map) => map.name === selectedMap) ?? null;
 
   return (
-    <div className="war-room">
+    <div className={`war-room${theaterMode ? " theater-active" : ""}`}>
       <header className="masthead">
         <div className="brand-lockup">
           <div className="brand-mark" aria-label="Cloud9 STRATOS">C9</div>
@@ -463,6 +464,7 @@ export default function WarRoom() {
               onToggleTheater={() => setTheaterMode((value) => !value)}
               operatorData={operatorData}
               replay={replay}
+              spotlightCallout={spotlightCallout}
               theaterMode={theaterMode}
               utilityData={utilityData}
             />
@@ -477,6 +479,7 @@ export default function WarRoom() {
             matchupData={activeMatchupData}
             onEvidenceSelect={openEvidence}
             onSelectMatchup={handleSelectFeaturedMatchup}
+            onSpotlightChange={setSpotlightCallout}
             onTabChange={setActiveIntelTab}
             operatorData={operatorData}
             opponentTeam={opponentTeam}

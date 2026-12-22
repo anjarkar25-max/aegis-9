@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 import re
 from typing import Any
 
@@ -10,7 +11,20 @@ from backend.app.analytics.common import (
 )
 from backend.app.analytics.operator_profiler import get_operator_profile
 from backend.app.analytics.utility_profiler import get_utility_profile
+from backend.app.core.callouts import resolve_callout
 from backend.app.core.store import Store, get_store
+
+
+def _parse_iso_ts(value: Any) -> float | None:
+    if not value or not isinstance(value, str):
+        return None
+    raw = value.strip()
+    if raw.endswith("Z"):
+        raw = raw[:-1] + "+00:00"
+    try:
+        return datetime.fromisoformat(raw).timestamp()
+    except ValueError:
+        return None
 
 
 def get_round_replay(
@@ -29,14 +43,49 @@ def get_round_replay(
         raise LookupError("round evidence not found")
     casts = store.fetch_all(
         """SELECT * FROM ability_casts WHERE series_id = ? AND game_id = ?
-           AND round_number = ? AND lower(map_name) = lower(?) ORDER BY clock_seconds, occurred_at""",
+           AND round_number = ? AND lower(map_name) = lower(?) ORDER BY occurred_at, clock_seconds, cast_id""",
         (str(series_id), round_row["game_id"], round_number, map_name),
     )
     kills = store.fetch_all(
         """SELECT * FROM kills WHERE series_id = ? AND game_id = ?
-           AND round_number = ? AND lower(map_name) = lower(?) ORDER BY clock_seconds, occurred_at""",
+           AND round_number = ? AND lower(map_name) = lower(?) ORDER BY occurred_at, clock_seconds, kill_id""",
         (str(series_id), round_row["game_id"], round_number, map_name),
     )
+
+    raw_clocks = [
+        float(row["clock_seconds"])
+        for row in (*casts, *kills)
+        if row.get("clock_seconds") is not None
+    ]
+    has_valid_clocks = bool(raw_clocks) and max(raw_clocks) > 1.0
+
+    event_timestamps = [
+        ts for ts in (_parse_iso_ts(row.get("occurred_at")) for row in (*casts, *kills))
+        if ts is not None
+    ]
+    start_ts = _parse_iso_ts(round_row.get("started_at"))
+    base_ts: float | None = None
+    if not has_valid_clocks and event_timestamps:
+        first_event_ts = min(event_timestamps)
+        last_event_ts = max(event_timestamps)
+        if (
+            start_ts is not None
+            and 0.0 <= (first_event_ts - start_ts) <= 180.0
+            and (last_event_ts - start_ts) <= 240.0
+        ):
+            base_ts = start_ts
+        elif (last_event_ts - first_event_ts) >= 0.5:
+            base_ts = first_event_ts - 2.0
+
+    def _event_clock(row: dict[str, Any]) -> float | None:
+        if has_valid_clocks and row.get("clock_seconds") is not None:
+            return round(float(row["clock_seconds"]), 2)
+        if base_ts is not None:
+            ts = _parse_iso_ts(row.get("occurred_at"))
+            if ts is not None:
+                return round(max(0.5, ts - base_ts), 2)
+        return float(row["clock_seconds"]) if row.get("clock_seconds") is not None else 0.0
+
     timeline: list[dict[str, Any]] = [{
         "type": "economy_setup",
         "clock_seconds": 0.0,
@@ -49,27 +98,34 @@ def get_round_replay(
     for cast in casts:
         timeline.append({
             "type": "ability_cast",
-            "clock_seconds": cast["clock_seconds"],
+            "clock_seconds": _event_clock(cast),
             "occurred_at": cast["occurred_at"],
             "team": cast["team"],
             "player": cast["player"],
             "agent": cast["agent"],
             "ability_name": cast["ability_name"],
             "position": {"u": cast["u"], "v": cast["v"]},
+            "world_z": cast.get("world_z"),
             "placement_confidence": cast["placement_confidence"],
             "aim_vector": {"x": cast["aim_x"], "y": cast["aim_y"], "z": cast["aim_z"]},
             "gap_exceeded": bool(cast["gap_exceeded"]),
         })
     for kill in kills:
+        callout_info = (
+            resolve_callout(round_row["map_name"], float(kill["killer_u"]), float(kill["killer_v"]))
+            if kill.get("killer_u") is not None and kill.get("killer_v") is not None
+            else None
+        )
         timeline.append({
             "type": "kill",
-            "clock_seconds": kill["clock_seconds"],
+            "clock_seconds": _event_clock(kill),
             "occurred_at": kill["occurred_at"],
             "killer": kill["killer"],
             "victim": kill["victim"],
             "killer_team": kill["killer_team"],
             "victim_team": kill["victim_team"],
             "weapon_name": kill["weapon_name"],
+            "callout": callout_info["callout"] if callout_info else None,
             "is_opening_duel": bool(kill["is_opening_duel"]),
             "sightline": {
                 "killer_u": kill["killer_u"],
@@ -84,7 +140,7 @@ def get_round_replay(
     )
     timeline.append({
         "type": "round_outcome",
-        "clock_seconds": end_time,
+        "clock_seconds": round(end_time, 2),
         "winner": round_row["winner"],
     })
     timeline.sort(key=lambda event: (
@@ -92,6 +148,13 @@ def get_round_replay(
         0 if event["type"] == "economy_setup" else 2 if event["type"] == "round_outcome" else 1,
         event.get("occurred_at") or "",
     ))
+
+    kill_counter = 0
+    for event in timeline:
+        if event["type"] == "kill":
+            kill_counter += 1
+            event["kill_index"] = kill_counter
+
     return {
         "series_id": str(series_id),
         "map_name": round_row["map_name"],
