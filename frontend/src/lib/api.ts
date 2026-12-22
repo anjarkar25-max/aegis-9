@@ -1,0 +1,489 @@
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "http://127.0.0.1:8000";
+
+export type SideFilter = "all" | "attack" | "defense";
+export type EconomyTier = "all" | "full" | "half" | "force" | "eco";
+export type ClockBucket = "all" | "early" | "mid" | "late";
+export type ActiveClockBucket = Exclude<ClockBucket, "all">;
+export type ConfidenceLabel = "high" | "medium" | "low_sample";
+export type PlacementConfidence =
+  | "confirmed_placement"
+  | "cast_origin"
+  | "aim_inferred";
+
+export interface TeamsResponse {
+  teams: string[];
+}
+
+export interface SeriesRecord {
+  series_id: string;
+  teams: string;
+  event: string | null;
+  stage: string | null;
+  scheduled_start: string | null;
+  is_cloud9: number;
+  is_cloud9_gc: number;
+  ingested_at: string;
+}
+
+export interface SeriesResponse {
+  series: SeriesRecord[];
+}
+
+export interface MapInfo {
+  name: string;
+  xMultiplier: number;
+  yMultiplier: number;
+  xScalarToAdd: number;
+  yScalarToAdd: number;
+  display_image_url: string;
+}
+
+export interface MapsResponse {
+  maps: MapInfo[];
+}
+
+export interface RoundEvidence {
+  series_id: string;
+  map_name: string;
+  round_number: number;
+}
+
+export interface SampleSize {
+  rounds: number;
+  matches: number;
+}
+
+export interface SampleRigor {
+  sample_rounds: number;
+  sample_matches: number;
+  single_match_spike: boolean;
+  confidence_label: ConfidenceLabel;
+  small_sample_warning: boolean;
+}
+
+export interface WeaponSplit {
+  weapon: string;
+  kills: number;
+  deaths: number;
+  kill_death_ratio: number | null;
+  kill_rounds: number;
+  sample_rounds: number;
+  sample_matches: number;
+  small_sample_warning: boolean;
+  evidence_rounds: RoundEvidence[];
+}
+
+export interface OpeningDuels {
+  opening_kills: number;
+  opening_deaths: number;
+  duel_rounds: number;
+  win_rate: number | null;
+  sample_rounds: number;
+  sample_matches: number;
+  small_sample_warning: boolean;
+  evidence_rounds: RoundEvidence[];
+}
+
+export interface SniperRates {
+  sniper_kills: number;
+  sniper_deaths: number;
+  kill_death_ratio: number | null;
+  kill_rounds: number;
+  sample_rounds: number;
+  sample_matches: number;
+  small_sample_warning: boolean;
+  evidence_rounds: RoundEvidence[];
+}
+
+export interface SpatialCluster {
+  map_name: string;
+  center: { u: number; v: number };
+  sample_count: number;
+  cluster_rounds: number;
+  sample_rounds: number;
+  sample_matches: number;
+  cluster_matches: number;
+  single_match_spike: boolean;
+  confidence_label: ConfidenceLabel;
+  small_sample_warning: boolean;
+  evidence_rounds: RoundEvidence[];
+  weapon_name?: string;
+  placement_confidence?: PlacementConfidence;
+}
+
+export interface SightlineVector {
+  killer_u: number;
+  killer_v: number;
+  victim_u: number;
+  victim_v: number;
+  weapon_name: string | null;
+  killer: string;
+  victim: string;
+  series_id: string;
+  map_name: string;
+  round_number: number;
+}
+
+export interface OperatorProfile extends SampleRigor {
+  team: string;
+  filters: {
+    player: string | null;
+    map_name: string | null;
+    side: SideFilter;
+    economy_tier: EconomyTier;
+    clock_bucket: ClockBucket;
+  };
+  sample_size: SampleSize;
+  weapon_splits: WeaponSplit[];
+  opening_duels: OpeningDuels;
+  sniper_rates: SniperRates;
+  danger_zones: SpatialCluster[];
+  sightline_vectors: SightlineVector[];
+  evidence_rounds: RoundEvidence[];
+}
+
+export interface UtilityPoint {
+  u: number;
+  v: number;
+  placement_confidence: PlacementConfidence;
+  agent: string | null;
+  ability_name: string;
+  player: string;
+  series_id: string;
+  map_name: string;
+  round_number: number;
+  clock_seconds: number | null;
+}
+
+export interface AimVector {
+  x: number | null;
+  y: number | null;
+  z: number | null;
+}
+
+export interface CastToAimVector {
+  origin: { u: number | null; v: number | null };
+  aim_vector: AimVector | null;
+  orientation: Record<string, number> | null;
+  placement_confidence: PlacementConfidence;
+  series_id: string;
+  map_name: string;
+  round_number: number;
+}
+
+export interface PlacementMetric {
+  placement_confidence: PlacementConfidence;
+  casts: number;
+  cast_rounds: number;
+  sample_rounds: number;
+  sample_matches: number;
+  small_sample_warning: boolean;
+  evidence_rounds: RoundEvidence[];
+}
+
+export interface CadenceMetric {
+  casts: number;
+  cast_rounds: number;
+  sample_rounds: number;
+  sample_matches: number;
+  small_sample_warning: boolean;
+}
+
+export interface TimingMetric {
+  casts: number;
+  cast_rounds: number;
+  sample_rounds: number;
+  sample_matches: number;
+  small_sample_warning: boolean;
+  evidence_rounds: RoundEvidence[];
+}
+
+export interface TimingGap {
+  duration_seconds: number;
+  from_clock_seconds: number;
+  to_clock_seconds: number;
+  series_id: string;
+  map_name: string;
+  round_number: number;
+}
+
+export interface UtilityProfile extends SampleRigor {
+  team: string;
+  filters: {
+    map_name: string | null;
+    side: SideFilter;
+    agent: string | null;
+    ability_name: string | null;
+  };
+  sample_size: SampleSize;
+  cast_count: number;
+  placement_confidence_counts: Record<PlacementConfidence, number>;
+  placement_confidence_metrics: PlacementMetric[];
+  minimap_points: UtilityPoint[];
+  cast_to_aim_vectors: CastToAimVector[];
+  spatial_clusters: SpatialCluster[];
+  timing_consistency: {
+    median_round_clock_seconds: number | null;
+    iqr_spread_seconds: number | null;
+    cadence: Record<ActiveClockBucket, CadenceMetric>;
+    gap_exceeded_casts: number;
+    gap_exceeded_metric: TimingMetric;
+    exploitable_timing_gaps: TimingGap[];
+    exploitable_timing_gap_metric: {
+      gaps: number;
+      gap_rounds: number;
+      sample_rounds: number;
+      sample_matches: number;
+      small_sample_warning: boolean;
+      evidence_rounds: RoundEvidence[];
+    };
+    gap_threshold_seconds: number | null;
+    sample_rounds: number;
+    sample_matches: number;
+    small_sample_warning: boolean;
+  };
+  evidence_rounds: RoundEvidence[];
+}
+
+export interface MetricSummary {
+  numerator: number;
+  denominator_rounds: number;
+  k_over_n_rounds: string;
+  sample_rounds: number;
+  sample_matches: number;
+  single_match_spike: boolean;
+  confidence_label: ConfidenceLabel;
+  small_sample_warning: boolean;
+}
+
+export interface OperatorThreat {
+  player: string;
+  sniper_kills: number;
+  kill_rounds: number;
+  sample_rounds: number;
+  sample_matches: number;
+  small_sample_warning: boolean;
+  evidence_rounds: RoundEvidence[];
+}
+
+export interface UtilityHabit {
+  agent: string | null;
+  ability_name: string;
+  casts: number;
+  cast_rounds: number;
+  sample_rounds: number;
+  sample_matches: number;
+  small_sample_warning: boolean;
+  evidence_rounds: RoundEvidence[];
+}
+
+export interface EconomyVulnerability {
+  economy_tier: EconomyTier | "unknown";
+  rounds_won: number;
+  rounds_played: number;
+  rounds_decided: number;
+  win_rate: number | null;
+  sample_rounds: number;
+  sample_matches: number;
+  small_sample_warning: boolean;
+  evidence_rounds: RoundEvidence[];
+}
+
+export interface CounterStrat {
+  recommendation: string;
+  supporting_stat: MetricSummary;
+  evidence_rounds: RoundEvidence[];
+  invalidation_condition: string;
+}
+
+export interface CoachBrief extends SampleRigor {
+  team: string;
+  map_name: string;
+  sample_size: SampleSize;
+  top_operator_threats: OperatorThreat[];
+  top_utility_habits: UtilityHabit[];
+  utility_timing_gaps: TimingGap[];
+  economy_vulnerabilities: EconomyVulnerability[];
+  counter_strats: CounterStrat[];
+  evidence_rounds: RoundEvidence[];
+}
+
+export interface EconomySetupEvent {
+  type: "economy_setup";
+  clock_seconds: number;
+  occurred_at: string | null;
+  attacking_team: string | null;
+  defending_team: string | null;
+  attack_economy_tier: string;
+  defense_economy_tier: string;
+}
+
+export interface AbilityCastReplayEvent {
+  type: "ability_cast";
+  clock_seconds: number | null;
+  occurred_at: string | null;
+  team: string | null;
+  player: string;
+  agent: string | null;
+  ability_name: string;
+  position: { u: number | null; v: number | null };
+  placement_confidence: PlacementConfidence;
+  aim_vector: AimVector;
+  gap_exceeded: boolean;
+}
+
+export interface KillReplayEvent {
+  type: "kill";
+  clock_seconds: number | null;
+  occurred_at: string | null;
+  killer: string;
+  victim: string;
+  killer_team: string | null;
+  victim_team: string | null;
+  weapon_name: string | null;
+  is_opening_duel: boolean;
+  sightline: {
+    killer_u: number | null;
+    killer_v: number | null;
+    victim_u: number | null;
+    victim_v: number | null;
+  };
+}
+
+export interface RoundOutcomeEvent {
+  type: "round_outcome";
+  clock_seconds: number;
+  winner: string | null;
+}
+
+export type ReplayEvent =
+  | EconomySetupEvent
+  | AbilityCastReplayEvent
+  | KillReplayEvent
+  | RoundOutcomeEvent;
+
+export interface RoundReplay {
+  series_id: string;
+  map_name: string;
+  round_number: number;
+  playback: { fps: 60; coordinate_space: "calibrated_minimap_uv" };
+  timeline: ReplayEvent[];
+}
+
+export interface CopilotMetrics {
+  casts?: number;
+  cast_rounds?: number;
+  sniper_kills?: number;
+  sniper_deaths?: number;
+  kill_death_ratio?: number | null;
+  kill_rounds?: number;
+  sample_rounds: number;
+  sample_matches: number;
+  small_sample_warning: boolean;
+  evidence_rounds?: RoundEvidence[];
+}
+
+export interface CopilotResponse extends SampleRigor {
+  status: "answered" | "unsupported";
+  query_type:
+    | "top_operator_player"
+    | "early_utility"
+    | "mid_utility"
+    | "late_utility"
+    | "sniper_tendencies"
+    | null;
+  question: string;
+  answer: string;
+  top_player?: OperatorThreat | null;
+  metrics?: CopilotMetrics;
+  evidence_rounds: RoundEvidence[];
+}
+
+async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      cache: "no-store",
+      headers: { Accept: "application/json", ...init?.headers },
+    });
+  } catch {
+    throw new Error(`Cannot reach STRATOS API at ${API_BASE_URL}`);
+  }
+
+  if (!response.ok) {
+    let detail = `Request failed (${response.status})`;
+    try {
+      const body = (await response.json()) as { detail?: string };
+      if (body.detail) detail = body.detail;
+    } catch {
+      // Keep the HTTP status when the server does not return a JSON error body.
+    }
+    throw new Error(detail);
+  }
+
+  return (await response.json()) as T;
+}
+
+export function getTeams(): Promise<TeamsResponse> {
+  return requestJson("/api/teams");
+}
+
+export function getSeries(team?: string): Promise<SeriesResponse> {
+  const query = team ? `?team=${encodeURIComponent(team)}` : "";
+  return requestJson(`/api/series${query}`);
+}
+
+export function getMaps(): Promise<MapsResponse> {
+  return requestJson("/api/maps");
+}
+
+export function getOperatorProfile(params: {
+  team: string;
+  map_name: string;
+  side: SideFilter;
+  economy_tier: EconomyTier;
+  clock_bucket: ClockBucket;
+}): Promise<OperatorProfile> {
+  const query = new URLSearchParams(params);
+  return requestJson(`/api/analytics/operator?${query.toString()}`);
+}
+
+export function getUtilityProfile(params: {
+  team: string;
+  map_name: string;
+  side: SideFilter;
+}): Promise<UtilityProfile> {
+  const query = new URLSearchParams(params);
+  return requestJson(`/api/analytics/utility?${query.toString()}`);
+}
+
+export function getRoundReplay(evidence: RoundEvidence): Promise<RoundReplay> {
+  const seriesId = encodeURIComponent(evidence.series_id);
+  const mapName = encodeURIComponent(evidence.map_name);
+  return requestJson(
+    `/api/replay/${seriesId}/${mapName}/${evidence.round_number}`,
+  );
+}
+
+export function getCoachBrief(
+  team: string,
+  mapName: string,
+): Promise<CoachBrief> {
+  return requestJson(
+    `/api/brief/${encodeURIComponent(team)}/${encodeURIComponent(mapName)}`,
+  );
+}
+
+export function postCopilotQuery(payload: {
+  question: string;
+  team: string;
+  map_name: string;
+}): Promise<CopilotResponse> {
+  return requestJson("/api/copilot/query", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
