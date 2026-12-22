@@ -17,12 +17,15 @@ interface CommandBarProps {
   maps: MapInfo[];
   ingestedMapRounds: Record<string, number>;
   selectedTeam: string;
+  opponentTeam: string;
   selectedMap: string;
   side: SideFilter;
   economyTier: EconomyTier;
   clockBucket: ClockBucket;
   apiConnected: boolean;
   onTeamChange: (team: string) => void;
+  onOpponentChange: (team: string) => void;
+  onSwapTeams: () => void;
   onMapChange: (mapName: string) => void;
   onSideChange: (side: SideFilter) => void;
   onEconomyChange: (tier: EconomyTier) => void;
@@ -57,12 +60,15 @@ export default function CommandBar({
   maps,
   ingestedMapRounds,
   selectedTeam,
+  opponentTeam,
   selectedMap,
   side,
   economyTier,
   clockBucket,
   apiConnected,
   onTeamChange,
+  onOpponentChange,
+  onSwapTeams,
   onMapChange,
   onSideChange,
   onEconomyChange,
@@ -73,6 +79,11 @@ export default function CommandBar({
   const [copilotResult, setCopilotResult] = useState<CopilotResponse | null>(null);
   const [copilotError, setCopilotError] = useState<string | null>(null);
   const [isAsking, setIsAsking] = useState(false);
+
+  const sortedTeams = orderedTeams(teams);
+  const opponentOptions = sortedTeams.filter(
+    (team) => team.toLowerCase() !== selectedTeam.toLowerCase(),
+  );
 
   const ingestedList = maps
     .filter((map) => (ingestedMapRounds[map.name] ?? 0) > 0)
@@ -106,15 +117,15 @@ export default function CommandBar({
 
   return (
     <section className="command-shell" aria-label="War room command bar">
-      <div className="command-rail">
+      <div className="command-rail" style={{ flexWrap: "wrap" }}>
         <label className="filter-control team-control">
-          <span className="control-label">TEAM / OPPONENT</span>
+          <span className="control-label">{opponentTeam ? "ATTACK TEAM" : "TEAM / SCOUT"}</span>
           <select
             aria-label="Team selector"
             onChange={(event) => onTeamChange(event.target.value)}
             value={selectedTeam}
           >
-            {orderedTeams(teams).map((team) => (
+            {sortedTeams.map((team) => (
               <option key={team} value={team}>
                 {team === "Cloud9" || team === "Cloud9 GC" ? `★ ${team}` : team}
               </option>
@@ -122,6 +133,37 @@ export default function CommandBar({
             {teams.length === 0 && <option value="">Awaiting team index</option>}
           </select>
         </label>
+
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 6 }}>
+          <label className="filter-control team-control" style={{ minWidth: 165 }}>
+            <span className="control-label" style={opponentTeam ? { color: "#F87171" } : undefined}>
+              {opponentTeam ? "VS DEFENSE (MATCHUP)" : "VS OPPONENT"}
+            </span>
+            <select
+              aria-label="Opponent team for Head-to-Head Collision Matrix"
+              onChange={(event) => onOpponentChange(event.target.value)}
+              value={opponentTeam}
+            >
+              <option value="">OFF · SOLO SCOUT</option>
+              {opponentOptions.map((team) => (
+                <option key={team} value={team}>
+                  VS {team === "Cloud9" || team === "Cloud9 GC" ? `★ ${team}` : team}
+                </option>
+              ))}
+            </select>
+          </label>
+          {opponentTeam && (
+            <button
+              className="layer-toggle"
+              onClick={onSwapTeams}
+              style={{ height: 36, padding: "0 10px", marginBottom: 2 }}
+              title="Swap Attack and Defense teams"
+              type="button"
+            >
+              ⇄ SWAP
+            </button>
+          )}
+        </div>
 
         <label className="filter-control map-control">
           <span className="control-label">MAP / DATASET</span>

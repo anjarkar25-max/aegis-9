@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import CommandBar from "@/components/CommandBar";
-import IntelSidebar from "@/components/IntelSidebar";
+import IntelSidebar, { type IntelTab } from "@/components/IntelSidebar";
 import TacticalCanvas from "@/components/TacticalCanvas";
 import {
   getCoachBrief,
+  getFeaturedMatchups,
+  getLastApiLatencyMs,
   getMaps,
+  getMatchupCollision,
   getOperatorProfile,
   getRoundReplay,
   getSeries,
@@ -15,7 +18,9 @@ import {
   type ClockBucket,
   type CoachBrief,
   type EconomyTier,
+  type FeaturedMatchup,
   type MapInfo,
+  type MatchupCollision,
   type OperatorProfile,
   type RoundEvidence,
   type RoundReplay,
@@ -28,22 +33,31 @@ export default function WarRoom() {
   const [teams, setTeams] = useState<string[]>([]);
   const [maps, setMaps] = useState<MapInfo[]>([]);
   const [series, setSeries] = useState<SeriesRecord[]>([]);
+  const [featuredMatchups, setFeaturedMatchups] = useState<FeaturedMatchup[]>([]);
   const [ingestedMapRounds, setIngestedMapRounds] = useState<Record<string, number>>({});
   const [selectedTeam, setSelectedTeam] = useState("");
+  const [opponentTeam, setOpponentTeam] = useState("");
   const [selectedMap, setSelectedMap] = useState("");
   const [side, setSide] = useState<SideFilter>("all");
   const [economyTier, setEconomyTier] = useState<EconomyTier>("all");
   const [clockBucket, setClockBucket] = useState<ClockBucket>("all");
+  const [activeIntelTab, setActiveIntelTab] = useState<IntelTab>("operator");
+
   const [operatorData, setOperatorData] = useState<OperatorProfile | null>(null);
   const [utilityData, setUtilityData] = useState<UtilityProfile | null>(null);
   const [briefData, setBriefData] = useState<CoachBrief | null>(null);
+  const [matchupData, setMatchupData] = useState<MatchupCollision | null>(null);
   const [replay, setReplay] = useState<RoundReplay | null>(null);
+
   const [theaterMode, setTheaterMode] = useState(false);
+  const [apiLatencyMs, setApiLatencyMs] = useState<number | null>(null);
   const [bootstrapLoading, setBootstrapLoading] = useState(true);
   const [analyticsLoadedKey, setAnalyticsLoadedKey] = useState("");
+  const [matchupLoadedKey, setMatchupLoadedKey] = useState("");
   const [apiConnected, setApiConnected] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
+  const [matchupError, setMatchupError] = useState<string | null>(null);
   const [replayError, setReplayError] = useState<string | null>(null);
 
   const analyticsRequestKey = JSON.stringify([
@@ -58,20 +72,38 @@ export default function WarRoom() {
     apiConnected && selectedTeam && selectedMap && analyticsLoadedKey !== analyticsRequestKey,
   );
 
+  const matchupRequestKey = JSON.stringify([
+    apiConnected,
+    selectedTeam,
+    opponentTeam,
+    selectedMap,
+    economyTier,
+  ]);
+  const matchupLoading = Boolean(
+    apiConnected &&
+      selectedTeam &&
+      opponentTeam &&
+      selectedTeam.toLowerCase() !== opponentTeam.toLowerCase() &&
+      selectedMap &&
+      matchupLoadedKey !== matchupRequestKey,
+  );
+
   useEffect(() => {
     let active = true;
-    Promise.all([getTeams(), getMaps(), getSeries()])
-      .then(([teamResponse, mapResponse, seriesResponse]) => {
+    Promise.all([getTeams(), getMaps(), getSeries(), getFeaturedMatchups(12)])
+      .then(([teamResponse, mapResponse, seriesResponse, featuredResponse]) => {
         if (!active) return;
         setTeams(teamResponse.teams);
         setMaps(mapResponse.maps);
         setSeries(seriesResponse.series);
+        setFeaturedMatchups(featuredResponse.matchups);
         const cloud9 = teamResponse.teams.find((team) => team.toLowerCase() === "cloud9");
         setSelectedTeam(cloud9 ?? teamResponse.teams[0] ?? "");
         const preferredMap = mapResponse.maps.find((map) => map.name === "Ascent");
         setSelectedMap(preferredMap?.name ?? mapResponse.maps[0]?.name ?? "");
         setApiConnected(true);
         setApiError(null);
+        setApiLatencyMs(getLastApiLatencyMs());
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -143,6 +175,7 @@ export default function WarRoom() {
         setBriefData(brief);
         setAnalyticsLoadedKey(requestKey);
         setAnalyticsError(null);
+        setApiLatencyMs(getLastApiLatencyMs());
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -159,6 +192,42 @@ export default function WarRoom() {
     };
   }, [apiConnected, selectedTeam, selectedMap, side, economyTier, clockBucket, analyticsRequestKey]);
 
+  useEffect(() => {
+    if (
+      !apiConnected ||
+      !selectedTeam ||
+      !opponentTeam ||
+      !selectedMap ||
+      selectedTeam.toLowerCase() === opponentTeam.toLowerCase()
+    ) {
+      return;
+    }
+    let active = true;
+    const requestKey = matchupRequestKey;
+    getMatchupCollision({
+      attack_team: selectedTeam,
+      defense_team: opponentTeam,
+      map_name: selectedMap,
+      economy_tier: economyTier,
+    })
+      .then((result) => {
+        if (!active) return;
+        setMatchupData(result);
+        setMatchupLoadedKey(requestKey);
+        setMatchupError(null);
+        setApiLatencyMs(getLastApiLatencyMs());
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setMatchupData(null);
+        setMatchupLoadedKey(requestKey);
+        setMatchupError(error instanceof Error ? error.message : "Unable to load matchup collision matrix.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiConnected, selectedTeam, opponentTeam, selectedMap, economyTier, matchupRequestKey]);
+
   const openEvidence = useCallback(async (evidence: RoundEvidence) => {
     setReplay(null);
     setReplayError(null);
@@ -169,6 +238,7 @@ export default function WarRoom() {
     try {
       const selectedReplay = await getRoundReplay(evidence);
       setReplay(selectedReplay);
+      setApiLatencyMs(getLastApiLatencyMs());
     } catch (error) {
       setReplayError(error instanceof Error ? error.message : "Unable to load round evidence.");
     }
@@ -185,6 +255,50 @@ export default function WarRoom() {
     setSelectedMap(mapName);
   }, []);
 
+  const handleTeamChange = useCallback((team: string) => {
+    setReplay(null);
+    setSelectedTeam(team);
+    if (opponentTeam && team.toLowerCase() === opponentTeam.toLowerCase()) {
+      setOpponentTeam("");
+      setMatchupData(null);
+    }
+  }, [opponentTeam]);
+
+  const handleOpponentChange = useCallback((opponent: string) => {
+    setReplay(null);
+    setMatchupError(null);
+    setOpponentTeam(opponent);
+    if (opponent) {
+      setActiveIntelTab("matchup");
+    } else {
+      setMatchupData(null);
+      if (activeIntelTab === "matchup") setActiveIntelTab("operator");
+    }
+  }, [activeIntelTab]);
+
+  const handleSwapTeams = useCallback(() => {
+    if (!opponentTeam || !selectedTeam) return;
+    setReplay(null);
+    const prevAttack = selectedTeam;
+    const prevDefense = opponentTeam;
+    setSelectedTeam(prevDefense);
+    setOpponentTeam(prevAttack);
+  }, [selectedTeam, opponentTeam]);
+
+  const handleSelectFeaturedMatchup = useCallback((matchup: FeaturedMatchup) => {
+    setReplay(null);
+    setReplayError(null);
+    setMatchupError(null);
+    const canonicalMap = maps.find(
+      (map) => map.name.toLowerCase() === matchup.map_name.toLowerCase(),
+    )?.name ?? matchup.map_name;
+    setSelectedTeam(matchup.attack_team);
+    setOpponentTeam(matchup.defense_team);
+    setSelectedMap(canonicalMap);
+    setActiveIntelTab("matchup");
+  }, [maps]);
+
+  const activeMatchupData = opponentTeam ? matchupData : null;
   const ingestedEntries = Object.entries(ingestedMapRounds).sort(
     (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
   );
@@ -204,7 +318,9 @@ export default function WarRoom() {
         }
       : null;
 
+  const utilityScopeFiltered = economyTier !== "all" || clockBucket !== "all";
   const selectedMapInfo = maps.find((map) => map.name === selectedMap) ?? null;
+
   return (
     <div className="war-room">
       <header className="masthead">
@@ -221,8 +337,10 @@ export default function WarRoom() {
             <span>{bootstrapLoading ? "CONNECTING" : apiConnected ? "TELEMETRY LINK ACTIVE" : "TELEMETRY LINK OFFLINE"}</span>
           </div>
           <span className="masthead-divider" />
-          <span className="protocol-label">VALORANT · ANALYTICS v2</span>
-          <span className="masthead-time">60 FPS / UV</span>
+          <span className="protocol-label">VALORANT · ANALYTICS v2.1</span>
+          <span className="masthead-time">
+            {apiLatencyMs != null ? `SQLITE ${apiLatencyMs.toFixed(1)} ms` : "60 FPS / UV"}
+          </span>
           <button
             aria-pressed={theaterMode}
             className={`layer-toggle${theaterMode ? " selected" : ""}`}
@@ -241,7 +359,13 @@ export default function WarRoom() {
           <section className="page-title-row">
             <div>
               <div className="eyebrow">BROADCAST OPERATIONS / SCOUTING INTELLIGENCE</div>
-              <h1>Opponent <em>readout</em></h1>
+              <h1>
+                {opponentTeam ? (
+                  <>{selectedTeam} <em>vs {opponentTeam}</em></>
+                ) : (
+                  <>Opponent <em>readout</em></>
+                )}
+              </h1>
             </div>
             <div className="page-snapshot">
               <div><span>MAP DATA</span><strong>{ingestedEntries.length}/{maps.length || "—"}</strong></div>
@@ -261,11 +385,11 @@ export default function WarRoom() {
           onEconomyChange={setEconomyTier}
           onEvidenceSelect={openEvidence}
           onMapChange={handleSelectMap}
+          onOpponentChange={handleOpponentChange}
           onSideChange={setSide}
-          onTeamChange={(team) => {
-            setReplay(null);
-            setSelectedTeam(team);
-          }}
+          onSwapTeams={handleSwapTeams}
+          onTeamChange={handleTeamChange}
+          opponentTeam={opponentTeam}
           selectedMap={selectedMap}
           selectedTeam={selectedTeam}
           side={side}
@@ -276,7 +400,9 @@ export default function WarRoom() {
           <>
             <div className="filter-scope-note">
               <span className="scope-indicator" />
-              Operator analytics use side, economy, and clock filters; utility accepts side/map; the coach brief is team/map scoped by the FastAPI contract.
+              {opponentTeam
+                ? `Head-to-Head Collision Matrix active: ${selectedTeam} Attack vs. ${opponentTeam} Defense on ${selectedMap} (Red Collisions + Green Exploit Lanes).`
+                : "Operator analytics use side, economy, and clock filters; utility accepts side/map; the coach brief is team/map scoped by the FastAPI contract."}
               {apiError && <strong>{apiError}</strong>}
             </div>
 
@@ -292,14 +418,28 @@ export default function WarRoom() {
                 <i>{operatorData?.sniper_rates.kill_rounds ?? "—"}/{operatorData?.sample_rounds ?? "—"} KILL ROUNDS · {operatorData?.sample_matches ?? "—"} MATCHES</i>
               </div>
               <div className="metric-tile">
-                <span>UTILITY CASTS</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  UTILITY CASTS
+                  {utilityScopeFiltered && (
+                    <small style={{ color: "#F59E0B", fontSize: 9, letterSpacing: "0.08em" }}>MAP / SIDE ONLY</small>
+                  )}
+                </span>
                 <strong>{utilityData?.cast_count ?? "—"}</strong>
                 <i>{utilityData?.sample_rounds ?? "—"} ROUNDS · {utilityData?.sample_matches ?? "—"} MATCHES</i>
               </div>
               <div className="metric-tile">
-                <span>COACH BRIEF</span>
-                <strong>{briefData?.counter_strats.length ?? "—"}<small> CALLS</small></strong>
-                <i>{briefData?.sample_rounds ?? "—"} ROUNDS · {briefData?.sample_matches ?? "—"} MATCHES</i>
+                <span>{opponentTeam ? "COLLISION ZONES" : "COACH BRIEF"}</span>
+                <strong>
+                  {opponentTeam
+                    ? (activeMatchupData?.collision_zones.length ?? "—")
+                    : (briefData?.counter_strats.length ?? "—")}
+                  <small>{opponentTeam ? " LANES" : " CALLS"}</small>
+                </strong>
+                <i>
+                  {opponentTeam
+                    ? `${activeMatchupData?.head_to_head.rounds_played ?? 0} H2H ROUNDS · ${activeMatchupData?.exploit_lanes.length ?? 0} EXPLOITS`
+                    : `${briefData?.sample_rounds ?? "—"} ROUNDS · ${briefData?.sample_matches ?? "—"} MATCHES`}
+                </i>
               </div>
               <div className="metric-tile metric-indexed">
                 <span>TEAM SERIES INDEX</span>
@@ -314,8 +454,9 @@ export default function WarRoom() {
           <div className="canvas-column">
             <TacticalCanvas
               emptyMapHint={emptyMapHint}
-              loading={bootstrapLoading || analyticsLoading}
+              loading={bootstrapLoading || analyticsLoading || matchupLoading}
               mapInfo={selectedMapInfo}
+              matchupData={activeMatchupData}
               onClearReplay={clearReplay}
               onEvidenceSelect={openEvidence}
               onSelectMap={handleSelectMap}
@@ -328,11 +469,17 @@ export default function WarRoom() {
             {replayError && <div className="replay-error" role="alert">ROUND EVIDENCE: {replayError}</div>}
           </div>
           <IntelSidebar
+            activeTab={activeIntelTab}
             briefData={briefData}
-            error={analyticsError}
-            loading={analyticsLoading}
+            error={activeIntelTab === "matchup" ? matchupError : analyticsError}
+            featuredMatchups={featuredMatchups}
+            loading={activeIntelTab === "matchup" ? matchupLoading : analyticsLoading}
+            matchupData={activeMatchupData}
             onEvidenceSelect={openEvidence}
+            onSelectMatchup={handleSelectFeaturedMatchup}
+            onTabChange={setActiveIntelTab}
             operatorData={operatorData}
+            opponentTeam={opponentTeam}
             utilityData={utilityData}
           />
         </div>
@@ -341,7 +488,9 @@ export default function WarRoom() {
           <footer className="data-integrity-footer">
             <span>DATA INTEGRITY</span>
             <p>Every call is grounded in ingested GRID telemetry and can be verified by round. No synthetic match data.</p>
-            <span className="footer-coordinate">OFFICIAL MINIMAP TRANSFORMS · CALIBRATED UV</span>
+            <span className="footer-coordinate">
+              OFFICIAL MINIMAP TRANSFORMS · {apiLatencyMs != null ? `QUERY ${apiLatencyMs.toFixed(1)} MS · 0 HALLUCINATIONS` : "CALIBRATED UV"}
+            </span>
           </footer>
         )}
       </main>

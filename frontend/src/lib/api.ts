@@ -1,6 +1,12 @@
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "http://127.0.0.1:8000";
 
+let lastApiLatencyMs: number | null = null;
+
+export function getLastApiLatencyMs(): number | null {
+  return lastApiLatencyMs;
+}
+
 export type SideFilter = "all" | "attack" | "defense";
 export type EconomyTier = "all" | "full" | "half" | "force" | "eco";
 export type ClockBucket = "all" | "early" | "mid" | "late";
@@ -325,6 +331,102 @@ export interface CoachBrief extends SampleRigor {
   evidence_rounds: RoundEvidence[];
 }
 
+export interface FeaturedMatchup {
+  map_name: string;
+  attack_team: string;
+  defense_team: string;
+  rounds: number;
+  matches: number;
+  attack_wins: number;
+  attack_win_rate: number | null;
+}
+
+export interface FeaturedMatchupsResponse {
+  matchups: FeaturedMatchup[];
+}
+
+export interface CollisionZone {
+  callout: string;
+  site: string;
+  source: "sniper_danger_zone" | "defensive_hold";
+  weapon_name: string;
+  center: { u: number; v: number };
+  radius_uv: number;
+  risk_score: number;
+  defense_kills: number;
+  defense_win_rate: number | null;
+  attack_engagements: number;
+  attack_opening_duels: number;
+  attack_utility_nearby: number;
+  counter_call: string;
+  evidence_rounds: RoundEvidence[];
+}
+
+export interface ExploitLane {
+  site: string;
+  label: string;
+  center: { u: number; v: number };
+  exploit_score: number;
+  defense_utility_casts: number;
+  defense_utility_share: number;
+  defense_sniper_kills: number;
+  attack_kill_share: number;
+  recommendation: string;
+  evidence_rounds: RoundEvidence[];
+}
+
+export interface WinRateBucket {
+  wins: number;
+  rounds: number;
+  matches: number;
+  win_rate: number | null;
+  evidence_rounds: RoundEvidence[];
+}
+
+export interface WinRateSwing {
+  id: string;
+  title: string;
+  target_team: string;
+  positive_label: string;
+  negative_label: string;
+  positive: WinRateBucket;
+  negative: WinRateBucket;
+  delta_pp: number | null;
+}
+
+export interface StrikeWindow {
+  window: string;
+  start_seconds: number;
+  end_seconds: number | null;
+  defense_utility_casts: number;
+  attack_kills: number;
+  defense_kills: number;
+  is_optimal_strike: boolean;
+}
+
+export interface MatchupCollision extends SampleRigor {
+  attack_team: string;
+  defense_team: string;
+  map_name: string;
+  economy_tier: EconomyTier;
+  attack_sample: SampleSize;
+  defense_sample: SampleSize;
+  head_to_head: {
+    rounds_played: number;
+    matches: number;
+    attack_wins: number;
+    defense_wins: number;
+    attack_win_rate: number | null;
+    avg_loadout_diff: number | null;
+    evidence_rounds: RoundEvidence[];
+  };
+  collision_zones: CollisionZone[];
+  exploit_lanes: ExploitLane[];
+  win_rate_swings: WinRateSwing[];
+  strike_windows: StrikeWindow[];
+  early_disruption_rounds: number;
+}
+
 export interface EconomySetupEvent {
   type: "economy_setup";
   clock_seconds: number;
@@ -428,6 +530,12 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error(`Cannot reach STRATOS API at ${API_BASE_URL}`);
   }
 
+  const timingHeader = response.headers.get("X-Process-Time-Ms");
+  if (timingHeader) {
+    const parsed = Number.parseFloat(timingHeader);
+    if (Number.isFinite(parsed)) lastApiLatencyMs = parsed;
+  }
+
   if (!response.ok) {
     let detail = `Request failed (${response.status})`;
     try {
@@ -473,6 +581,20 @@ export function getUtilityProfile(params: {
 }): Promise<UtilityProfile> {
   const query = new URLSearchParams(params);
   return requestJson(`/api/analytics/utility?${query.toString()}`);
+}
+
+export function getFeaturedMatchups(limit = 12): Promise<FeaturedMatchupsResponse> {
+  return requestJson(`/api/matchups/featured?limit=${limit}`);
+}
+
+export function getMatchupCollision(params: {
+  attack_team: string;
+  defense_team: string;
+  map_name: string;
+  economy_tier: EconomyTier;
+}): Promise<MatchupCollision> {
+  const query = new URLSearchParams(params);
+  return requestJson(`/api/analytics/matchup?${query.toString()}`);
 }
 
 export function getRoundReplay(evidence: RoundEvidence): Promise<RoundReplay> {

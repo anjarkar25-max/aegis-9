@@ -1,21 +1,28 @@
 "use client";
 
-import { useState } from "react";
 import type {
   CoachBrief,
   ConfidenceLabel,
+  FeaturedMatchup,
+  MatchupCollision,
   OperatorProfile,
   RoundEvidence,
   UtilityProfile,
 } from "@/lib/api";
 import RoundEvidenceChips from "@/components/RoundEvidence";
 
-type IntelTab = "operator" | "utility" | "brief";
+export type IntelTab = "operator" | "utility" | "brief" | "matchup";
 
 interface IntelSidebarProps {
+  activeTab: IntelTab;
+  onTabChange: (tab: IntelTab) => void;
   operatorData: OperatorProfile | null;
   utilityData: UtilityProfile | null;
   briefData: CoachBrief | null;
+  matchupData: MatchupCollision | null;
+  opponentTeam: string;
+  featuredMatchups: FeaturedMatchup[];
+  onSelectMatchup: (matchup: FeaturedMatchup) => void;
   loading: boolean;
   error: string | null;
   onEvidenceSelect: (round: RoundEvidence) => void;
@@ -57,19 +64,27 @@ function SampleLine({ rounds, matches }: { rounds: number; matches: number }) {
 }
 
 export default function IntelSidebar({
+  activeTab,
+  onTabChange,
   operatorData,
   utilityData,
   briefData,
+  matchupData,
+  opponentTeam,
+  featuredMatchups,
+  onSelectMatchup,
   loading,
   error,
   onEvidenceSelect,
 }: IntelSidebarProps) {
-  const [activeTab, setActiveTab] = useState<IntelTab>("operator");
   const activeProfile = activeTab === "operator"
     ? operatorData
     : activeTab === "utility"
       ? utilityData
-      : briefData;
+      : activeTab === "brief"
+        ? briefData
+        : matchupData;
+
   const currentSample = activeProfile
     ? {
         rounds: activeProfile.sample_rounds,
@@ -93,7 +108,7 @@ export default function IntelSidebar({
         <button
           aria-selected={activeTab === "operator"}
           className={activeTab === "operator" ? "intel-tab active" : "intel-tab"}
-          onClick={() => setActiveTab("operator")}
+          onClick={() => onTabChange("operator")}
           role="tab"
           type="button"
         >
@@ -102,7 +117,7 @@ export default function IntelSidebar({
         <button
           aria-selected={activeTab === "utility"}
           className={activeTab === "utility" ? "intel-tab active" : "intel-tab"}
-          onClick={() => setActiveTab("utility")}
+          onClick={() => onTabChange("utility")}
           role="tab"
           type="button"
         >
@@ -111,11 +126,21 @@ export default function IntelSidebar({
         <button
           aria-selected={activeTab === "brief"}
           className={activeTab === "brief" ? "intel-tab active" : "intel-tab"}
-          onClick={() => setActiveTab("brief")}
+          onClick={() => onTabChange("brief")}
           role="tab"
           type="button"
         >
-          COACH BRIEF
+          BRIEF
+        </button>
+        <button
+          aria-selected={activeTab === "matchup"}
+          className={activeTab === "matchup" ? "intel-tab active" : "intel-tab"}
+          onClick={() => onTabChange("matchup")}
+          role="tab"
+          style={opponentTeam && activeTab !== "matchup" ? { color: "#6EE7B7" } : undefined}
+          type="button"
+        >
+          MATCHUP{opponentTeam ? " ●" : ""}
         </button>
       </div>
 
@@ -153,7 +178,17 @@ export default function IntelSidebar({
         {activeTab === "brief" && briefData && (
           <CoachIntel data={briefData} onEvidenceSelect={onEvidenceSelect} />
         )}
-        {!activeProfile && !error && (
+        {activeTab === "matchup" && (
+          <MatchupIntel
+            data={matchupData}
+            featuredMatchups={featuredMatchups}
+            loading={loading}
+            onEvidenceSelect={onEvidenceSelect}
+            onSelectMatchup={onSelectMatchup}
+            opponentTeam={opponentTeam}
+          />
+        )}
+        {activeTab !== "matchup" && !activeProfile && !error && (
           <div className="intel-empty">
             <span className="empty-crosshair">+</span>
             <strong>{loading ? "SYNCING TELEMETRY" : "NO INGESTED SAMPLE"}</strong>
@@ -206,6 +241,274 @@ export default function IntelSidebar({
         </div>
       )}
     </aside>
+  );
+}
+
+function MatchupIntel({
+  data,
+  opponentTeam,
+  featuredMatchups,
+  loading,
+  onSelectMatchup,
+  onEvidenceSelect,
+}: {
+  data: MatchupCollision | null;
+  opponentTeam: string;
+  featuredMatchups: FeaturedMatchup[];
+  loading: boolean;
+  onSelectMatchup: (matchup: FeaturedMatchup) => void;
+  onEvidenceSelect: (round: RoundEvidence) => void;
+}) {
+  if (!opponentTeam) {
+    return (
+      <section className="intel-section last-section">
+        <div className="section-title-row">
+          <h3>Launch Head-to-Head Collision</h3>
+          <span className="section-index">VCT</span>
+        </div>
+        <p className="muted-copy" style={{ marginBottom: 12 }}>
+          Pick a <strong>VS OPPONENT</strong> in the Command Bar or launch a top ingested VCT matchup below to plot Red Collision Zones, Green Exploit Lanes, and Win-Rate Swings.
+        </p>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          {featuredMatchups.slice(0, 8).map((item, idx) => (
+            <button
+              className="gap-row"
+              key={`${item.map_name}-${item.attack_team}-${item.defense_team}-${idx}`}
+              onClick={() => onSelectMatchup(item)}
+              style={{ justifyContent: "space-between", textAlign: "left" }}
+              type="button"
+            >
+              <span style={{ color: "#38BDF8", fontWeight: 700 }}>{item.map_name.toUpperCase()}</span>
+              <span style={{ color: "#F8FAFC" }}>{item.attack_team} <small style={{ color: "#94A3B8" }}>vs</small> {item.defense_team}</span>
+              <span style={{ color: "#10B981", fontWeight: 700 }}>{item.rounds}R</span>
+            </button>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="intel-empty">
+        <span className="empty-crosshair">⚔</span>
+        <strong>{loading ? "COMPUTING COLLISION MATRIX" : "AWAITING MATCHUP DATA"}</strong>
+        <span>Comparing Attack paths against Defense holds on this map.</span>
+      </div>
+    );
+  }
+
+  const maxUtil = Math.max(1, ...data.strike_windows.map((w) => w.defense_utility_casts));
+
+  return (
+    <>
+      <section className="intel-section">
+        <div className="section-title-row">
+          <h3>Head-to-Head Scorecard</h3>
+          <span className="section-index">H2H</span>
+        </div>
+        <div className="sniper-stat-grid">
+          <div className="sniper-stat hot">
+            <span>DIRECT H2H ROUNDS</span>
+            <strong>{data.head_to_head.rounds_played}</strong>
+            <span className="sample-line">
+              {data.head_to_head.attack_wins}W / {data.head_to_head.defense_wins}L · {data.head_to_head.matches}M
+            </span>
+          </div>
+          <div className="sniper-stat">
+            <span>ATTACK WIN RATE</span>
+            <strong>
+              {data.head_to_head.attack_win_rate == null
+                ? "—"
+                : `${Math.round(data.head_to_head.attack_win_rate * 100)}%`}
+            </strong>
+            <span className="sample-line">
+              {data.head_to_head.avg_loadout_diff == null
+                ? `ATK ${data.attack_sample.rounds}R vs DEF ${data.defense_sample.rounds}R`
+                : `LOADOUT ${data.head_to_head.avg_loadout_diff >= 0 ? "+" : ""}$${Math.round(data.head_to_head.avg_loadout_diff).toLocaleString()}`}
+            </span>
+          </div>
+        </div>
+        {data.head_to_head.evidence_rounds.length > 0 && (
+          <RoundEvidenceChips compact maxVisible={6} onSelect={onEvidenceSelect} rounds={data.head_to_head.evidence_rounds} />
+        )}
+      </section>
+
+      <section className="intel-section">
+        <div className="section-title-row">
+          <h3>Red Collision Zones</h3>
+          <span className="section-index" style={{ color: "#F87171" }}>
+            {String(data.collision_zones.length).padStart(2, "0")}
+          </span>
+        </div>
+        {data.collision_zones.length === 0 ? (
+          <p className="muted-copy">No high-density attack-vs-defense lane collisions detected on this map.</p>
+        ) : data.collision_zones.slice(0, 4).map((zone, idx) => (
+          <div
+            className="zone-row"
+            key={`${zone.callout}-${idx}`}
+            style={{ borderLeft: "2px solid #EF4444", paddingLeft: 8 }}
+          >
+            <div>
+              <strong>
+                {zone.callout}
+                <span style={{ color: "#94A3B8", marginLeft: 6, fontSize: 10 }}>
+                  {zone.weapon_name.toUpperCase()}
+                </span>
+              </strong>
+              <span>{zone.counter_call}</span>
+            </div>
+            <span
+              className="zone-count"
+              style={{ background: "rgba(239,68,68,0.18)", color: "#FCA5A5", borderColor: "rgba(239,68,68,0.45)" }}
+              title="Collision Risk Score"
+            >
+              {zone.risk_score}
+            </span>
+            <RoundEvidenceChips compact maxVisible={4} onSelect={onEvidenceSelect} rounds={zone.evidence_rounds} />
+          </div>
+        ))}
+      </section>
+
+      <section className="intel-section">
+        <div className="section-title-row">
+          <h3>Green Exploit Lanes</h3>
+          <span className="section-index" style={{ color: "#34D399" }}>
+            {String(data.exploit_lanes.length).padStart(2, "0")}
+          </span>
+        </div>
+        {data.exploit_lanes.map((lane, idx) => (
+          <div
+            className="zone-row"
+            key={`${lane.site}-${idx}`}
+            style={{ borderLeft: "2px solid #10B981", paddingLeft: 8 }}
+          >
+            <div>
+              <strong>
+                {lane.label}
+                <span style={{ color: "#6EE7B7", marginLeft: 6, fontSize: 10 }}>
+                  {Math.round(lane.defense_utility_share * 100)}% DEF UTIL
+                </span>
+              </strong>
+              <span>{lane.recommendation}</span>
+            </div>
+            <span
+              className="zone-count"
+              style={{ background: "rgba(16,185,129,0.18)", color: "#6EE7B7", borderColor: "rgba(16,185,129,0.45)" }}
+              title="Exploit Opportunity Score"
+            >
+              {lane.exploit_score}
+            </span>
+            {lane.evidence_rounds.length > 0 && (
+              <RoundEvidenceChips compact maxVisible={4} onSelect={onEvidenceSelect} rounds={lane.evidence_rounds} />
+            )}
+          </div>
+        ))}
+      </section>
+
+      <section className="intel-section">
+        <div className="section-title-row">
+          <h3>Win-Rate Swing Engine</h3>
+          <span className="section-index">ΔPP</span>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {data.win_rate_swings.map((swing) => {
+            const posPct = swing.positive.win_rate != null ? Math.round(swing.positive.win_rate * 100) : null;
+            const negPct = swing.negative.win_rate != null ? Math.round(swing.negative.win_rate * 100) : null;
+            return (
+              <div
+                key={swing.id}
+                style={{
+                  background: "rgba(15, 23, 42, 0.55)",
+                  border: "1px solid rgba(148,163,184,0.16)",
+                  borderRadius: 6,
+                  padding: "8px 10px",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                  <strong style={{ fontSize: 12, color: "#F8FAFC" }}>{swing.title}</strong>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontFamily: "ui-monospace, monospace",
+                      fontWeight: 700,
+                      color: swing.delta_pp == null ? "#94A3B8" : swing.delta_pp >= 0 ? "#38BDF8" : "#F59E0B",
+                    }}
+                  >
+                    {swing.delta_pp == null ? "INSUFFICIENT N" : `${swing.delta_pp > 0 ? "+" : ""}${swing.delta_pp.toFixed(1)} pp`}
+                  </span>
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 11 }}>
+                  <div>
+                    <div style={{ display: "flex", justifyContent: "space-between", color: "#CBD5E1", marginBottom: 2 }}>
+                      <span>{swing.positive_label}</span>
+                      <span style={{ fontFamily: "ui-monospace, monospace" }}>
+                        {posPct == null ? "—" : `${posPct}%`} ({swing.positive.wins}/{swing.positive.rounds}R)
+                      </span>
+                    </div>
+                    <div style={{ height: 4, borderRadius: 99, background: "rgba(148,163,184,0.18)", overflow: "hidden" }}>
+                      <div style={{ width: `${posPct ?? 0}%`, height: "100%", background: "#00AEEF" }} />
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ display: "flex", justifyContent: "space-between", color: "#94A3B8", marginBottom: 2 }}>
+                      <span>{swing.negative_label}</span>
+                      <span style={{ fontFamily: "ui-monospace, monospace" }}>
+                        {negPct == null ? "—" : `${negPct}%`} ({swing.negative.wins}/{swing.negative.rounds}R)
+                      </span>
+                    </div>
+                    <div style={{ height: 4, borderRadius: 99, background: "rgba(148,163,184,0.18)", overflow: "hidden" }}>
+                      <div style={{ width: `${negPct ?? 0}%`, height: "100%", background: "#EF4444" }} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="intel-section last-section">
+        <div className="section-title-row">
+          <h3>15s Strike Windows</h3>
+          <span className="section-index">CLK</span>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          {data.strike_windows.map((win) => {
+            const widthPct = Math.max(4, Math.round((win.defense_utility_casts / maxUtil) * 100));
+            return (
+              <div
+                key={win.window}
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "52px 1fr 78px",
+                  alignItems: "center",
+                  gap: 8,
+                  fontSize: 11,
+                  fontFamily: "ui-monospace, monospace",
+                }}
+              >
+                <span style={{ color: win.is_optimal_strike ? "#34D399" : "#94A3B8", fontWeight: win.is_optimal_strike ? 700 : 400 }}>
+                  {win.window}
+                </span>
+                <div style={{ height: 8, borderRadius: 4, background: "rgba(148,163,184,0.15)", overflow: "hidden" }}>
+                  <div
+                    style={{
+                      width: `${widthPct}%`,
+                      height: "100%",
+                      background: win.is_optimal_strike ? "#10B981" : "#38BDF8",
+                    }}
+                  />
+                </div>
+                <span style={{ textAlign: "right", color: win.is_optimal_strike ? "#6EE7B7" : "#CBD5E1" }}>
+                  {win.defense_utility_casts}U · {win.attack_kills}K{win.is_optimal_strike ? " ★" : ""}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    </>
   );
 }
 

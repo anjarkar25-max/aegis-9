@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import re
+import time
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -12,13 +13,17 @@ from backend.app.analytics.brief_engine import (
     generate_coach_brief,
     get_round_replay,
 )
+from backend.app.analytics.matchup_engine import (
+    get_matchup_collision,
+    list_featured_matchups,
+)
 from backend.app.analytics.operator_profiler import get_operator_profile
 from backend.app.analytics.utility_profiler import get_utility_profile
 from backend.app.core.minimap import MAP_TRANSFORMS
 from backend.app.core.store import get_store
 
 
-app = FastAPI(title="STRATOS Analytics API", version="2.0.0")
+app = FastAPI(title="STRATOS Analytics API", version="2.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -31,7 +36,17 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Process-Time-Ms"],
 )
+
+
+@app.middleware("http")
+async def add_process_time_header(request: Request, call_next: Any) -> Any:
+    started = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = (time.perf_counter() - started) * 1000.0
+    response.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.2f}"
+    return response
 
 
 class CopilotQuery(BaseModel):
@@ -122,6 +137,30 @@ def utility_analytics(
 ) -> dict[str, Any]:
     try:
         return get_utility_profile(team, map_name, side, agent, ability_name)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/matchups/featured")
+def featured_matchups(
+    team: str | None = None,
+    map_name: str | None = None,
+    limit: int = Query(default=12, ge=1, le=50),
+) -> dict[str, Any]:
+    return {"matchups": list_featured_matchups(team=team, map_name=map_name, limit=limit)}
+
+
+@app.get("/api/analytics/matchup")
+def matchup_analytics(
+    attack_team: str,
+    defense_team: str,
+    map_name: str,
+    economy_tier: str = "all",
+) -> dict[str, Any]:
+    if attack_team.strip().casefold() == defense_team.strip().casefold():
+        raise HTTPException(status_code=422, detail="attack_team and defense_team must be different teams")
+    try:
+        return get_matchup_collision(attack_team, defense_team, map_name, economy_tier)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
