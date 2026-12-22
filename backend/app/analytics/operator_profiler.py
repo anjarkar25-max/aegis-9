@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import math
 from typing import Any
@@ -13,6 +13,7 @@ from backend.app.analytics.common import (
     validate_clock_bucket,
     validate_side,
 )
+from backend.app.core.callouts import resolve_callout, summarize_site_bias
 from backend.app.core.store import Store, get_store
 
 
@@ -63,12 +64,17 @@ def _enrich_danger_zones(
 
         outcomes = [round_win_map[key] for key in zone_round_keys if key in round_win_map]
         round_win_rate = round(sum(outcomes) / len(outcomes), 4) if outcomes else None
+        location = resolve_callout(str(zone["map_name"]), center_u, center_v)
 
         enriched.append({
             **zone,
             "radius_uv": radius_uv,
             "round_win_rate": round_win_rate,
             "round_wins": sum(outcomes) if outcomes else None,
+            "callout": location["callout"],
+            "region": location["region"],
+            "super_region": location["super_region"],
+            "site": location["site"],
         })
 
     return sorted(
@@ -177,6 +183,15 @@ def get_operator_profile(
     opening_attempts = len(opening_kills) + len(opening_deaths)
     sniper_kills = [row for row in team_kills if row["is_sniper"]]
     sniper_deaths = [row for row in team_deaths if row["is_sniper"]]
+
+    ordered_kills = sorted(
+        (
+            row for row in team_kills
+            if all(row.get(key) is not None for key in ("killer_u", "killer_v", "victim_u", "victim_v"))
+        ),
+        key=lambda row: (0 if row.get("is_sniper") else 1),
+    )[:250]
+
     sightlines = [
         {
             "killer_u": row["killer_u"],
@@ -184,15 +199,16 @@ def get_operator_profile(
             "victim_u": row["victim_u"],
             "victim_v": row["victim_v"],
             "weapon_name": row["weapon_name"],
+            "is_sniper": bool(row.get("is_sniper")),
             "killer": row["killer"],
             "victim": row["victim"],
+            "callout": resolve_callout(str(row["map_name"]), float(row["killer_u"]), float(row["killer_v"]))["callout"],
             "series_id": row["series_id"],
             "map_name": row["map_name"],
             "round_number": row["round_number"],
         }
-        for row in team_kills
-        if all(row.get(key) is not None for key in ("killer_u", "killer_v", "victim_u", "victim_v"))
-    ][:250]
+        for row in ordered_kills
+    ]
 
     raw_danger_zones = spatial_clusters(
         sniper_kills,
@@ -218,6 +234,7 @@ def get_operator_profile(
         )
 
     danger_zones = _enrich_danger_zones(raw_danger_zones, sniper_kills, sampled_rounds, team)
+    site_bias = summarize_site_bias(sniper_kills if sniper_kills else team_kills, "killer_u", "killer_v")
 
     return {
         "team": team,
@@ -252,6 +269,7 @@ def get_operator_profile(
             "evidence_rounds": evidence_rounds(sniper_kills + sniper_deaths),
         },
         "danger_zones": danger_zones,
+        "site_bias": site_bias,
         "sightline_vectors": sightlines,
         "evidence_rounds": evidence_rounds(filtered),
     }

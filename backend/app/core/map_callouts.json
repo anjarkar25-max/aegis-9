@@ -1,0 +1,2234 @@
+{
+  "ascent": [
+    {
+      "region": "Tree",
+      "super_region": "A",
+      "callout": "A Tree",
+      "site": "A",
+      "u": 0.39818,
+      "v": 0.29458
+    },
+    {
+      "region": "Lobby",
+      "super_region": "A",
+      "callout": "A Lobby",
+      "site": "A",
+      "u": 0.60291,
+      "v": 0.25901
+    },
+    {
+      "region": "Main",
+      "super_region": "A",
+      "callout": "Main",
+      "site": "A",
+      "u": 0.48419,
+      "v": 0.20073
+    },
+    {
+      "region": "Window",
+      "super_region": "A",
+      "callout": "A Window",
+      "site": "A",
+      "u": 0.24125,
+      "v": 0.29163
+    },
+    {
+      "region": "Site",
+      "super_region": "A",
+      "callout": "A Site",
+      "site": "A",
+      "u": 0.35006,
+      "v": 0.14249
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Attacker Side",
+      "callout": "Attacker Spawn",
+      "site": "Other",
+      "u": 0.81739,
+      "v": 0.56904
+    },
+    {
+      "region": "Lobby",
+      "super_region": "B",
+      "callout": "Lobby",
+      "site": "B",
+      "u": 0.7166,
+      "v": 0.67758
+    },
+    {
+      "region": "Main",
+      "super_region": "B",
+      "callout": "B Main",
+      "site": "B",
+      "u": 0.40504,
+      "v": 0.7121
+    },
+    {
+      "region": "Boat House",
+      "super_region": "B",
+      "callout": "Boat House",
+      "site": "B",
+      "u": 0.27046,
+      "v": 0.88718
+    },
+    {
+      "region": "Bottom",
+      "super_region": "Mid",
+      "callout": "Mid Bottom",
+      "site": "Mid",
+      "u": 0.39728,
+      "v": 0.49469
+    },
+    {
+      "region": "Site",
+      "super_region": "B",
+      "callout": "B Site",
+      "site": "B",
+      "u": 0.2855,
+      "v": 0.73733
+    },
+    {
+      "region": "Catwalk",
+      "super_region": "Mid",
+      "callout": "Mid Catwalk",
+      "site": "Mid",
+      "u": 0.52499,
+      "v": 0.41114
+    },
+    {
+      "region": "Cubby",
+      "super_region": "Mid",
+      "callout": "Mid Cubby",
+      "site": "Mid",
+      "u": 0.45481,
+      "v": 0.33613
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Defender Side",
+      "callout": "Defender Spawn",
+      "site": "Other",
+      "u": 0.13175,
+      "v": 0.43358
+    },
+    {
+      "region": "Garden",
+      "super_region": "A",
+      "callout": "Garden",
+      "site": "A",
+      "u": 0.2853,
+      "v": 0.30909
+    },
+    {
+      "region": "Market",
+      "super_region": "Mid",
+      "callout": "Mid Market",
+      "site": "Mid",
+      "u": 0.29847,
+      "v": 0.497
+    },
+    {
+      "region": "Courtyard",
+      "super_region": "Mid",
+      "callout": "Mid Courtyard",
+      "site": "Mid",
+      "u": 0.49283,
+      "v": 0.48765
+    },
+    {
+      "region": "Link",
+      "super_region": "Mid",
+      "callout": "Mid Link",
+      "site": "Mid",
+      "u": 0.51428,
+      "v": 0.61749
+    },
+    {
+      "region": "Pizza",
+      "super_region": "Mid",
+      "callout": "Mid Pizza",
+      "site": "Mid",
+      "u": 0.30554,
+      "v": 0.44713
+    },
+    {
+      "region": "Rafters",
+      "super_region": "A",
+      "callout": "Rafters",
+      "site": "A",
+      "u": 0.2392,
+      "v": 0.14415
+    },
+    {
+      "region": "Top",
+      "super_region": "Mid",
+      "callout": "Mid Top",
+      "site": "Mid",
+      "u": 0.66482,
+      "v": 0.38047
+    },
+    {
+      "region": "Wine",
+      "super_region": "A",
+      "callout": "A Wine",
+      "site": "A",
+      "u": 0.48565,
+      "v": 0.05813
+    }
+  ],
+  "split": [
+    {
+      "region": "Back",
+      "super_region": "A",
+      "callout": "Back",
+      "site": "A",
+      "u": 0.22926,
+      "v": 0.12466
+    },
+    {
+      "region": "Lobby",
+      "super_region": "A",
+      "callout": "A Lobby",
+      "site": "A",
+      "u": 0.65048,
+      "v": 0.16607
+    },
+    {
+      "region": "Main",
+      "super_region": "A",
+      "callout": "Main",
+      "site": "A",
+      "u": 0.49175,
+      "v": 0.20774
+    },
+    {
+      "region": "Rafters",
+      "super_region": "A",
+      "callout": "Rafters",
+      "site": "A",
+      "u": 0.35403,
+      "v": 0.27367
+    },
+    {
+      "region": "Ramps",
+      "super_region": "A",
+      "callout": "Ramps",
+      "site": "A",
+      "u": 0.47169,
+      "v": 0.35984
+    },
+    {
+      "region": "Screens",
+      "super_region": "A",
+      "callout": "A Screens",
+      "site": "A",
+      "u": 0.15044,
+      "v": 0.25698
+    },
+    {
+      "region": "Sewer",
+      "super_region": "A",
+      "callout": "A Sewer",
+      "site": "A",
+      "u": 0.65754,
+      "v": 0.31829
+    },
+    {
+      "region": "Site",
+      "super_region": "A",
+      "callout": "A Site",
+      "site": "A",
+      "u": 0.31482,
+      "v": 0.18366
+    },
+    {
+      "region": "Tower",
+      "super_region": "A",
+      "callout": "A Tower",
+      "site": "A",
+      "u": 0.31583,
+      "v": 0.33591
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Attacker Side",
+      "callout": "Attacker Spawn",
+      "site": "Other",
+      "u": 0.84684,
+      "v": 0.54922
+    },
+    {
+      "region": "Alley",
+      "super_region": "B",
+      "callout": "B Alley",
+      "site": "B",
+      "u": 0.21302,
+      "v": 0.7879
+    },
+    {
+      "region": "Back",
+      "super_region": "B",
+      "callout": "Back",
+      "site": "B",
+      "u": 0.26364,
+      "v": 0.93994
+    },
+    {
+      "region": "Link",
+      "super_region": "B",
+      "callout": "B Link",
+      "site": "B",
+      "u": 0.65734,
+      "v": 0.69974
+    },
+    {
+      "region": "Garage",
+      "super_region": "B",
+      "callout": "B Garage",
+      "site": "B",
+      "u": 0.54204,
+      "v": 0.86846
+    },
+    {
+      "region": "Rafters",
+      "super_region": "B",
+      "callout": "B Rafters",
+      "site": "B",
+      "u": 0.36868,
+      "v": 0.74727
+    },
+    {
+      "region": "Site",
+      "super_region": "B",
+      "callout": "B Site",
+      "site": "B",
+      "u": 0.35354,
+      "v": 0.86662
+    },
+    {
+      "region": "Stairs",
+      "super_region": "B",
+      "callout": "B Stairs",
+      "site": "B",
+      "u": 0.31483,
+      "v": 0.61478
+    },
+    {
+      "region": "Tower",
+      "super_region": "B",
+      "callout": "B Tower",
+      "site": "B",
+      "u": 0.42955,
+      "v": 0.6844
+    },
+    {
+      "region": "Lobby",
+      "super_region": "B",
+      "callout": "Lobby",
+      "site": "B",
+      "u": 0.68747,
+      "v": 0.79677
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Defender Side",
+      "callout": "Defender Spawn",
+      "site": "Other",
+      "u": 0.14292,
+      "v": 0.53047
+    },
+    {
+      "region": "Bottom",
+      "super_region": "Mid",
+      "callout": "Mid Bottom",
+      "site": "Mid",
+      "u": 0.61603,
+      "v": 0.54761
+    },
+    {
+      "region": "Mail",
+      "super_region": "Mid",
+      "callout": "Mid Mail",
+      "site": "Mid",
+      "u": 0.46711,
+      "v": 0.60746
+    },
+    {
+      "region": "Top",
+      "super_region": "Mid",
+      "callout": "Mid Top",
+      "site": "Mid",
+      "u": 0.48363,
+      "v": 0.53987
+    },
+    {
+      "region": "Vent",
+      "super_region": "Mid",
+      "callout": "Mid Vent",
+      "site": "Mid",
+      "u": 0.42578,
+      "v": 0.45148
+    }
+  ],
+  "fracture": [
+    {
+      "region": "Bridge",
+      "super_region": "Attacker Side",
+      "callout": "Attacker Bridge",
+      "site": "Other",
+      "u": 0.49798,
+      "v": 0.12597
+    },
+    {
+      "region": "Bench",
+      "super_region": "B",
+      "callout": "Bench",
+      "site": "B",
+      "u": 0.33099,
+      "v": 0.26099
+    },
+    {
+      "region": "Arcade",
+      "super_region": "B",
+      "callout": "B Arcade",
+      "site": "B",
+      "u": 0.23099,
+      "v": 0.36177
+    },
+    {
+      "region": "Tower",
+      "super_region": "B",
+      "callout": "B Tower",
+      "site": "B",
+      "u": 0.12007,
+      "v": 0.4418
+    },
+    {
+      "region": "Site",
+      "super_region": "B",
+      "callout": "B Site",
+      "site": "B",
+      "u": 0.09348,
+      "v": 0.518
+    },
+    {
+      "region": "Generator",
+      "super_region": "B",
+      "callout": "B Generator",
+      "site": "B",
+      "u": 0.29331,
+      "v": 0.50365
+    },
+    {
+      "region": "Link",
+      "super_region": "B",
+      "callout": "B Link",
+      "site": "B",
+      "u": 0.34315,
+      "v": 0.43844
+    },
+    {
+      "region": "Canteen",
+      "super_region": "B",
+      "callout": "B Canteen",
+      "site": "B",
+      "u": 0.31219,
+      "v": 0.60123
+    },
+    {
+      "region": "Link",
+      "super_region": "A",
+      "callout": "A Link",
+      "site": "A",
+      "u": 0.65851,
+      "v": 0.4868
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Defender Side",
+      "callout": "Defender Spawn",
+      "site": "Other",
+      "u": 0.50415,
+      "v": 0.44172
+    },
+    {
+      "region": "Main",
+      "super_region": "B",
+      "callout": "B Main",
+      "site": "B",
+      "u": 0.1402,
+      "v": 0.69046
+    },
+    {
+      "region": "Tree",
+      "super_region": "B",
+      "callout": "B Tree",
+      "site": "B",
+      "u": 0.23645,
+      "v": 0.76862
+    },
+    {
+      "region": "Tunnel",
+      "super_region": "B",
+      "callout": "B Tunnel",
+      "site": "B",
+      "u": 0.24043,
+      "v": 0.57853
+    },
+    {
+      "region": "Hall",
+      "super_region": "A",
+      "callout": "Hall",
+      "site": "A",
+      "u": 0.71745,
+      "v": 0.76093
+    },
+    {
+      "region": "Door",
+      "super_region": "A",
+      "callout": "A Door",
+      "site": "A",
+      "u": 0.70831,
+      "v": 0.70287
+    },
+    {
+      "region": "Rope",
+      "super_region": "A",
+      "callout": "A Rope",
+      "site": "A",
+      "u": 0.63906,
+      "v": 0.63806
+    },
+    {
+      "region": "Main",
+      "super_region": "A",
+      "callout": "Main",
+      "site": "A",
+      "u": 0.82613,
+      "v": 0.69734
+    },
+    {
+      "region": "Site",
+      "super_region": "A",
+      "callout": "A Site",
+      "site": "A",
+      "u": 0.82011,
+      "v": 0.52208
+    },
+    {
+      "region": "Drop",
+      "super_region": "A",
+      "callout": "A Drop",
+      "site": "A",
+      "u": 0.77739,
+      "v": 0.42996
+    },
+    {
+      "region": "Dish",
+      "super_region": "A",
+      "callout": "A Dish",
+      "site": "A",
+      "u": 0.66551,
+      "v": 0.27475
+    },
+    {
+      "region": "Gate",
+      "super_region": "A",
+      "callout": "Gate",
+      "site": "A",
+      "u": 0.67902,
+      "v": 0.14485
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Attacker Side",
+      "callout": "Attacker Spawn",
+      "site": "Other",
+      "u": 0.48297,
+      "v": 0.81693
+    }
+  ],
+  "bind": [
+    {
+      "region": "Exit",
+      "super_region": "A",
+      "callout": "A Exit",
+      "site": "A",
+      "u": 0.92354,
+      "v": 0.52209
+    },
+    {
+      "region": "Link",
+      "super_region": "A",
+      "callout": "A Link",
+      "site": "A",
+      "u": 0.51753,
+      "v": 0.59199
+    },
+    {
+      "region": "Lobby",
+      "super_region": "A",
+      "callout": "A Lobby",
+      "site": "A",
+      "u": 0.76331,
+      "v": 0.60688
+    },
+    {
+      "region": "Short",
+      "super_region": "A",
+      "callout": "A Short",
+      "site": "A",
+      "u": 0.62437,
+      "v": 0.49655
+    },
+    {
+      "region": "Site",
+      "super_region": "A",
+      "callout": "A Site",
+      "site": "A",
+      "u": 0.73414,
+      "v": 0.33344
+    },
+    {
+      "region": "Teleporter",
+      "super_region": "A",
+      "callout": "A Teleporter",
+      "site": "A",
+      "u": 0.60584,
+      "v": 0.41106
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Attacker Side",
+      "callout": "Attacker Spawn",
+      "site": "Other",
+      "u": 0.58151,
+      "v": 0.95803
+    },
+    {
+      "region": "Exit",
+      "super_region": "B",
+      "callout": "B Exit",
+      "site": "B",
+      "u": 0.47291,
+      "v": 0.4412
+    },
+    {
+      "region": "Hall",
+      "super_region": "B",
+      "callout": "B Hall",
+      "site": "B",
+      "u": 0.28538,
+      "v": 0.20164
+    },
+    {
+      "region": "Link",
+      "super_region": "B",
+      "callout": "B Link",
+      "site": "B",
+      "u": 0.42229,
+      "v": 0.59223
+    },
+    {
+      "region": "Fountain",
+      "super_region": "B",
+      "callout": "B Fountain",
+      "site": "B",
+      "u": 0.2589,
+      "v": 0.62907
+    },
+    {
+      "region": "Long",
+      "super_region": "B",
+      "callout": "B Long",
+      "site": "B",
+      "u": 0.19269,
+      "v": 0.51523
+    },
+    {
+      "region": "Short",
+      "super_region": "B",
+      "callout": "B Short",
+      "site": "B",
+      "u": 0.39661,
+      "v": 0.52954
+    },
+    {
+      "region": "Site",
+      "super_region": "B",
+      "callout": "B Site",
+      "site": "B",
+      "u": 0.29188,
+      "v": 0.31219
+    },
+    {
+      "region": "Teleporter",
+      "super_region": "B",
+      "callout": "B Teleporter",
+      "site": "B",
+      "u": 0.15074,
+      "v": 0.43493
+    },
+    {
+      "region": "Window",
+      "super_region": "B",
+      "callout": "B Window",
+      "site": "B",
+      "u": 0.32269,
+      "v": 0.44679
+    },
+    {
+      "region": "Bath",
+      "super_region": "A",
+      "callout": "Bath",
+      "site": "A",
+      "u": 0.83947,
+      "v": 0.43028
+    },
+    {
+      "region": "Cave",
+      "super_region": "Attacker Side",
+      "callout": "Attacker Cave",
+      "site": "Other",
+      "u": 0.5921,
+      "v": 0.73626
+    },
+    {
+      "region": "Cubby",
+      "super_region": "A",
+      "callout": "A Cubby",
+      "site": "A",
+      "u": 0.58726,
+      "v": 0.45986
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Defender Side",
+      "callout": "Defender Spawn",
+      "site": "Other",
+      "u": 0.5169,
+      "v": 0.10369
+    },
+    {
+      "region": "Elbow",
+      "super_region": "B",
+      "callout": "Elbow",
+      "site": "B",
+      "u": 0.15832,
+      "v": 0.306
+    },
+    {
+      "region": "Garden",
+      "super_region": "B",
+      "callout": "B Garden",
+      "site": "B",
+      "u": 0.24665,
+      "v": 0.42806
+    },
+    {
+      "region": "Lamps",
+      "super_region": "A",
+      "callout": "Lamps",
+      "site": "A",
+      "u": 0.58166,
+      "v": 0.33925
+    },
+    {
+      "region": "Tower",
+      "super_region": "A",
+      "callout": "A Tower",
+      "site": "A",
+      "u": 0.72779,
+      "v": 0.20808
+    }
+  ],
+  "breeze": [
+    {
+      "region": "Hall",
+      "super_region": "Mid",
+      "callout": "Mid Hall",
+      "site": "Mid",
+      "u": 0.6395,
+      "v": 0.53512
+    },
+    {
+      "region": "Bridge",
+      "super_region": "A",
+      "callout": "A Bridge",
+      "site": "A",
+      "u": 0.71187,
+      "v": 0.24508
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Defender Side",
+      "callout": "Defender Spawn",
+      "site": "Other",
+      "u": 0.71187,
+      "v": 0.21008
+    },
+    {
+      "region": "Arches",
+      "super_region": "Defender Side",
+      "callout": "Defender Arches",
+      "site": "Other",
+      "u": 0.37412,
+      "v": 0.17508
+    },
+    {
+      "region": "Wood Doors",
+      "super_region": "Mid",
+      "callout": "Mid Wood Doors",
+      "site": "Mid",
+      "u": 0.64362,
+      "v": 0.49533
+    },
+    {
+      "region": "Pillar",
+      "super_region": "Mid",
+      "callout": "Mid Pillar",
+      "site": "Mid",
+      "u": 0.49837,
+      "v": 0.54083
+    },
+    {
+      "region": "Top",
+      "super_region": "Mid",
+      "callout": "Mid Top",
+      "site": "Mid",
+      "u": 0.50187,
+      "v": 0.40083
+    },
+    {
+      "region": "Nest",
+      "super_region": "Mid",
+      "callout": "Mid Nest",
+      "site": "Mid",
+      "u": 0.48437,
+      "v": 0.22758
+    },
+    {
+      "region": "Window",
+      "super_region": "B",
+      "callout": "B Window",
+      "site": "B",
+      "u": 0.17287,
+      "v": 0.67733
+    },
+    {
+      "region": "Main",
+      "super_region": "B",
+      "callout": "B Main",
+      "site": "B",
+      "u": 0.15362,
+      "v": 0.58458
+    },
+    {
+      "region": "Elbow",
+      "super_region": "B",
+      "callout": "Elbow",
+      "site": "B",
+      "u": 0.26212,
+      "v": 0.50583
+    },
+    {
+      "region": "Site",
+      "super_region": "B",
+      "callout": "B Site",
+      "site": "B",
+      "u": 0.06962,
+      "v": 0.38158
+    },
+    {
+      "region": "Tunnel",
+      "super_region": "B",
+      "callout": "B Tunnel",
+      "site": "B",
+      "u": 0.36362,
+      "v": 0.38158
+    },
+    {
+      "region": "Ramp",
+      "super_region": "A",
+      "callout": "Ramp",
+      "site": "A",
+      "u": 0.65587,
+      "v": 0.32208
+    },
+    {
+      "region": "Back",
+      "super_region": "B",
+      "callout": "Back",
+      "site": "B",
+      "u": 0.06787,
+      "v": 0.30458
+    },
+    {
+      "region": "Wall",
+      "super_region": "B",
+      "callout": "B Wall",
+      "site": "B",
+      "u": 0.25512,
+      "v": 0.23458
+    },
+    {
+      "region": "Cannon",
+      "super_region": "Mid",
+      "callout": "Mid Cannon",
+      "site": "Mid",
+      "u": 0.33562,
+      "v": 0.63008
+    },
+    {
+      "region": "Bottom",
+      "super_region": "Mid",
+      "callout": "Mid Bottom",
+      "site": "Mid",
+      "u": 0.49837,
+      "v": 0.72283
+    },
+    {
+      "region": "Lobby",
+      "super_region": "A",
+      "callout": "A Lobby",
+      "site": "A",
+      "u": 0.70312,
+      "v": 0.92058
+    },
+    {
+      "region": "Shop",
+      "super_region": "A",
+      "callout": "A Shop",
+      "site": "A",
+      "u": 0.76262,
+      "v": 0.68258
+    },
+    {
+      "region": "Site",
+      "super_region": "A",
+      "callout": "A Site",
+      "site": "A",
+      "u": 0.90787,
+      "v": 0.49533
+    },
+    {
+      "region": "Pyramids",
+      "super_region": "A",
+      "callout": "Pyramids",
+      "site": "A",
+      "u": 0.84662,
+      "v": 0.46908
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Attacker Side",
+      "callout": "Attacker Spawn",
+      "site": "Other",
+      "u": 0.43362,
+      "v": 0.87333
+    }
+  ],
+  "abyss": [
+    {
+      "region": "Bridge",
+      "super_region": "A",
+      "callout": "A Bridge",
+      "site": "A",
+      "u": 0.46963,
+      "v": 0.0383
+    },
+    {
+      "region": "Link",
+      "super_region": "A",
+      "callout": "A Link",
+      "site": "A",
+      "u": 0.30155,
+      "v": 0.2732
+    },
+    {
+      "region": "Lobby",
+      "super_region": "A",
+      "callout": "A Lobby",
+      "site": "A",
+      "u": 0.7754,
+      "v": 0.23675
+    },
+    {
+      "region": "Main",
+      "super_region": "A",
+      "callout": "Main",
+      "site": "A",
+      "u": 0.63365,
+      "v": 0.1922
+    },
+    {
+      "region": "Site",
+      "super_region": "A",
+      "callout": "A Site",
+      "site": "A",
+      "u": 0.4838,
+      "v": 0.1517
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Attacker Side",
+      "callout": "Attacker Spawn",
+      "site": "Other",
+      "u": 0.90095,
+      "v": 0.42305
+    },
+    {
+      "region": "Tower",
+      "super_region": "A",
+      "callout": "A Tower",
+      "site": "A",
+      "u": 0.48988,
+      "v": 0.25497
+    },
+    {
+      "region": "Bend",
+      "super_region": "Mid",
+      "callout": "Mid Bend",
+      "site": "Mid",
+      "u": 0.58708,
+      "v": 0.6377
+    },
+    {
+      "region": "Link",
+      "super_region": "B",
+      "callout": "B Link",
+      "site": "B",
+      "u": 0.30965,
+      "v": 0.662
+    },
+    {
+      "region": "Lobby",
+      "super_region": "B",
+      "callout": "Lobby",
+      "site": "B",
+      "u": 0.82603,
+      "v": 0.79565
+    },
+    {
+      "region": "Main",
+      "super_region": "B",
+      "callout": "B Main",
+      "site": "B",
+      "u": 0.62352,
+      "v": 0.86045
+    },
+    {
+      "region": "Nest",
+      "super_region": "B",
+      "callout": "B Nest",
+      "site": "B",
+      "u": 0.67415,
+      "v": 0.90298
+    },
+    {
+      "region": "Bottom",
+      "super_region": "Mid",
+      "callout": "Mid Bottom",
+      "site": "Mid",
+      "u": 0.54658,
+      "v": 0.5324
+    },
+    {
+      "region": "Site",
+      "super_region": "B",
+      "callout": "B Site",
+      "site": "B",
+      "u": 0.40482,
+      "v": 0.85842
+    },
+    {
+      "region": "Catwalk",
+      "super_region": "Mid",
+      "callout": "Mid Catwalk",
+      "site": "Mid",
+      "u": 0.54253,
+      "v": 0.4514
+    },
+    {
+      "region": "Danger",
+      "super_region": "B",
+      "callout": "B Danger",
+      "site": "B",
+      "u": 0.5567,
+      "v": 0.97385
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Defender Side",
+      "callout": "Defender Spawn",
+      "site": "Other",
+      "u": 0.07272,
+      "v": 0.42305
+    },
+    {
+      "region": "Library",
+      "super_region": "Mid",
+      "callout": "Mid Library",
+      "site": "Mid",
+      "u": 0.4514,
+      "v": 0.52633
+    },
+    {
+      "region": "Secret",
+      "super_region": "A",
+      "callout": "A Secret",
+      "site": "A",
+      "u": 0.18815,
+      "v": 0.19422
+    },
+    {
+      "region": "Security",
+      "super_region": "A",
+      "callout": "A Security",
+      "site": "A",
+      "u": 0.25902,
+      "v": 0.1031
+    },
+    {
+      "region": "Top",
+      "super_region": "Mid",
+      "callout": "Mid Top",
+      "site": "Mid",
+      "u": 0.30762,
+      "v": 0.43722
+    },
+    {
+      "region": "Tower",
+      "super_region": "B",
+      "callout": "B Tower",
+      "site": "B",
+      "u": 0.2975,
+      "v": 0.81793
+    },
+    {
+      "region": "Vent",
+      "super_region": "A",
+      "callout": "A Vent",
+      "site": "A",
+      "u": 0.47368,
+      "v": 0.3623
+    }
+  ],
+  "lotus": [
+    {
+      "region": "Top",
+      "super_region": "A",
+      "callout": "A Top",
+      "site": "A",
+      "u": 0.81807,
+      "v": 0.25101
+    },
+    {
+      "region": "Drop",
+      "super_region": "A",
+      "callout": "A Drop",
+      "site": "A",
+      "u": 0.89348,
+      "v": 0.23257
+    },
+    {
+      "region": "Site",
+      "super_region": "A",
+      "callout": "A Site",
+      "site": "A",
+      "u": 0.85492,
+      "v": 0.36079
+    },
+    {
+      "region": "Hut",
+      "super_region": "A",
+      "callout": "A Hut",
+      "site": "A",
+      "u": 0.85492,
+      "v": 0.34769
+    },
+    {
+      "region": "Tree",
+      "super_region": "A",
+      "callout": "A Tree",
+      "site": "A",
+      "u": 0.85492,
+      "v": 0.47499
+    },
+    {
+      "region": "Door",
+      "super_region": "A",
+      "callout": "A Door",
+      "site": "A",
+      "u": 0.82947,
+      "v": 0.51392
+    },
+    {
+      "region": "Main",
+      "super_region": "A",
+      "callout": "Main",
+      "site": "A",
+      "u": 0.75429,
+      "v": 0.53699
+    },
+    {
+      "region": "Rubble",
+      "super_region": "A",
+      "callout": "A Rubble",
+      "site": "A",
+      "u": 0.8089,
+      "v": 0.60087
+    },
+    {
+      "region": "Root",
+      "super_region": "A",
+      "callout": "A Root",
+      "site": "A",
+      "u": 0.69197,
+      "v": 0.60087
+    },
+    {
+      "region": "Lobby",
+      "super_region": "A",
+      "callout": "A Lobby",
+      "site": "A",
+      "u": 0.66555,
+      "v": 0.72436
+    },
+    {
+      "region": "Lobby",
+      "super_region": "C",
+      "callout": "C Lobby",
+      "site": "C",
+      "u": 0.34127,
+      "v": 0.8167
+    },
+    {
+      "region": "Pillars",
+      "super_region": "B",
+      "callout": "B Pillars",
+      "site": "B",
+      "u": 0.5029,
+      "v": 0.66105
+    },
+    {
+      "region": "Main",
+      "super_region": "B",
+      "callout": "B Main",
+      "site": "B",
+      "u": 0.45134,
+      "v": 0.56662
+    },
+    {
+      "region": "Door",
+      "super_region": "C",
+      "callout": "C Door",
+      "site": "C",
+      "u": 0.32859,
+      "v": 0.57081
+    },
+    {
+      "region": "Site",
+      "super_region": "B",
+      "callout": "B Site",
+      "site": "B",
+      "u": 0.5029,
+      "v": 0.45925
+    },
+    {
+      "region": "Link",
+      "super_region": "A",
+      "callout": "A Link",
+      "site": "A",
+      "u": 0.6051,
+      "v": 0.48496
+    },
+    {
+      "region": "Upper",
+      "super_region": "B",
+      "callout": "B Upper",
+      "site": "B",
+      "u": 0.56404,
+      "v": 0.36458
+    },
+    {
+      "region": "Waterfall",
+      "super_region": "C",
+      "callout": "C Waterfall",
+      "site": "C",
+      "u": 0.3112,
+      "v": 0.43393
+    },
+    {
+      "region": "Link",
+      "super_region": "C",
+      "callout": "C Link",
+      "site": "C",
+      "u": 0.35558,
+      "v": 0.37746
+    },
+    {
+      "region": "Stairs",
+      "super_region": "A",
+      "callout": "Stairs",
+      "site": "A",
+      "u": 0.73278,
+      "v": 0.32318
+    },
+    {
+      "region": "Mound",
+      "super_region": "C",
+      "callout": "C Mound",
+      "site": "C",
+      "u": 0.34127,
+      "v": 0.63956
+    },
+    {
+      "region": "Main",
+      "super_region": "C",
+      "callout": "C Main",
+      "site": "C",
+      "u": 0.22812,
+      "v": 0.53534
+    },
+    {
+      "region": "Bend",
+      "super_region": "C",
+      "callout": "C Bend",
+      "site": "C",
+      "u": 0.07453,
+      "v": 0.51041
+    },
+    {
+      "region": "Site",
+      "super_region": "C",
+      "callout": "C Site",
+      "site": "C",
+      "u": 0.14765,
+      "v": 0.43703
+    },
+    {
+      "region": "Hall",
+      "super_region": "C",
+      "callout": "C Hall",
+      "site": "C",
+      "u": 0.14765,
+      "v": 0.3488
+    },
+    {
+      "region": "Gravel",
+      "super_region": "C",
+      "callout": "C Gravel",
+      "site": "C",
+      "u": 0.32862,
+      "v": 0.2743
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Defender Side",
+      "callout": "Defender Spawn",
+      "site": "Other",
+      "u": 0.57703,
+      "v": 0.2203
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Attacker Side",
+      "callout": "Attacker Spawn",
+      "site": "Other",
+      "u": 0.51075,
+      "v": 0.81686
+    }
+  ],
+  "sunset": [
+    {
+      "region": "Boba",
+      "super_region": "B",
+      "callout": "Boba",
+      "site": "B",
+      "u": 0.1256,
+      "v": 0.34403
+    },
+    {
+      "region": "Tiles",
+      "super_region": "Mid",
+      "callout": "Mid Tiles",
+      "site": "Mid",
+      "u": 0.5312,
+      "v": 0.65602
+    },
+    {
+      "region": "Market",
+      "super_region": "B",
+      "callout": "B Market",
+      "site": "B",
+      "u": 0.2348,
+      "v": 0.53122
+    },
+    {
+      "region": "Site",
+      "super_region": "B",
+      "callout": "B Site",
+      "site": "B",
+      "u": 0.0437,
+      "v": 0.56242
+    },
+    {
+      "region": "Main",
+      "super_region": "B",
+      "callout": "B Main",
+      "site": "B",
+      "u": 0.0593,
+      "v": 0.67163
+    },
+    {
+      "region": "Lobby",
+      "super_region": "B",
+      "callout": "Lobby",
+      "site": "B",
+      "u": 0.2972,
+      "v": 0.78082
+    },
+    {
+      "region": "Bottom",
+      "super_region": "Mid",
+      "callout": "Mid Bottom",
+      "site": "Mid",
+      "u": 0.34205,
+      "v": 0.65602
+    },
+    {
+      "region": "Courtyard",
+      "super_region": "Mid",
+      "callout": "Mid Courtyard",
+      "site": "Mid",
+      "u": 0.4064,
+      "v": 0.56242
+    },
+    {
+      "region": "Lobby",
+      "super_region": "A",
+      "callout": "A Lobby",
+      "site": "A",
+      "u": 0.656,
+      "v": 0.65602
+    },
+    {
+      "region": "Main",
+      "super_region": "A",
+      "callout": "Main",
+      "site": "A",
+      "u": 0.6716,
+      "v": 0.54683
+    },
+    {
+      "region": "Link",
+      "super_region": "A",
+      "callout": "A Link",
+      "site": "A",
+      "u": 0.734,
+      "v": 0.34403
+    },
+    {
+      "region": "Site",
+      "super_region": "A",
+      "callout": "A Site",
+      "site": "A",
+      "u": 0.7496,
+      "v": 0.43762
+    },
+    {
+      "region": "Elbow",
+      "super_region": "A",
+      "callout": "A Elbow",
+      "site": "A",
+      "u": 0.8276,
+      "v": 0.50003
+    },
+    {
+      "region": "Alley",
+      "super_region": "A",
+      "callout": "Alley",
+      "site": "A",
+      "u": 0.7808,
+      "v": 0.25043
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Defender Side",
+      "callout": "Defender Spawn",
+      "site": "Other",
+      "u": 0.34485,
+      "v": 0.2188
+    },
+    {
+      "region": "Top",
+      "super_region": "Mid",
+      "callout": "Mid Top",
+      "site": "Mid",
+      "u": 0.344,
+      "v": 0.35962
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Attacker Side",
+      "callout": "Attacker Spawn",
+      "site": "Other",
+      "u": 0.4688,
+      "v": 0.98557
+    }
+  ],
+  "pearl": [
+    {
+      "region": "Hall",
+      "super_region": "B",
+      "callout": "B Hall",
+      "site": "B",
+      "u": 0.09405,
+      "v": 0.33136
+    },
+    {
+      "region": "Doors",
+      "super_region": "Mid",
+      "callout": "Mid Doors",
+      "site": "Mid",
+      "u": 0.52705,
+      "v": 0.54932
+    },
+    {
+      "region": "Connector",
+      "super_region": "Mid",
+      "callout": "Mid Connector",
+      "site": "Mid",
+      "u": 0.62087,
+      "v": 0.44435
+    },
+    {
+      "region": "Water",
+      "super_region": "Defender Side",
+      "callout": "Defender Water",
+      "site": "Other",
+      "u": 0.62087,
+      "v": 0.30699
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Defender Side",
+      "callout": "Defender Spawn",
+      "site": "Other",
+      "u": 0.51002,
+      "v": 0.0508
+    },
+    {
+      "region": "Flowers",
+      "super_region": "A",
+      "callout": "A Flowers",
+      "site": "A",
+      "u": 0.67604,
+      "v": 0.19343
+    },
+    {
+      "region": "Secret",
+      "super_region": "A",
+      "callout": "A Secret",
+      "site": "A",
+      "u": 0.77933,
+      "v": 0.10028
+    },
+    {
+      "region": "Dugout",
+      "super_region": "A",
+      "callout": "A Dugout",
+      "site": "A",
+      "u": 0.93709,
+      "v": 0.31848
+    },
+    {
+      "region": "Site",
+      "super_region": "A",
+      "callout": "A Site",
+      "site": "A",
+      "u": 0.91489,
+      "v": 0.40014
+    },
+    {
+      "region": "Records",
+      "super_region": "Defender Side",
+      "callout": "Defender Records",
+      "site": "Other",
+      "u": 0.36579,
+      "v": 0.21611
+    },
+    {
+      "region": "Top",
+      "super_region": "Mid",
+      "callout": "Mid Top",
+      "site": "Mid",
+      "u": 0.53702,
+      "v": 0.75417
+    },
+    {
+      "region": "Tunnel",
+      "super_region": "B",
+      "callout": "B Tunnel",
+      "site": "B",
+      "u": 0.31237,
+      "v": 0.21611
+    },
+    {
+      "region": "Tower",
+      "super_region": "B",
+      "callout": "B Tower",
+      "site": "B",
+      "u": 0.25806,
+      "v": 0.25041
+    },
+    {
+      "region": "Main",
+      "super_region": "A",
+      "callout": "Main",
+      "site": "A",
+      "u": 0.77882,
+      "v": 0.41927
+    },
+    {
+      "region": "Restaurant",
+      "super_region": "A",
+      "callout": "Restaurant",
+      "site": "A",
+      "u": 0.69989,
+      "v": 0.57044
+    },
+    {
+      "region": "Link",
+      "super_region": "B",
+      "callout": "B Link",
+      "site": "B",
+      "u": 0.43432,
+      "v": 0.56475
+    },
+    {
+      "region": "Art",
+      "super_region": "A",
+      "callout": "Art",
+      "site": "A",
+      "u": 0.74621,
+      "v": 0.56018
+    },
+    {
+      "region": "Link",
+      "super_region": "A",
+      "callout": "A Link",
+      "site": "A",
+      "u": 0.77552,
+      "v": 0.44371
+    },
+    {
+      "region": "Plaza",
+      "super_region": "Mid",
+      "callout": "Mid Plaza",
+      "site": "Mid",
+      "u": 0.45512,
+      "v": 0.70152
+    },
+    {
+      "region": "Shops",
+      "super_region": "Mid",
+      "callout": "Mid Shops",
+      "site": "Mid",
+      "u": 0.36737,
+      "v": 0.85362
+    },
+    {
+      "region": "Club",
+      "super_region": "B",
+      "callout": "Club",
+      "site": "B",
+      "u": 0.36737,
+      "v": 0.85362
+    },
+    {
+      "region": "Ramp",
+      "super_region": "B",
+      "callout": "B Ramp",
+      "site": "B",
+      "u": 0.18407,
+      "v": 0.77952
+    },
+    {
+      "region": "Main",
+      "super_region": "B",
+      "callout": "B Main",
+      "site": "B",
+      "u": 0.13922,
+      "v": 0.60012
+    },
+    {
+      "region": "Site",
+      "super_region": "B",
+      "callout": "B Site",
+      "site": "B",
+      "u": 0.25817,
+      "v": 0.46362
+    },
+    {
+      "region": "Screen",
+      "super_region": "B",
+      "callout": "B Screen",
+      "site": "B",
+      "u": 0.0904,
+      "v": 0.4277
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Attacker Side",
+      "callout": "Attacker Spawn",
+      "site": "Other",
+      "u": 0.43367,
+      "v": 0.95892
+    }
+  ],
+  "icebox": [
+    {
+      "region": "Garage",
+      "super_region": "B",
+      "callout": "B Garage",
+      "site": "B",
+      "u": 0.35761,
+      "v": 0.39469
+    },
+    {
+      "region": "Belt",
+      "super_region": "A",
+      "callout": "A Belt",
+      "site": "A",
+      "u": 0.39901,
+      "v": 0.82309
+    },
+    {
+      "region": "Nest",
+      "super_region": "A",
+      "callout": "A Nest",
+      "site": "A",
+      "u": 0.52501,
+      "v": 0.78349
+    },
+    {
+      "region": "Pipes",
+      "super_region": "A",
+      "callout": "A Pipes",
+      "site": "A",
+      "u": 0.49261,
+      "v": 0.74749
+    },
+    {
+      "region": "Rafters",
+      "super_region": "A",
+      "callout": "Rafters",
+      "site": "A",
+      "u": 0.76621,
+      "v": 0.76909
+    },
+    {
+      "region": "Screen",
+      "super_region": "A",
+      "callout": "A Screen",
+      "site": "A",
+      "u": 0.69961,
+      "v": 0.67189
+    },
+    {
+      "region": "Site",
+      "super_region": "A",
+      "callout": "A Site",
+      "site": "A",
+      "u": 0.69061,
+      "v": 0.76549
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Attacker Side",
+      "callout": "Attacker Spawn",
+      "site": "Other",
+      "u": 0.13981,
+      "v": 0.58729
+    },
+    {
+      "region": "Yellow",
+      "super_region": "B",
+      "callout": "B Yellow",
+      "site": "B",
+      "u": 0.45841,
+      "v": 0.15709
+    },
+    {
+      "region": "Back",
+      "super_region": "B",
+      "callout": "Back",
+      "site": "B",
+      "u": 0.76758,
+      "v": 0.28662
+    },
+    {
+      "region": "Cubby",
+      "super_region": "B",
+      "callout": "Cubby",
+      "site": "B",
+      "u": 0.39001,
+      "v": 0.22909
+    },
+    {
+      "region": "Green",
+      "super_region": "B",
+      "callout": "B Green",
+      "site": "B",
+      "u": 0.40981,
+      "v": 0.33709
+    },
+    {
+      "region": "Hall",
+      "super_region": "B",
+      "callout": "B Hall",
+      "site": "B",
+      "u": 0.67981,
+      "v": 0.28309
+    },
+    {
+      "region": "Hut",
+      "super_region": "B",
+      "callout": "B Hut",
+      "site": "B",
+      "u": 0.77701,
+      "v": 0.40729
+    },
+    {
+      "region": "Kitchen",
+      "super_region": "B",
+      "callout": "B Kitchen",
+      "site": "B",
+      "u": 0.70528,
+      "v": 0.46463
+    },
+    {
+      "region": "Orange",
+      "super_region": "B",
+      "callout": "B Orange",
+      "site": "B",
+      "u": 0.58261,
+      "v": 0.35019
+    },
+    {
+      "region": "Site",
+      "super_region": "B",
+      "callout": "B Site",
+      "site": "B",
+      "u": 0.64561,
+      "v": 0.18049
+    },
+    {
+      "region": "Snowman",
+      "super_region": "B",
+      "callout": "B Snowman",
+      "site": "B",
+      "u": 0.74536,
+      "v": 0.14269
+    },
+    {
+      "region": "Snow Pile",
+      "super_region": "B",
+      "callout": "B Snow Pile",
+      "site": "B",
+      "u": 0.64021,
+      "v": 0.43249
+    },
+    {
+      "region": "Tube",
+      "super_region": "B",
+      "callout": "Tube",
+      "site": "B",
+      "u": 0.55201,
+      "v": 0.47029
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Defender Side",
+      "callout": "Defender Spawn",
+      "site": "Other",
+      "u": 0.96961,
+      "v": 0.57469
+    },
+    {
+      "region": "Blue",
+      "super_region": "Mid",
+      "callout": "Mid Blue",
+      "site": "Mid",
+      "u": 0.53041,
+      "v": 0.50809
+    },
+    {
+      "region": "Boiler",
+      "super_region": "Mid",
+      "callout": "Mid Boiler",
+      "site": "Mid",
+      "u": 0.67081,
+      "v": 0.54769
+    },
+    {
+      "region": "Pallet",
+      "super_region": "Mid",
+      "callout": "Mid Pallet",
+      "site": "Mid",
+      "u": 0.58801,
+      "v": 0.62509
+    },
+    {
+      "region": "Fence",
+      "super_region": "B",
+      "callout": "B Fence",
+      "site": "B",
+      "u": 0.71905,
+      "v": 0.27855
+    }
+  ],
+  "corrode": [
+    {
+      "region": "Crane",
+      "super_region": "A",
+      "callout": "Crane",
+      "site": "A",
+      "u": 0.24301,
+      "v": 0.20347
+    },
+    {
+      "region": "Elbow",
+      "super_region": "A",
+      "callout": "A Elbow",
+      "site": "A",
+      "u": 0.38094,
+      "v": 0.10917
+    },
+    {
+      "region": "Link",
+      "super_region": "A",
+      "callout": "A Link",
+      "site": "A",
+      "u": 0.45269,
+      "v": 0.37517
+    },
+    {
+      "region": "Lobby",
+      "super_region": "A",
+      "callout": "A Lobby",
+      "site": "A",
+      "u": 0.70819,
+      "v": 0.19667
+    },
+    {
+      "region": "Main",
+      "super_region": "A",
+      "callout": "Main",
+      "site": "A",
+      "u": 0.61194,
+      "v": 0.08467
+    },
+    {
+      "region": "Pocket",
+      "super_region": "A",
+      "callout": "A Pocket",
+      "site": "A",
+      "u": 0.47019,
+      "v": 0.10917
+    },
+    {
+      "region": "Site",
+      "super_region": "A",
+      "callout": "A Site",
+      "site": "A",
+      "u": 0.39844,
+      "v": 0.25792
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Attacker Side",
+      "callout": "Attacker Spawn",
+      "site": "Other",
+      "u": 0.92341,
+      "v": 0.50175
+    },
+    {
+      "region": "Yard",
+      "super_region": "A",
+      "callout": "Yard",
+      "site": "A",
+      "u": 0.47019,
+      "v": 0.19667
+    },
+    {
+      "region": "Arch",
+      "super_region": "B",
+      "callout": "B Arch",
+      "site": "B",
+      "u": 0.21819,
+      "v": 0.7169
+    },
+    {
+      "region": "Elbow",
+      "super_region": "B",
+      "callout": "Elbow",
+      "site": "B",
+      "u": 0.32144,
+      "v": 0.89142
+    },
+    {
+      "region": "Link",
+      "super_region": "B",
+      "callout": "B Link",
+      "site": "B",
+      "u": 0.39844,
+      "v": 0.59042
+    },
+    {
+      "region": "Lobby",
+      "super_region": "B",
+      "callout": "Lobby",
+      "site": "B",
+      "u": 0.72044,
+      "v": 0.61667
+    },
+    {
+      "region": "Main",
+      "super_region": "B",
+      "callout": "B Main",
+      "site": "B",
+      "u": 0.57869,
+      "v": 0.69017
+    },
+    {
+      "region": "Bottom",
+      "super_region": "Mid",
+      "callout": "Mid Bottom",
+      "site": "Mid",
+      "u": 0.53844,
+      "v": 0.49067
+    },
+    {
+      "region": "Site",
+      "super_region": "B",
+      "callout": "B Site",
+      "site": "B",
+      "u": 0.44394,
+      "v": 0.69017
+    },
+    {
+      "region": "Tower",
+      "super_region": "B",
+      "callout": "B Tower",
+      "site": "B",
+      "u": 0.32144,
+      "v": 0.74617
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Defender Side",
+      "callout": "Defender Spawn",
+      "site": "Other",
+      "u": 0.12369,
+      "v": 0.49942
+    },
+    {
+      "region": "Stairs",
+      "super_region": "Mid",
+      "callout": "Mid Stairs",
+      "site": "Mid",
+      "u": 0.42294,
+      "v": 0.49067
+    },
+    {
+      "region": "Window",
+      "super_region": "Mid",
+      "callout": "Mid Window",
+      "site": "Mid",
+      "u": 0.30919,
+      "v": 0.49067
+    },
+    {
+      "region": "Top",
+      "super_region": "Mid",
+      "callout": "Mid Top",
+      "site": "Mid",
+      "u": 0.39844,
+      "v": 0.49067
+    }
+  ],
+  "haven": [
+    {
+      "region": "Garden",
+      "super_region": "A",
+      "callout": "Garden",
+      "site": "A",
+      "u": 0.74218,
+      "v": 0.41021
+    },
+    {
+      "region": "Link",
+      "super_region": "A",
+      "callout": "A Link",
+      "site": "A",
+      "u": 0.28977,
+      "v": 0.3244
+    },
+    {
+      "region": "Lobby",
+      "super_region": "A",
+      "callout": "A Lobby",
+      "site": "A",
+      "u": 0.62392,
+      "v": 0.38484
+    },
+    {
+      "region": "Long",
+      "super_region": "A",
+      "callout": "A Long",
+      "site": "A",
+      "u": 0.57586,
+      "v": 0.177
+    },
+    {
+      "region": "Sewer",
+      "super_region": "A",
+      "callout": "A Sewer",
+      "site": "A",
+      "u": 0.49977,
+      "v": 0.38376
+    },
+    {
+      "region": "Site",
+      "super_region": "A",
+      "callout": "A Site",
+      "site": "A",
+      "u": 0.40152,
+      "v": 0.16953
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Attacker Side",
+      "callout": "Attacker Spawn",
+      "site": "Other",
+      "u": 0.89524,
+      "v": 0.5121
+    },
+    {
+      "region": "Back",
+      "super_region": "B",
+      "callout": "Back",
+      "site": "B",
+      "u": 0.29359,
+      "v": 0.49527
+    },
+    {
+      "region": "Site",
+      "super_region": "B",
+      "callout": "B Site",
+      "site": "B",
+      "u": 0.4011,
+      "v": 0.50138
+    },
+    {
+      "region": "Link",
+      "super_region": "C",
+      "callout": "C Link",
+      "site": "C",
+      "u": 0.34312,
+      "v": 0.64931
+    },
+    {
+      "region": "Lobby",
+      "super_region": "C",
+      "callout": "C Lobby",
+      "site": "C",
+      "u": 0.66442,
+      "v": 0.76589
+    },
+    {
+      "region": "Long",
+      "super_region": "C",
+      "callout": "C Long",
+      "site": "C",
+      "u": 0.64413,
+      "v": 0.89449
+    },
+    {
+      "region": "Garage",
+      "super_region": "C",
+      "callout": "C Garage",
+      "site": "C",
+      "u": 0.49348,
+      "v": 0.62922
+    },
+    {
+      "region": "Window",
+      "super_region": "C",
+      "callout": "C Window",
+      "site": "C",
+      "u": 0.41896,
+      "v": 0.64349
+    },
+    {
+      "region": "Site",
+      "super_region": "C",
+      "callout": "C Site",
+      "site": "C",
+      "u": 0.41766,
+      "v": 0.82109
+    },
+    {
+      "region": "Cubby",
+      "super_region": "C",
+      "callout": "Cubby",
+      "site": "C",
+      "u": 0.60133,
+      "v": 0.80171
+    },
+    {
+      "region": "Spawn",
+      "super_region": "Defender Side",
+      "callout": "Defender Spawn",
+      "site": "Other",
+      "u": 0.13985,
+      "v": 0.42176
+    },
+    {
+      "region": "Doors",
+      "super_region": "Mid",
+      "callout": "Mid Doors",
+      "site": "Mid",
+      "u": 0.62373,
+      "v": 0.63139
+    },
+    {
+      "region": "Courtyard",
+      "super_region": "Mid",
+      "callout": "Mid Courtyard",
+      "site": "Mid",
+      "u": 0.59,
+      "v": 0.50607
+    },
+    {
+      "region": "Window",
+      "super_region": "Mid",
+      "callout": "Mid Window",
+      "site": "Mid",
+      "u": 0.67586,
+      "v": 0.49646
+    },
+    {
+      "region": "Tower",
+      "super_region": "A",
+      "callout": "A Tower",
+      "site": "A",
+      "u": 0.30801,
+      "v": 0.13862
+    }
+  ]
+}

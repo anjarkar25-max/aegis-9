@@ -21,6 +21,14 @@ interface IntelSidebarProps {
   onEvidenceSelect: (round: RoundEvidence) => void;
 }
 
+const SITE_COLORS: Record<string, string> = {
+  A: "#EF4444",
+  Mid: "#F59E0B",
+  B: "#00AEEF",
+  C: "#A855F7",
+  Other: "#64748B",
+};
+
 function confidenceClass(confidence: ConfidenceLabel) {
   return `confidence-tag confidence-${confidence}`;
 }
@@ -208,6 +216,8 @@ function OperatorIntel({
   data: OperatorProfile;
   onEvidenceSelect: (round: RoundEvidence) => void;
 }) {
+  const siteBias = data.site_bias ?? [];
+
   return (
     <>
       <section className="intel-section">
@@ -274,16 +284,54 @@ function OperatorIntel({
 
       <section className="intel-section last-section">
         <div className="section-title-row">
-          <h3>Danger-zone clusters</h3>
+          <h3>Danger-zone callouts</h3>
           <span className="section-index">{String(data.danger_zones.length).padStart(2, "0")}</span>
         </div>
+
+        {siteBias.length > 0 && (
+          <div style={{ marginBottom: 12 }}>
+            <div
+              style={{
+                display: "flex",
+                height: 6,
+                borderRadius: 999,
+                overflow: "hidden",
+                background: "rgba(148,163,184,0.16)",
+                marginBottom: 6,
+              }}
+              title="Site distribution of sniper/team engagements"
+            >
+              {siteBias.map((entry) => (
+                <span
+                  key={entry.site}
+                  style={{
+                    width: `${Math.max(4, entry.share * 100)}%`,
+                    background: SITE_COLORS[entry.site] ?? "#64748B",
+                  }}
+                />
+              ))}
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, fontSize: 11, fontFamily: "ui-monospace, monospace", color: "#CBD5E1" }}>
+              {siteBias.map((entry) => (
+                <span key={entry.site} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                  <i style={{ width: 6, height: 6, borderRadius: "999px", background: SITE_COLORS[entry.site] ?? "#64748B", display: "inline-block" }} />
+                  {entry.site.toUpperCase()} {Math.round(entry.share * 100)}% <small style={{ color: "#94A3B8" }}>({entry.events})</small>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
         {data.danger_zones.length === 0 ? (
           <p className="muted-copy">No sniper cluster met the calibrated density threshold.</p>
         ) : data.danger_zones.map((zone, index) => (
-          <div className="zone-row" key={`${zone.map_name}-${zone.weapon_name}-${index}`}>
+          <div className="zone-row" key={`${zone.map_name}-${zone.callout ?? zone.weapon_name}-${index}`}>
             <div>
               <strong>
-                {zone.weapon_name ?? "Sniper"} lane
+                {zone.callout ?? `${zone.weapon_name ?? "Sniper"} lane`}
+                <span style={{ color: "#94A3B8", marginLeft: 6, fontSize: 10, fontWeight: 600 }}>
+                  {(zone.weapon_name ?? "SNIPER").toUpperCase()}
+                </span>
                 {zone.round_win_rate != null && (
                   <span style={{ color: "#38BDF8", marginLeft: 8, fontSize: 11 }}>
                     {Math.round(zone.round_win_rate * 100)}% WR
@@ -291,7 +339,7 @@ function OperatorIntel({
                 )}
               </strong>
               <span>
-                {zone.map_name} · {zone.cluster_rounds}/{zone.sample_rounds} rounds · {zone.cluster_matches}M
+                {zone.site ? `SITE ${zone.site} · ` : ""}{zone.cluster_rounds}/{zone.sample_rounds} rounds · {zone.cluster_matches}M
                 {zone.small_sample_warning ? " · LOW N" : ""}
               </span>
             </div>

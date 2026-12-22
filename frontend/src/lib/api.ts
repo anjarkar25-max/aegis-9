@@ -113,6 +113,10 @@ export interface SpatialCluster {
   radius_uv?: number;
   round_win_rate?: number | null;
   round_wins?: number | null;
+  callout?: string;
+  region?: string;
+  super_region?: string;
+  site?: string;
 }
 
 export interface SightlineVector {
@@ -121,11 +125,19 @@ export interface SightlineVector {
   victim_u: number;
   victim_v: number;
   weapon_name: string | null;
+  is_sniper?: boolean;
+  callout?: string;
   killer: string;
   victim: string;
   series_id: string;
   map_name: string;
   round_number: number;
+}
+
+export interface SiteBiasEntry {
+  site: string;
+  events: number;
+  share: number;
 }
 
 export interface OperatorProfile extends SampleRigor {
@@ -142,6 +154,7 @@ export interface OperatorProfile extends SampleRigor {
   opening_duels: OpeningDuels;
   sniper_rates: SniperRates;
   danger_zones: SpatialCluster[];
+  site_bias?: SiteBiasEntry[];
   sightline_vectors: SightlineVector[];
   evidence_rounds: RoundEvidence[];
 }

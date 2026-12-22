@@ -15,7 +15,7 @@ import RoundEvidenceChips from "@/components/RoundEvidence";
 interface CommandBarProps {
   teams: string[];
   maps: MapInfo[];
-  ingestedMaps: Set<string>;
+  ingestedMapRounds: Record<string, number>;
   selectedTeam: string;
   selectedMap: string;
   side: SideFilter;
@@ -55,7 +55,7 @@ function copilotSampleLabel(result: CopilotResponse) {
 export default function CommandBar({
   teams,
   maps,
-  ingestedMaps,
+  ingestedMapRounds,
   selectedTeam,
   selectedMap,
   side,
@@ -73,6 +73,13 @@ export default function CommandBar({
   const [copilotResult, setCopilotResult] = useState<CopilotResponse | null>(null);
   const [copilotError, setCopilotError] = useState<string | null>(null);
   const [isAsking, setIsAsking] = useState(false);
+
+  const ingestedList = maps
+    .filter((map) => (ingestedMapRounds[map.name] ?? 0) > 0)
+    .sort((a, b) => (ingestedMapRounds[b.name] ?? 0) - (ingestedMapRounds[a.name] ?? 0) || a.name.localeCompare(b.name));
+  const emptyList = maps
+    .filter((map) => (ingestedMapRounds[map.name] ?? 0) === 0)
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   async function askCopilot(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -123,11 +130,24 @@ export default function CommandBar({
             onChange={(event) => onMapChange(event.target.value)}
             value={selectedMap}
           >
-            {maps.map((map) => (
-              <option key={map.name} value={map.name}>
-                {map.name}{ingestedMaps.has(map.name) ? "  ·  INGESTED" : ""}
-              </option>
-            ))}
+            {ingestedList.length > 0 && (
+              <optgroup label="INGESTED TELEMETRY">
+                {ingestedList.map((map) => (
+                  <option key={map.name} value={map.name}>
+                    {map.name} · {ingestedMapRounds[map.name]}R
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {emptyList.length > 0 && (
+              <optgroup label={ingestedList.length > 0 ? "NO INGESTED DATA" : "MAPS"}>
+                {emptyList.map((map) => (
+                  <option key={map.name} value={map.name}>
+                    {map.name}{ingestedList.length > 0 ? " (0R)" : ""}
+                  </option>
+                ))}
+              </optgroup>
+            )}
             {maps.length === 0 && <option value="">Awaiting map index</option>}
           </select>
         </label>
