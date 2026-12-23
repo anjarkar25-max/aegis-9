@@ -21,6 +21,7 @@ from backend.app.analytics.operator_profiler import get_operator_profile
 from backend.app.analytics.utility_profiler import get_utility_profile
 from backend.app.core.minimap import MAP_TRANSFORMS
 from backend.app.analytics.ai_coach import ask_grounded_ai_coach, explain_round_replay
+from backend.app.analytics.player_profiler import get_players_profile
 from backend.app.core.riot_assets import get_riot_assets_payload
 from backend.app.core.store import get_store
 
@@ -178,6 +179,15 @@ def round_replay(series_id: str, map_name: str, round_number: int) -> dict[str, 
 @app.get("/api/brief/{team}/{map_name}")
 def coach_brief(team: str, map_name: str) -> dict[str, Any]:
     return generate_coach_brief(team, map_name)
+
+
+@app.get("/api/analytics/players")
+def analytics_players(
+    team: str | None = Query(default=None),
+    map_name: str | None = Query(default=None),
+    limit: int = Query(default=40, ge=1, le=100),
+) -> dict[str, Any]:
+    return get_players_profile(team=team, map_name=map_name, limit=limit)
 
 
 @app.get("/api/assets")

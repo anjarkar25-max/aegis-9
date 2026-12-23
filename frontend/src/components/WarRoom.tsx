@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import CommandBar from "@/components/CommandBar";
 import IntelSidebar, { type IntelTab } from "@/components/IntelSidebar";
 import TacticalCanvas from "@/components/TacticalCanvas";
+import PlayerDossierLab from "@/components/PlayerDossierLab";
 import {
   getCoachBrief,
   getFeaturedMatchups,
@@ -11,6 +12,7 @@ import {
   getMaps,
   getMatchupCollision,
   getOperatorProfile,
+  getPlayersProfile,
   getRiotAssets,
   getRoundReplay,
   getSeries,
@@ -23,6 +25,7 @@ import {
   type MapInfo,
   type MatchupCollision,
   type OperatorProfile,
+  type PlayerDossier,
   type RiotAssetBundle,
   type RoundEvidence,
   type RoundReplay,
@@ -102,6 +105,9 @@ export default function WarRoom() {
   const [economyTier, setEconomyTier] = useState<EconomyTier>("all");
   const [clockBucket, setClockBucket] = useState<ClockBucket>("all");
   const [activeIntelTab, setActiveIntelTab] = useState<IntelTab>("operator");
+  const [studioMode, setStudioMode] = useState<"war_room" | "players">("war_room");
+  const [playersList, setPlayersList] = useState<PlayerDossier[]>([]);
+  const [playersLoading, setPlayersLoading] = useState(false);
 
   const [operatorData, setOperatorData] = useState<OperatorProfile | null>(null);
   const [utilityData, setUtilityData] = useState<UtilityProfile | null>(null);
@@ -189,6 +195,23 @@ export default function WarRoom() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (studioMode !== "players" || !apiConnected || playersList.length > 0) return;
+    let active = true;
+    setPlayersLoading(true);
+    getPlayersProfile({ limit: 50 })
+      .then((res) => {
+        if (active) setPlayersList(res.players);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setPlayersLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [studioMode, apiConnected, playersList.length]);
 
   useEffect(() => {
     if (!selectedTeam || !apiConnected) return;
@@ -409,7 +432,7 @@ export default function WarRoom() {
 
         <button
           className={`rail-btn${activeIntelTab === "operator" ? " active" : ""}`}
-          onClick={() => { playSfx("tick"); setActiveIntelTab("operator"); }}
+          onClick={() => { playSfx("tick"); setStudioMode("war_room"); setActiveIntelTab("operator"); }}
           title="Operator & Sniper Profiler"
           type="button"
         >
@@ -425,7 +448,7 @@ export default function WarRoom() {
 
         <button
           className={`rail-btn${activeIntelTab === "utility" ? " active" : ""}`}
-          onClick={() => { playSfx("tick"); setActiveIntelTab("utility"); }}
+          onClick={() => { playSfx("tick"); setStudioMode("war_room"); setActiveIntelTab("utility"); }}
           title="3D Utility Intelligence"
           type="button"
         >
@@ -439,7 +462,7 @@ export default function WarRoom() {
 
         <button
           className={`rail-btn${activeIntelTab === "matchup" ? " active" : ""}${opponentTeam && activeIntelTab !== "matchup" ? " matchup-live" : ""}`}
-          onClick={() => { playSfx("tick"); setActiveIntelTab("matchup"); }}
+          onClick={() => { playSfx("tick"); setStudioMode("war_room"); setActiveIntelTab("matchup"); }}
           title="Head-to-Head Collision Matrix"
           type="button"
         >
@@ -454,7 +477,7 @@ export default function WarRoom() {
 
         <button
           className={`rail-btn${activeIntelTab === "brief" ? " active" : ""}`}
-          onClick={() => { playSfx("tick"); setActiveIntelTab("brief"); }}
+          onClick={() => { playSfx("tick"); setStudioMode("war_room"); setActiveIntelTab("brief"); }}
           title="Stage Coach Brief"
           type="button"
         >
@@ -465,6 +488,19 @@ export default function WarRoom() {
             <line x1="8" y1="17" x2="13" y2="17" />
           </svg>
           <span>BRIEF</span>
+        </button>
+
+        <button
+          className={`rail-btn${studioMode === "players" ? " active" : ""}`}
+          onClick={() => { playSfx("radar"); setStudioMode("players"); }}
+          title="VCT Player Dossiers & 1v1 Duel Arena"
+          type="button"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+          <span>PLAYERS</span>
         </button>
 
         <div className="rail-spacer" />
@@ -526,7 +562,7 @@ export default function WarRoom() {
               title="Toggle subtle Web Audio broadcast micro-SFX"
               type="button"
             >
-              {sfxOn ? "?? SFX ON" : "?? SFX"}
+              {sfxOn ? "? SFX ON" : "? SFX OFF"}
             </button>
             <button
               aria-pressed={theaterMode}
@@ -540,6 +576,24 @@ export default function WarRoom() {
         </header>
 
         <main className="war-room-main">
+          {studioMode === "players" ? (
+            <PlayerDossierLab
+              loading={playersLoading}
+              onDeployToWarRoom={(teamName, mapName) => {
+                setSelectedTeam(teamName);
+                setOpponentTeam("");
+                if (mapName) setSelectedMap(mapName);
+                setStudioMode("war_room");
+              }}
+              onWatchHighlight={(ev) => {
+                setStudioMode("war_room");
+                void openEvidence(ev);
+              }}
+              players={playersList}
+              riotAssets={riotAssets}
+            />
+          ) : (
+            <>
           <CommandBar
             apiConnected={apiConnected}
             clockBucket={clockBucket}
@@ -658,6 +712,8 @@ export default function WarRoom() {
               utilityData={utilityData}
             />
           </div>
+            </>
+          )}
         </main>
       </div>
     </div>

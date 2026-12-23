@@ -744,3 +744,50 @@ export function postExplainRound(payload: {
     body: JSON.stringify(payload),
   });
 }
+
+export interface PlayerRadar {
+  fragging: number;
+  sniper: number;
+  opening: number;
+  utility: number;
+  survival: number;
+}
+
+export interface PlayerDossier {
+  player: string;
+  team: string;
+  primary_agent: string | null;
+  agents_played: string[];
+  signature_weapon: string | null;
+  kills: number;
+  deaths: number;
+  kd: number;
+  sniper_kills: number;
+  opening_kills: number;
+  utility_casts: number;
+  rounds_active: number;
+  matches_played: number;
+  top_maps: Array<{ map_name: string; kills: number }>;
+  highlight_rounds: RoundEvidence[];
+  radar: PlayerRadar;
+}
+
+export interface PlayersProfileResponse {
+  team_filter: string;
+  map_filter: string;
+  count: number;
+  players: PlayerDossier[];
+}
+
+export function getPlayersProfile(params?: {
+  team?: string;
+  map_name?: string;
+  limit?: number;
+}): Promise<PlayersProfileResponse> {
+  const query = new URLSearchParams();
+  if (params?.team && params.team !== "all") query.set("team", params.team);
+  if (params?.map_name && params.map_name !== "all") query.set("map_name", params.map_name);
+  if (params?.limit) query.set("limit", String(params.limit));
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  return requestJson(`/api/analytics/players${suffix}`);
+}

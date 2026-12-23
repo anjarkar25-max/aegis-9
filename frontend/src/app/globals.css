@@ -2339,3 +2339,173 @@ select:focus-visible {
   color: #7ee0ff;
   background: rgba(0, 174, 239, 0.1);
 }
+
+/* === SPRINT D: PLAYERS DOSSIER STUDIO & 1V1 ARENA === */
+.players-studio {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.player-roster-panel,
+.radar-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--border);
+  background: var(--surface-glass);
+  backdrop-filter: blur(12px);
+}
+
+.radar-panel {
+  padding: 12px 14px;
+}
+
+.roster-search {
+  width: 100%;
+  height: 30px;
+  border: 1px solid var(--border-bright);
+  background: #070b14;
+  padding: 0 9px;
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.preset-chip.active-chip {
+  border-color: var(--cyan);
+  background: rgba(0, 174, 239, 0.24);
+  color: #ffffff;
+}
+
+.player-roster-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.roster-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-soft);
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.roster-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.roster-row.active {
+  background: rgba(0, 174, 239, 0.14);
+  border-left: 3px solid var(--cyan);
+}
+
+.roster-row.challenger {
+  background: rgba(255, 70, 85, 0.12);
+  border-left: 3px solid var(--vct-red);
+}
+
+.vs-pin-btn {
+  border: 1px solid rgba(255, 70, 85, 0.45);
+  background: rgba(255, 70, 85, 0.1);
+  color: #ff99a2;
+  padding: 3px 6px;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.vs-pin-btn.pinned {
+  background: var(--vct-red);
+  color: #ffffff;
+}
+
+.player-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.player-hero-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  min-height: 270px;
+  border: 1px solid var(--border);
+  padding: 18px 20px;
+  overflow: hidden;
+}
+
+.player-hero-copy {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.player-hero-name {
+  margin: 6px 0 8px;
+  font-family: var(--font-display);
+  font-size: 52px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 0.94;
+  text-transform: uppercase;
+  color: #f8fafc;
+}
+
+.player-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.player-hero-art {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.player-hero-art img {
+  position: absolute;
+  bottom: -24px;
+  right: -12px;
+  height: 315px;
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.65));
+}
+
+.player-analytics-split {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.45fr) minmax(0, 0.55fr);
+  gap: 10px;
+  flex: 1;
+}
+
+@media (max-width: 1020px) {
+  .players-studio,
+  .player-hero-card,
+  .player-analytics-split {
+    grid-template-columns: 1fr;
+  }
+  .player-hero-art {
+    display: none;
+  }
+  .player-kpi-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
