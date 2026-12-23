@@ -155,8 +155,21 @@ def get_round_replay(
             kill_counter += 1
             event["kill_index"] = kill_counter
 
-    timing_mode = "clock" if has_valid_clocks else ("occurred_at" if base_ts is not None else "sequence_fallback")
-    if timing_mode == "sequence_fallback":
+    action_events = [e for e in timeline if e["type"] in {"ability_cast", "kill"}]
+    action_clocks = [float(e["clock_seconds"]) for e in action_events if e.get("clock_seconds") is not None]
+    distinct_clocks = {round(t, 1) for t in action_clocks}
+    clock_spread = (max(action_clocks) - min(action_clocks)) if len(action_clocks) >= 2 else (action_clocks[0] if action_clocks else 0.0)
+    needs_pacing = (
+        bool(action_events)
+        and (
+            not action_clocks
+            or max(action_clocks) <= 1.0
+            or (len(action_events) >= 3 and (clock_spread < 2.0 or len(distinct_clocks) < 2))
+        )
+    )
+
+    if needs_pacing:
+        timing_mode = "sequence_paced"
         cursor = 2.0
         for event in timeline:
             if event["type"] == "economy_setup":
@@ -165,10 +178,18 @@ def get_round_replay(
                 continue
             else:
                 event["clock_seconds"] = round(cursor, 2)
-                cursor += 2.2 if event["type"] == "kill" else 1.4
+                cursor += 2.2 if event["type"] == "kill" else 1.35
         for event in timeline:
             if event["type"] == "round_outcome":
                 event["clock_seconds"] = round(max(cursor + 1.5, 4.0), 2)
+    else:
+        timing_mode = "clock" if has_valid_clocks else ("occurred_at" if base_ts is not None else "sequence_paced")
+
+    first_action = min(
+        [float(e["clock_seconds"]) for e in timeline if e["type"] in {"ability_cast", "kill"} and e.get("clock_seconds") is not None]
+        or [0.0]
+    )
+    auto_cue_seconds = round(max(0.0, first_action - 1.5), 2) if first_action > 3.0 else 0.0
 
     return {
         "series_id": str(series_id),
@@ -178,6 +199,7 @@ def get_round_replay(
             "fps": 60,
             "coordinate_space": "calibrated_minimap_uv",
             "timing_mode": timing_mode,
+            "auto_cue_seconds": auto_cue_seconds,
         },
         "timeline": timeline,
     }
