@@ -519,11 +519,7 @@ def get_matchup_collision(
         )
         best_window["is_optimal_strike"] = True
 
-    if defense_sample["rounds"] == 0:
-        collision_zones = []
-        exploit_lanes = []
-
-    return {
+    payload = {
         "attack_team": attack_team,
         "defense_team": defense_team,
         "map_name": map_name,
@@ -538,3 +534,7 @@ def get_matchup_collision(
         "strike_windows": strike_windows,
         "early_disruption_rounds": len(def_early_sniper_loss_keys),
     }
+    if (payload.get("defense_sample") or {}).get("rounds", 0) == 0:
+        payload["collision_zones"] = []
+        payload["exploit_lanes"] = []
+    return payload
