@@ -202,14 +202,17 @@ class ExplainRoundRequest(BaseModel):
 
 @app.post("/api/ai/coach")
 def ai_coach(payload: AICoachRequest) -> dict[str, Any]:
-    return ask_grounded_ai_coach(
-        question=payload.question,
-        team=payload.team,
-        map_name=payload.map_name,
-        side=payload.side,
-        economy_tier=payload.economy_tier,
-        opponent_team=payload.opponent_team,
-    )
+    try:
+        return ask_grounded_ai_coach(
+            question=payload.question,
+            team=payload.team,
+            map_name=payload.map_name,
+            side=payload.side,
+            economy_tier=payload.economy_tier,
+            opponent_team=payload.opponent_team,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI Coach error: {exc}") from exc
 
 
 @app.post("/api/ai/explain-round")

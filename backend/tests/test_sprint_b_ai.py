@@ -28,3 +28,21 @@ def test_ai_coach_matchup_query_and_empty_map_guard() -> None:
     if body["defense_sample"]["rounds"] == 0:
         assert body["exploit_lanes"] == []
         assert body["collision_zones"] == []
+
+
+def test_ai_coach_filtered_attack_force_matchup() -> None:
+    response = client.post(
+        "/api/ai/coach",
+        json={
+            "question": "How to crack Cloud9 on Lotus?",
+            "team": "2GAME eSports",
+            "opponent_team": "Cloud9",
+            "map_name": "Lotus",
+            "side": "attack",
+            "economy_tier": "force",
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "answered"
+    assert body["grounded"] is True

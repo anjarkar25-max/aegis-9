@@ -108,19 +108,25 @@ def _top_map_fraggers(
     side: str = "all",
     limit: int = 5,
 ) -> list[dict[str, Any]]:
-    clauses = ["lower(killer_team) = lower(?)", "lower(map_name) = lower(?)"]
+    clauses = ["lower(k.killer_team) = lower(?)", "lower(k.map_name) = lower(?)"]
     params: list[Any] = [team, map_name]
-    if side != "all":
-        clauses.append("lower(killer_side) = lower(?)")
-        params.append(side)
+    side_clean = (side or "all").strip().casefold()
+    if side_clean == "attack":
+        clauses.append("lower(r.attacking_team) = lower(k.killer_team)")
+    elif side_clean == "defense":
+        clauses.append("lower(r.defending_team) = lower(k.killer_team)")
     rows = store.fetch_all(
-        f"""SELECT killer AS player,
+        f"""SELECT k.killer AS player,
                    COUNT(*) AS kills,
-                   SUM(CASE WHEN lower(coalesce(weapon_name, '')) IN ('operator', 'marshal', 'outlaw') THEN 1 ELSE 0 END) AS sniper_kills,
-                   SUM(CASE WHEN is_opening_duel = 1 THEN 1 ELSE 0 END) AS opening_kills
-            FROM kills
+                   SUM(CASE WHEN lower(coalesce(k.weapon_name, '')) IN ('operator', 'marshal', 'outlaw') THEN 1 ELSE 0 END) AS sniper_kills,
+                   SUM(CASE WHEN k.is_opening_duel = 1 THEN 1 ELSE 0 END) AS opening_kills
+            FROM kills k
+            JOIN rounds r
+              ON k.series_id = r.series_id
+             AND k.game_id = r.game_id
+             AND k.round_number = r.round_number
             WHERE {' AND '.join(clauses)}
-            GROUP BY killer
+            GROUP BY k.killer
             ORDER BY sniper_kills DESC, kills DESC, player
             LIMIT ?""",
         (*params, limit),
