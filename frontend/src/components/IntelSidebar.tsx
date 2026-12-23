@@ -360,6 +360,45 @@ function MatchupIntel({
         {data.head_to_head.evidence_rounds.length > 0 && (
           <RoundEvidenceChips compact maxVisible={6} onSelect={onEvidenceSelect} rounds={data.head_to_head.evidence_rounds} />
         )}
+        {data.head_to_head.rounds_played === 0 && featuredMatchups.length > 0 && (() => {
+          const suggestions = featuredMatchups
+            .filter(
+              (m) =>
+                m.map_name.toLowerCase() === data.map_name.toLowerCase() ||
+                m.attack_team.toLowerCase() === data.attack_team.toLowerCase() ||
+                m.defense_team.toLowerCase() === data.defense_team.toLowerCase(),
+            )
+            .slice(0, 3);
+          const list = suggestions.length > 0 ? suggestions : featuredMatchups.slice(0, 3);
+          return (
+            <div style={{ display: "grid", gap: 5, marginTop: 4, borderTop: "1px solid rgba(148,163,184,0.14)", paddingTop: 7 }}>
+              <span className="control-label" style={{ color: "#f59e0b" }}>
+                NO DIRECT H2H ON {data.map_name.toUpperCase()} ? JUMP TO LIVE MATCHUP
+              </span>
+              {list.map((item, idx) => {
+                const mapAsset = findMapAsset(riotAssets, item.map_name);
+                return (
+                  <button
+                    className="matchup-launch-card"
+                    key={`jump-${item.map_name}-${item.attack_team}-${item.defense_team}-${idx}`}
+                    onClick={() => onSelectMatchup(item)}
+                    style={{ minHeight: 34, padding: "4px 8px" }}
+                    type="button"
+                  >
+                    {mapAsset?.splash && (
+                      <span aria-hidden="true" className="matchup-launch-bg" style={{ backgroundImage: `url("${mapAsset.splash}")` }} />
+                    )}
+                    <span className="matchup-launch-content">
+                      <strong style={{ color: "#38bdf8", minWidth: 58 }}>{item.map_name.toUpperCase()}</strong>
+                      <span style={{ color: "#ece8e1", flex: 1 }}>{item.attack_team} vs {item.defense_team}</span>
+                      <strong style={{ color: "#34d399" }}>{item.rounds}R</strong>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })()}
       </section>
 
       <section className="intel-section">

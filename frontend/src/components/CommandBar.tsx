@@ -13,6 +13,7 @@ import {
   type SideFilter,
 } from "@/lib/api";
 import { findMapAsset } from "@/lib/assets";
+import { playSfx } from "@/lib/sfx";
 import RoundEvidenceChips from "@/components/RoundEvidence";
 
 interface CommandBarProps {
@@ -135,7 +136,20 @@ export default function CommandBar({
   const [voiceToast, setVoiceToast] = useState<string | null>(null);
   const [speakEnabled, setSpeakEnabled] = useState(false);
   const barRef = useRef<HTMLElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+
+  useEffect(() => {
+    const onGlobalKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        playSfx("tick");
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onGlobalKey);
+    return () => window.removeEventListener("keydown", onGlobalKey);
+  }, []);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -214,6 +228,7 @@ export default function CommandBar({
         opponent_team: opponentTeam || null,
       });
       setAiResult(result);
+      playSfx("ai");
       if (speakReply && result.voice_summary) {
         speakText(result.voice_summary);
       }
@@ -657,7 +672,7 @@ export default function CommandBar({
 
       {aiError && <p className="copilot-error" role="alert">{aiError}</p>}
       {aiResult && (
-        <div className="copilot-answer" aria-live="polite">
+        <div className="copilot-answer floating-ai-drawer" aria-live="polite">
           <div className="answer-copy">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>

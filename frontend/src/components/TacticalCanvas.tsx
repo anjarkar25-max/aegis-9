@@ -1,23 +1,24 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import {
   postExplainRound,
   type CastToAimVector,
+  type MapInfo,
+  type MatchupCollision,
+  type OperatorProfile,
+  type ReplayEvent,
+  type RiotAssetBundle,
+  type RoundEvidence,
   type RoundExplanation,
-  MapInfo,
-  MatchupCollision,
-  OperatorProfile,
-  ReplayEvent,
-  RiotAssetBundle,
-  RoundEvidence,
-  RoundReplay,
-  SightlineVector,
-  UtilityPoint,
-  UtilityProfile,
+  type RoundReplay,
+  type SightlineVector,
+  type UtilityPoint,
+  type UtilityProfile,
 } from "@/lib/api";
 import { findAbilityAsset, findAgentAsset, findWeaponAsset } from "@/lib/assets";
+import { playSfx } from "@/lib/sfx";
 
 interface EmptyMapHint {
   currentMap: string;
@@ -109,6 +110,8 @@ interface CanvasState {
   stamps: TacticalStamp[];
 }
 
+const SMOKE_UV_RADIUS = 0.048;
+
 const WEAPON_COLORS: Record<string, string> = {
   operator: "#FF4655",
   marshal: "#F59E0B",
@@ -150,6 +153,99 @@ function matchesSpotlight(spotlight: string | null, ...candidates: Array<string 
   if (!spotlight) return false;
   const target = spotlight.trim().toLowerCase();
   return candidates.some((item) => item && item.trim().toLowerCase() === target);
+}
+
+/**
+ * Exact 2D ray-circle occlusion in UV space.
+ * Returns earliest intersection fraction t in [0, 1] along segment A -> B, or null if clear.
+ */
+function segmentSmokeHitFraction(
+  u1: number,
+  v1: number,
+  u2: number,
+  v2: number,
+  cx: number,
+  cy: number,
+  radius: number,
+): number | null {
+  const dx = u2 - u1;
+  const dy = v2 - v1;
+  const fx = u1 - cx;
+  const fy = v1 - cy;
+  const a = dx * dx + dy * dy;
+  if (a < 1e-8) {
+    return Math.hypot(fx, fy) <= radius ? 0 : null;
+  }
+  const b = 2 * (fx * dx + fy * dy);
+  const c = fx * fx + fy * fy - radius * radius;
+  const disc = b * b - 4 * a * c;
+  if (disc < 0) return null;
+  const sqrtDisc = Math.sqrt(disc);
+  const t1 = (-b - sqrtDisc) / (2 * a);
+  const t2 = (-b + sqrtDisc) / (2 * a);
+  if (t2 < 0 || t1 > 1) return null;
+  return Math.max(0, Math.min(1, t1));
+}
+
+function findSmokeOcclusion(vector: SightlineVector, smokeStamps: TacticalStamp[]): number | null {
+  let bestT: number | null = null;
+  for (const s of smokeStamps) {
+    const hitT = segmentSmokeHitFraction(
+      vector.killer_u,
+      vector.killer_v,
+      vector.victim_u,
+      vector.victim_v,
+      s.u,
+      s.v,
+      SMOKE_UV_RADIUS,
+    );
+    if (hitT !== null && (bestT === null || hitT < bestT)) {
+      bestT = hitT;
+    }
+  }
+  return bestT;
+}
+
+function computeOptimalCounterSmoke(
+  vectors: SightlineVector[],
+  existingSmokes: TacticalStamp[],
+): { u: number; v: number; blocked: number } | null {
+  if (vectors.length === 0) return null;
+  const remaining = vectors.filter((v) => findSmokeOcclusion(v, existingSmokes) === null);
+  const pool = remaining.length > 0 ? remaining : vectors;
+
+  const candidates: Array<{ u: number; v: number }> = [];
+  for (const v of pool) {
+    candidates.push(
+      { u: v.killer_u * 0.72 + v.victim_u * 0.28, v: v.killer_v * 0.72 + v.victim_v * 0.28 },
+      { u: (v.killer_u + v.victim_u) / 2, v: (v.killer_v + v.victim_v) / 2 },
+      { u: v.killer_u * 0.28 + v.victim_u * 0.72, v: v.killer_v * 0.28 + v.victim_v * 0.72 },
+    );
+  }
+
+  let best: { u: number; v: number; blocked: number } | null = null;
+  for (const cand of candidates) {
+    let count = 0;
+    for (const v of pool) {
+      if (
+        segmentSmokeHitFraction(
+          v.killer_u,
+          v.killer_v,
+          v.victim_u,
+          v.victim_v,
+          cand.u,
+          cand.v,
+          SMOKE_UV_RADIUS,
+        ) !== null
+      ) {
+        count += 1;
+      }
+    }
+    if (!best || count > best.blocked) {
+      best = { u: cand.u, v: cand.v, blocked: count };
+    }
+  }
+  return best;
 }
 
 function buildHeatmapCanvas(
@@ -243,7 +339,6 @@ function drawHoloPillar(
   context.save();
   context.globalAlpha = alpha;
 
-  // Base glowing ellipse
   context.fillStyle = `${color}44`;
   context.beginPath();
   context.ellipse(x, y, 13, 6, 0, 0, Math.PI * 2);
@@ -252,7 +347,6 @@ function drawHoloPillar(
   context.lineWidth = 1.4;
   context.stroke();
 
-  // Vertical luminous threat pillar
   const colGrad = context.createLinearGradient(x, y, x, topY);
   colGrad.addColorStop(0, `${color}aa`);
   colGrad.addColorStop(0.55, `${color}55`);
@@ -260,7 +354,6 @@ function drawHoloPillar(
   context.fillStyle = colGrad;
   context.fillRect(x - 4.5, topY, 9, height);
 
-  // Bright core beam
   context.strokeStyle = "#FFFFFF";
   context.globalAlpha = alpha * 0.65;
   context.lineWidth = 1.4;
@@ -269,7 +362,6 @@ function drawHoloPillar(
   context.lineTo(x, topY);
   context.stroke();
 
-  // Floating top cap
   context.globalAlpha = alpha;
   context.fillStyle = "rgba(7, 10, 18, 0.94)";
   context.strokeStyle = color;
@@ -478,7 +570,6 @@ function drawTelestratorStroke(
     const angle = Math.atan2(ey - sy, ex - sx);
     const headLen = 14;
 
-    // Animated marching-ants broadcast flow arrow
     context.setLineDash([10, 6]);
     context.lineDashOffset = -(now * 0.032);
     context.beginPath();
@@ -505,22 +596,23 @@ function drawTacticalStamp(
 ) {
   const x = rect.x + stamp.u * rect.width;
   const y = rect.y + stamp.v * rect.height;
-  const pulse = 1 + Math.sin(now * 0.005) * 0.06;
+  const pulse = 1 + Math.sin(now * 0.005) * 0.04;
 
   context.save();
   if (stamp.kind === "smoke") {
-    const r = 24 * pulse;
+    const r = SMOKE_UV_RADIUS * Math.min(rect.width, rect.height) * pulse;
     const grad = context.createRadialGradient(x, y, 4, x, y, r);
-    grad.addColorStop(0, "rgba(125, 211, 252, 0.34)");
-    grad.addColorStop(0.75, "rgba(56, 189, 248, 0.2)");
-    grad.addColorStop(1, "rgba(56, 189, 248, 0.04)");
+    grad.addColorStop(0, "rgba(16, 185, 129, 0.34)");
+    grad.addColorStop(0.65, "rgba(0, 174, 239, 0.28)");
+    grad.addColorStop(1, "rgba(0, 174, 239, 0.06)");
     context.fillStyle = grad;
     context.beginPath();
     context.arc(x, y, r, 0, Math.PI * 2);
     context.fill();
     context.strokeStyle = "#38BDF8";
-    context.lineWidth = 1.6;
-    context.setLineDash([4, 3]);
+    context.lineWidth = 1.8;
+    context.setLineDash([5, 3]);
+    context.lineDashOffset = -(now * 0.014);
     context.stroke();
     context.setLineDash([]);
     context.fillStyle = "#E0F2FE";
@@ -550,7 +642,6 @@ function drawTacticalStamp(
     context.fill();
     context.stroke();
   } else {
-    // Spike stamp
     const r = 13;
     context.strokeStyle = "#FF4655";
     context.lineWidth = 1.8;
@@ -657,6 +748,15 @@ export default function TacticalCanvas({
   const hitsRef = useRef<CanvasHit[]>([]);
   const draftStrokeRef = useRef<TelestratorStroke | null>(null);
   const drawingRef = useRef(false);
+  const orbitDragRef = useRef<{ active: boolean; moved: boolean; startX: number; startY: number; baseRx: number; baseRz: number }>({
+    active: false,
+    moved: false,
+    startX: 0,
+    startY: 0,
+    baseRx: 43,
+    baseRz: -6,
+  });
+  const lastKillSfxRef = useRef(0);
   const evidenceCallbackRef = useRef(onEvidenceSelect);
   const playheadRef = useRef(0);
 
@@ -669,9 +769,26 @@ export default function TacticalCanvas({
   const [localShowHeatmap, setLocalShowHeatmap] = useState(false);
   const view25D = controlled25D ?? localView25D;
   const showHeatmap = controlledHeatmap ?? localShowHeatmap;
-  const toggle25D = () => (onToggle25D ? onToggle25D() : setLocalView25D((v) => !v));
-  const toggleHeatmap = () => (onToggleHeatmap ? onToggleHeatmap() : setLocalShowHeatmap((v) => !v));
-  const [directorState, setDirectorState] = useState<{ key: string; data: RoundExplanation | null; loading: boolean; error: string | null }>({ key: "", data: null, loading: false, error: null });
+  const toggle25D = () => {
+    playSfx("radar");
+    if (onToggle25D) onToggle25D();
+    else setLocalView25D((v) => !v);
+  };
+  const toggleHeatmap = () => {
+    playSfx("tick");
+    if (onToggleHeatmap) onToggleHeatmap();
+    else setLocalShowHeatmap((v) => !v);
+  };
+
+  const [holoAngles, setHoloAngles] = useState({ rx: 43, rz: -6 });
+  const [isOrbiting, setIsOrbiting] = useState(false);
+  const [directorState, setDirectorState] = useState<{
+    key: string;
+    data: RoundExplanation | null;
+    loading: boolean;
+    error: string | null;
+  }>({ key: "", data: null, loading: false, error: null });
+
   const [showOperator, setShowOperator] = useState(true);
   const [showAllDuels, setShowAllDuels] = useState(false);
   const [showConfirmed, setShowConfirmed] = useState(true);
@@ -822,6 +939,7 @@ export default function TacticalCanvas({
 
   useEffect(() => {
     playheadRef.current = autoCue;
+    lastKillSfxRef.current = 0;
   }, [replayKey, autoCue]);
 
   const maxTime = replay
@@ -840,6 +958,14 @@ export default function TacticalCanvas({
       previousFrame = timestamp;
       const next = Math.min(maxTime, playheadRef.current + elapsed);
       playheadRef.current = next;
+
+      // Subtle First Blood / elimination chime as new kills cross the playhead
+      const killCount = replay.timeline.filter((e) => e.type === "kill" && eventClock(e) <= next).length;
+      if (killCount > lastKillSfxRef.current) {
+        lastKillSfxRef.current = killCount;
+        playSfx("kill");
+      }
+
       if (timestamp - lastDisplayUpdate > 50 || next >= maxTime) {
         setPlayback({ key: replayKey, seconds: next, playing: next < maxTime });
         lastDisplayUpdate = timestamp;
@@ -850,6 +976,32 @@ export default function TacticalCanvas({
     frameId = window.requestAnimationFrame(advance);
     return () => window.cancelAnimationFrame(frameId);
   }, [playing, replay, replayKey, maxTime, speed]);
+
+  // Live Smoke-Blocks-Operator occlusion summary
+  const mapSniperVectors = useMemo(() => {
+    const targetMap = mapInfo?.name.toLowerCase();
+    if (!targetMap || !operatorData) return [];
+    return operatorData.sightline_vectors.filter(
+      (v) => v.map_name.toLowerCase() === targetMap && isSniperVector(v),
+    );
+  }, [operatorData, mapInfo?.name]);
+
+  const smokeOcclusion = useMemo(() => {
+    const smokes = stamps.filter((s) => s.kind === "smoke");
+    if (smokes.length === 0 || mapSniperVectors.length === 0) {
+      return { smokeCount: smokes.length, blocked: 0, total: mapSniperVectors.length, pct: 0 };
+    }
+    let blocked = 0;
+    for (const v of mapSniperVectors) {
+      if (findSmokeOcclusion(v, smokes) !== null) blocked += 1;
+    }
+    return {
+      smokeCount: smokes.length,
+      blocked,
+      total: mapSniperVectors.length,
+      pct: Math.round((blocked / mapSniperVectors.length) * 100),
+    };
+  }, [stamps, mapSniperVectors]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -917,12 +1069,69 @@ export default function TacticalCanvas({
       replayAgeSeconds?: number,
       killIndex?: number,
       isOpeningDuel?: boolean,
+      smokeHitT: number | null = null,
     ) => {
       const startX = rect.x + vector.killer_u * rect.width;
       const startY = rect.y + vector.killer_v * rect.height;
       const endX = rect.x + vector.victim_u * rect.width;
       const endY = rect.y + vector.victim_v * rect.height;
       const color = mode === "duel" ? "#94A3B8" : isOpeningDuel ? "#F59E0B" : weaponColor(vector.weapon_name);
+
+      // Smoke-Occluded Sniper Sightline Physics (Sprint C)
+      if (mode === "sniper" && smokeHitT !== null) {
+        const hitX = startX + (endX - startX) * smokeHitT;
+        const hitY = startY + (endY - startY) * smokeHitT;
+
+        context.save();
+        // Pre-smoke truncated laser segment
+        context.globalAlpha = alpha * 0.55;
+        context.strokeStyle = "#F59E0B";
+        context.lineWidth = 1.6;
+        context.beginPath();
+        context.moveTo(startX, startY);
+        context.lineTo(hitX, hitY);
+        context.stroke();
+
+        // Post-smoke severed ghost beam
+        context.globalAlpha = alpha * 0.22;
+        context.strokeStyle = "#94A3B8";
+        context.lineWidth = 1.2;
+        context.setLineDash([3, 5]);
+        context.beginPath();
+        context.moveTo(hitX, hitY);
+        context.lineTo(endX, endY);
+        context.stroke();
+        context.setLineDash([]);
+
+        // Occlusion spark on smoke boundary
+        context.globalAlpha = alpha * 0.95;
+        context.fillStyle = "#10B981";
+        context.shadowColor = "#10B981";
+        context.shadowBlur = 10;
+        context.beginPath();
+        context.arc(hitX, hitY, 3.8, 0, Math.PI * 2);
+        context.fill();
+
+        context.shadowBlur = 0;
+        context.fillStyle = "#CBD5E1";
+        context.beginPath();
+        context.arc(startX, startY, 2.5, 0, Math.PI * 2);
+        context.fill();
+        context.restore();
+
+        const sector = vector.callout ? ` · ${vector.callout}` : "";
+        hits.push({
+          kind: "engagement",
+          x: startX,
+          y: startY,
+          x2: endX,
+          y2: endY,
+          label: `☁ SMOKE BLOCKED · ${vector.weapon_name ?? "Sniper"} (${vector.killer} → ${vector.victim})`,
+          detail: `${vector.map_name}${sector} · round ${vector.round_number}`,
+          evidence,
+        });
+        return;
+      }
 
       const isTracerAnimating = mode === "replay" && replayAgeSeconds !== undefined && replayAgeSeconds >= 0 && replayAgeSeconds < 0.35;
       const travelT = isTracerAnimating ? Math.max(0.08, Math.min(1, replayAgeSeconds / 0.32)) : 1;
@@ -1056,7 +1265,6 @@ export default function TacticalCanvas({
         }
       }
 
-      // In Replay mode, render actual Riot Ability Icon inside a sleek circular tactical chip
       let drewIcon = false;
       if (replayAgeSeconds !== undefined && riotAssetsBundle) {
         const abilityAsset = findAbilityAsset(riotAssetsBundle, point.agent, point.ability_name);
@@ -1132,6 +1340,7 @@ export default function TacticalCanvas({
       const pulsePhase = (now % 2400) / 2400;
       const spotlight = state.replay ? null : state.spotlightCallout;
       const placedLabels: Array<{ x: number; y: number }> = [];
+      const smokeStamps = state.stamps.filter((s) => s.kind === "smoke");
 
       const placeLabelY = (x: number, preferredY: number) => {
         let labelY = preferredY;
@@ -1144,7 +1353,6 @@ export default function TacticalCanvas({
         return labelY;
       };
 
-      // 0. Thermal Engagement Heatmap Layer (Sprint A)
       if (renderAggregate && state.showHeatmap && heatmapRef.current) {
         context.save();
         context.globalAlpha = state.replay ? 0.22 : 0.72;
@@ -1152,7 +1360,6 @@ export default function TacticalCanvas({
         context.restore();
       }
 
-      // 1. Optional muted non-sniper duels layer
       if (renderAggregate && state.showAllDuels && state.operatorData) {
         for (const vector of state.operatorData.sightline_vectors) {
           if (vector.map_name.toLowerCase() !== selectedMap) continue;
@@ -1170,7 +1377,6 @@ export default function TacticalCanvas({
         }
       }
 
-      // 2. Danger-zone radial halos + ambient radar pulse
       const mapZones = (renderAggregate && state.showOperator && state.operatorData)
         ? state.operatorData.danger_zones.filter((zone) => zone.map_name.toLowerCase() === selectedMap)
         : [];
@@ -1220,7 +1426,6 @@ export default function TacticalCanvas({
         }
       }
 
-      // 3. Utility points
       if (renderAggregate && state.utilityData) {
         const showAnyUtility = state.showConfirmed || state.showCastOrigin || state.showAimInferred;
         if (showAnyUtility) {
@@ -1247,13 +1452,16 @@ export default function TacticalCanvas({
         }
       }
 
-      // 4. Sniper sightlines
+      // Sniper sightlines (with real-time Smoke Dome occlusion physics!)
       if (renderAggregate && state.showOperator && state.operatorData) {
         for (const vector of state.operatorData.sightline_vectors) {
           if (vector.map_name.toLowerCase() !== selectedMap) continue;
           if (!isSniperVector(vector)) continue;
           const isSpot = matchesSpotlight(spotlight, vector.callout);
           const alpha = spotlight ? (isSpot ? 1 : 0.16) : (state.replay ? 0.16 : 0.94);
+          const smokeHitT = !state.replay && smokeStamps.length > 0
+            ? findSmokeOcclusion(vector, smokeStamps)
+            : null;
           drawSightline(
             vector,
             rect,
@@ -1261,11 +1469,15 @@ export default function TacticalCanvas({
             hits,
             alpha,
             "sniper",
+            undefined,
+            undefined,
+            undefined,
+            smokeHitT,
           );
         }
       }
 
-      // 5. Head-to-Head Matchup Collision & Exploit Overlay
+      // Head-to-Head Matchup Collision & Exploit Overlay
       if (
         renderAggregate &&
         state.showMatchupLayer &&
@@ -1448,7 +1660,6 @@ export default function TacticalCanvas({
         }
       }
 
-      // 6. Danger-zone center badges (or 2.5D Vertical Threat Pillars) + deduplicated callout pills
       const calloutPillGroups = new Map<string, { x: number; y: number; weapons: string[]; color: string; alpha: number }>();
       for (const zone of mapZones) {
         const x = rect.x + zone.center.u * rect.width;
@@ -1525,7 +1736,6 @@ export default function TacticalCanvas({
         }
       }
 
-      // 7. Live 60fps Round Replay events (Ability Icons + Ballistic Tracers + Ghost-Fade)
       if (state.replay) {
         const currentT = playheadRef.current;
         const visibleEvents = getVisibleEvents(state.replay, currentT);
@@ -1591,7 +1801,6 @@ export default function TacticalCanvas({
         }
       }
 
-      // 8. Telestrator 2.0 strokes (marching-ants arrows) & VALORANT Tactical Stamps
       for (const stamp of state.stamps) {
         drawTacticalStamp(context, stamp, rect, now);
       }
@@ -1602,7 +1811,6 @@ export default function TacticalCanvas({
         drawTelestratorStroke(context, draftStrokeRef.current, rect, now);
       }
 
-      // 9. Broadcast Coordinate HUD (bottom-left, automatically clears floating replay dock)
       const cursor = cursorUvRef.current;
       if (cursor.active && !state.replay) {
         const hudText = `UV ${cursor.u.toFixed(3)} · ${cursor.v.toFixed(3)}${state.view25D ? " · 2.5D HOLO" : ""}${spotlight ? ` · LOCK ${spotlight.toUpperCase()}` : ""}`;
@@ -1672,10 +1880,25 @@ export default function TacticalCanvas({
   }
 
   function handlePointerDown(event: PointerEvent<HTMLCanvasElement>) {
-    if (telestratorTool === "off") return;
+    if (telestratorTool === "off") {
+      if (view25D) {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        orbitDragRef.current = {
+          active: true,
+          moved: false,
+          startX: event.clientX,
+          startY: event.clientY,
+          baseRx: holoAngles.rx,
+          baseRz: holoAngles.rz,
+        };
+        setIsOrbiting(true);
+      }
+      return;
+    }
     const { u, v } = screenToMapUv(event);
     if (telestratorTool === "smoke" || telestratorTool === "flash" || telestratorTool === "spike") {
       setStamps((prev) => [...prev, { kind: telestratorTool, u, v, color: telestratorColor }]);
+      playSfx(telestratorTool === "smoke" ? "smoke" : "tick");
       setHoverCard(null);
       return;
     }
@@ -1690,6 +1913,16 @@ export default function TacticalCanvas({
   }
 
   function handlePointerMove(event: PointerEvent<HTMLCanvasElement>) {
+    if (orbitDragRef.current.active) {
+      const dx = event.clientX - orbitDragRef.current.startX;
+      const dy = event.clientY - orbitDragRef.current.startY;
+      if (Math.hypot(dx, dy) > 4) orbitDragRef.current.moved = true;
+      const nextRx = Math.max(14, Math.min(62, Math.round(orbitDragRef.current.baseRx - dy * 0.22)));
+      const nextRz = Math.max(-36, Math.min(36, Math.round(orbitDragRef.current.baseRz + dx * 0.24)));
+      setHoloAngles({ rx: nextRx, rz: nextRz });
+      return;
+    }
+
     const coords = screenToMapUv(event);
     cursorUvRef.current = { u: coords.u, v: coords.v, active: coords.inside };
 
@@ -1713,6 +1946,14 @@ export default function TacticalCanvas({
   }
 
   function handlePointerUp(event: PointerEvent<HTMLCanvasElement>) {
+    if (orbitDragRef.current.active) {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+      orbitDragRef.current.active = false;
+      setIsOrbiting(false);
+      return;
+    }
     if (!drawingRef.current || !draftStrokeRef.current) return;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
@@ -1722,13 +1963,29 @@ export default function TacticalCanvas({
     draftStrokeRef.current = null;
     if (finished.points.length >= 2) {
       setStrokes((prev) => [...prev, finished]);
+      playSfx("tick");
     }
   }
 
   function handleCanvasClick(event: MouseEvent<HTMLCanvasElement>) {
     if (telestratorTool !== "off") return;
+    if (orbitDragRef.current.moved) {
+      orbitDragRef.current.moved = false;
+      return;
+    }
     const { hit } = locateHit(event);
-    if (hit) evidenceCallbackRef.current(hit.evidence);
+    if (hit) {
+      playSfx("radar");
+      evidenceCallbackRef.current(hit.evidence);
+    }
+  }
+
+  function handleAutoOptimalSmoke() {
+    const existingSmokes = stamps.filter((s) => s.kind === "smoke");
+    const best = computeOptimalCounterSmoke(mapSniperVectors, existingSmokes);
+    if (!best) return;
+    setStamps((prev) => [...prev, { kind: "smoke", u: best.u, v: best.v, color: "#00AEEF" }]);
+    playSfx("smoke");
   }
 
   function changePlayhead(value: number) {
@@ -1750,6 +2007,7 @@ export default function TacticalCanvas({
       link.download = filename;
       link.href = dataUrl;
       link.click();
+      playSfx("tick");
       setExportNotice("PNG SAVED");
       window.setTimeout(() => setExportNotice(null), 2200);
     } catch {
@@ -1849,6 +2107,7 @@ export default function TacticalCanvas({
         round_number: replay.round_number,
       });
       setDirectorState({ key: targetKey, data, loading: false, error: null });
+      playSfx("ai");
     } catch (err) {
       setDirectorState({
         key: targetKey,
@@ -1858,6 +2117,7 @@ export default function TacticalCanvas({
       });
     }
   }
+
   const deadPlayers = new Set(
     visibleReplayEvents.filter((e) => e.type === "kill").map((e) => e.victim.toLowerCase()),
   );
@@ -1885,6 +2145,8 @@ export default function TacticalCanvas({
     sniperCount === 0 &&
     duelCount > 0;
 
+  const isCustomAngle = holoAngles.rx !== 43 || holoAngles.rz !== -6;
+
   return (
     <section className="tactical-panel">
       <div className="panel-heading">
@@ -1906,7 +2168,7 @@ export default function TacticalCanvas({
             aria-pressed={view25D}
             className={`holo-toggle-btn${view25D ? " active" : ""}`}
             onClick={toggle25D}
-            title="Toggle 2.5D Isometric Broadcast Hologram & Vertical Threat Pillars"
+            title="Toggle Interactive Drag-Orbit 2.5D Broadcast Hologram & Vertical Threat Pillars"
             type="button"
           >
             {view25D ? "◆ 2.5D HOLO ON" : "◇ 2.5D HOLO"}
@@ -2025,11 +2287,22 @@ export default function TacticalCanvas({
           aria-pressed={telestratorTool === "smoke"}
           className={`layer-toggle${telestratorTool === "smoke" ? " selected" : ""}`}
           onClick={() => setTelestratorTool((t) => (t === "smoke" ? "off" : "smoke"))}
-          title="Click map to drop Smoke Dome stamp"
+          title="Click map to drop Smoke Dome — severs intersecting Sniper sightlines in real time!"
           type="button"
         >
           ☁ SMOKE
         </button>
+        {!replay && mapSniperVectors.length > 0 && (
+          <button
+            className="layer-toggle"
+            onClick={handleAutoOptimalSmoke}
+            style={{ borderColor: "rgba(16,185,129,0.5)", color: "#6EE7B7", background: "rgba(16,185,129,0.1)" }}
+            title="Compute and deploy the optimal counter-smoke blocking the most Sniper sightlines"
+            type="button"
+          >
+            ✦ AUTO-SMOKE
+          </button>
+        )}
         <button
           aria-pressed={telestratorTool === "flash"}
           className={`layer-toggle${telestratorTool === "flash" ? " selected" : ""}`}
@@ -2119,7 +2392,16 @@ export default function TacticalCanvas({
       </div>
 
       <div className="canvas-wrap">
-        <div className={`canvas-stage${view25D ? " holo-25d" : ""}`}>
+        <div
+          className={`canvas-stage${view25D ? " holo-25d" : ""}${isOrbiting ? " dragging-holo" : ""}`}
+          style={
+            view25D
+              ? {
+                  transform: `perspective(1280px) rotateX(${holoAngles.rx}deg) rotateZ(${holoAngles.rz}deg) scale(0.9)`,
+                }
+              : undefined
+          }
+        >
           <canvas
             aria-label={`Interactive ${mapInfo?.name ?? "VALORANT"} tactical map.`}
             className="tactical-canvas"
@@ -2127,17 +2409,55 @@ export default function TacticalCanvas({
             onPointerDown={handlePointerDown}
             onPointerLeave={() => {
               cursorUvRef.current.active = false;
-              if (!drawingRef.current) setHoverCard(null);
+              if (!drawingRef.current && !orbitDragRef.current.active) setHoverCard(null);
             }}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             ref={canvasRef}
             role="img"
-            style={{ cursor: telestratorTool !== "off" ? "crosshair" : "default", touchAction: telestratorTool !== "off" ? "none" : "auto" }}
+            style={{
+              cursor:
+                telestratorTool !== "off"
+                  ? "crosshair"
+                  : view25D
+                    ? isOrbiting
+                      ? "grabbing"
+                      : "grab"
+                    : "default",
+              touchAction: telestratorTool !== "off" || view25D ? "none" : "auto",
+            }}
           />
         </div>
 
-        {hoverCard && telestratorTool === "off" && !view25D && (
+        {/* Interactive 2.5D Orbit HUD */}
+        {view25D && !replay && (
+          <div className="holo-orbit-hud">
+            <span>DRAG TO ORBIT · PITCH {holoAngles.rx}° · YAW {holoAngles.rz}°</span>
+            {isCustomAngle && (
+              <button
+                className="layer-toggle"
+                onClick={() => setHoloAngles({ rx: 43, rz: -6 })}
+                style={{ padding: "1px 5px", borderColor: "rgba(0,174,239,0.45)", color: "#7ee0ff" }}
+                type="button"
+              >
+                RESET
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Real-Time Smoke-Blocks-Operator Physics Telemetry HUD */}
+        {!replay && smokeOcclusion.smokeCount > 0 && smokeOcclusion.total > 0 && (
+          <div className="smoke-occlusion-hud" role="status">
+            <span style={{ color: "#34d399", fontWeight: 800 }}>☁ SMOKE PHYSICS</span>
+            <span>
+              BLOCKS <strong style={{ color: "#ffffff" }}>{smokeOcclusion.blocked}/{smokeOcclusion.total}</strong> SNIPER LANES
+            </span>
+            <strong style={{ color: "#4adea8", fontSize: 11 }}>−{smokeOcclusion.pct}% THREAT</strong>
+          </div>
+        )}
+
+        {hoverCard && telestratorTool === "off" && !isOrbiting && (
           <div className="canvas-tooltip" style={{ left: hoverCard.x + 14, top: hoverCard.y + 14 }}>
             <strong>{hoverCard.label}</strong>
             <span>{hoverCard.detail}</span>
@@ -2409,14 +2729,14 @@ export default function TacticalCanvas({
           </div>
         )}
 
-        {/* Director's Cut AI Round Commentary Overlay (Sprint B) */}
+        {/* Director's Cut AI Round Commentary Overlay */}
         {replay && activeDirector && (activeDirector.data || activeDirector.error) && (
           <div className="director-card">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 6 }}>
               <span className={`ai-engine-pill${activeDirector.data?.engine.startsWith("gemini") ? " gemini" : ""}`}>
                 {activeDirector.data?.engine.startsWith("gemini")
-                  ? `? DIRECTOR ? ${activeDirector.data.engine.toUpperCase()}`
-                  : "? DIRECTOR'S CUT ? GROUNDED"}
+                  ? `✦ DIRECTOR · ${activeDirector.data.engine.toUpperCase()}`
+                  : "⚡ DIRECTOR'S CUT · GROUNDED"}
               </span>
               <button
                 className="layer-toggle"
@@ -2424,7 +2744,7 @@ export default function TacticalCanvas({
                 style={{ padding: "0 4px" }}
                 type="button"
               >
-                ?
+                ✕
               </button>
             </div>
             {activeDirector.error ? (
@@ -2468,14 +2788,20 @@ export default function TacticalCanvas({
           </div>
         )}
 
-        {/* Floating Glass Broadcast Replay Dock (Never Clipped!) */}
+        {/* Floating Glass Broadcast Replay Dock */}
         {replay && (
           <div className="replay-floating-dock">
             <div className="replay-title">
               <span className="replay-dot" />
               <div>
                 <strong>{replay.map_name} · R{replay.round_number}</strong>
-                <span>{replay.playback.timing_mode === "sequence_paced" ? "CHRONO SEQUENCE" : replay.series_id}</span>
+                <span>
+                  {replay.playback.timing_mode === "action_compressed"
+                    ? "ACTION REEL · PAUSES TRIMMED"
+                    : replay.playback.timing_mode === "sequence_paced"
+                      ? "CHRONO SEQUENCE"
+                      : replay.series_id}
+                </span>
               </div>
             </div>
             <button
@@ -2581,7 +2907,7 @@ export default function TacticalCanvas({
               title="Generate grounded Director's Cut commentary with clickable beat jumps"
               type="button"
             >
-              {activeDirector?.loading ? "ANALYZING?" : activeDirector?.data ? "? HIDE AI" : "? EXPLAIN"}
+              {activeDirector?.loading ? "ANALYZING…" : activeDirector?.data ? "✦ HIDE AI" : "⚡ EXPLAIN"}
             </button>
             {onClearReplay && (
               <button
@@ -2599,7 +2925,7 @@ export default function TacticalCanvas({
 
       {!replay && (
         <div className="canvas-footer">
-          <span>HOVER INTEL CARDS TO SPOTLIGHT · TOGGLE 2.5D HOLO OR HEATMAP · CLICK ANY LANE FOR 60FPS REPLAY</span>
+          <span>DROP ☁ SMOKE OR CLICK ✦ AUTO-SMOKE TO SEVER SNIPER LANES · DRAG MAP IN 2.5D HOLO TO ORBIT</span>
           <span>{operatorData?.sample_rounds ?? 0} ROUNDS IN SAMPLE</span>
         </div>
       )}

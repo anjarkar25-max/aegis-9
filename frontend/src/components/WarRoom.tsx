@@ -31,6 +31,7 @@ import {
   type UtilityProfile,
 } from "@/lib/api";
 import { findMapAsset } from "@/lib/assets";
+import { playSfx, setSfxEnabled } from "@/lib/sfx";
 
 const MAP_ACCENTS: Record<string, string> = {
   ascent: "#00aeef",
@@ -109,6 +110,7 @@ export default function WarRoom() {
   const [replay, setReplay] = useState<RoundReplay | null>(null);
 
   const [theaterMode, setTheaterMode] = useState(false);
+  const [sfxOn, setSfxOn] = useState(true);
   const [view25D, setView25D] = useState(false);
   const [showHeatmap, setShowHeatmap] = useState(false);
   const [spotlightCallout, setSpotlightCallout] = useState<string | null>(null);
@@ -407,7 +409,7 @@ export default function WarRoom() {
 
         <button
           className={`rail-btn${activeIntelTab === "operator" ? " active" : ""}`}
-          onClick={() => setActiveIntelTab("operator")}
+          onClick={() => { playSfx("tick"); setActiveIntelTab("operator"); }}
           title="Operator & Sniper Profiler"
           type="button"
         >
@@ -423,7 +425,7 @@ export default function WarRoom() {
 
         <button
           className={`rail-btn${activeIntelTab === "utility" ? " active" : ""}`}
-          onClick={() => setActiveIntelTab("utility")}
+          onClick={() => { playSfx("tick"); setActiveIntelTab("utility"); }}
           title="3D Utility Intelligence"
           type="button"
         >
@@ -437,7 +439,7 @@ export default function WarRoom() {
 
         <button
           className={`rail-btn${activeIntelTab === "matchup" ? " active" : ""}${opponentTeam && activeIntelTab !== "matchup" ? " matchup-live" : ""}`}
-          onClick={() => setActiveIntelTab("matchup")}
+          onClick={() => { playSfx("tick"); setActiveIntelTab("matchup"); }}
           title="Head-to-Head Collision Matrix"
           type="button"
         >
@@ -452,7 +454,7 @@ export default function WarRoom() {
 
         <button
           className={`rail-btn${activeIntelTab === "brief" ? " active" : ""}`}
-          onClick={() => setActiveIntelTab("brief")}
+          onClick={() => { playSfx("tick"); setActiveIntelTab("brief"); }}
           title="Stage Coach Brief"
           type="button"
         >
@@ -512,6 +514,20 @@ export default function WarRoom() {
                 {riotAssets.counts.agents}A · {riotAssets.counts.weapons}W
               </span>
             )}
+            <button
+              aria-pressed={sfxOn}
+              className={`sfx-pill${sfxOn ? " active" : ""}`}
+              onClick={() => {
+                const next = !sfxOn;
+                setSfxOn(next);
+                setSfxEnabled(next);
+                if (next) playSfx("tick");
+              }}
+              title="Toggle subtle Web Audio broadcast micro-SFX"
+              type="button"
+            >
+              {sfxOn ? "?? SFX ON" : "?? SFX"}
+            </button>
             <button
               aria-pressed={theaterMode}
               className={`theater-pill${theaterMode ? " active" : ""}`}

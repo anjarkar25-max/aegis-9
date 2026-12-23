@@ -2239,3 +2239,103 @@ select:focus-visible {
   gap: 4px;
   min-width: 144px;
 }
+
+/* === SPRINT C: FLOATING AI DRAWER, SMOKE OCCLUSION HUD & ORBITABLE HOLO === */
+.copilot-answer.floating-ai-drawer {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 52;
+  width: min(720px, 100%);
+  max-height: 52vh;
+  overflow-y: auto;
+  border: 1px solid rgba(0, 174, 239, 0.55);
+  border-top: 2px solid var(--cyan);
+  background: rgba(7, 10, 18, 0.96);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(0, 174, 239, 0.18);
+  animation: popFade 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.canvas-stage.dragging-holo {
+  transition: none !important;
+}
+
+.canvas-stage.holo-25d::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 174, 239, 0.09) 48%,
+    rgba(0, 174, 239, 0.24) 50%,
+    transparent 54%
+  );
+  background-size: 100% 220%;
+  animation: holoScan 4.2s linear infinite;
+  border-radius: 6px;
+}
+
+@keyframes holoScan {
+  0% { background-position: 0% -110%; }
+  100% { background-position: 0% 210%; }
+}
+
+.smoke-occlusion-hud {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 11px;
+  border: 1px solid rgba(16, 185, 129, 0.58);
+  border-left: 3px solid var(--emerald);
+  background: rgba(6, 20, 18, 0.92);
+  backdrop-filter: blur(10px);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: #d1fae5;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  animation: popFade 160ms ease both;
+}
+
+.holo-orbit-hud {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 9px;
+  border: 1px solid rgba(0, 174, 239, 0.45);
+  background: rgba(7, 10, 18, 0.88);
+  backdrop-filter: blur(8px);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  color: #7ee0ff;
+}
+
+.sfx-pill {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border-bright);
+  background: rgba(15, 23, 42, 0.72);
+  color: #9aa6ba;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  transition: all 140ms ease;
+}
+
+.sfx-pill.active {
+  border-color: rgba(0, 174, 239, 0.55);
+  color: #7ee0ff;
+  background: rgba(0, 174, 239, 0.1);
+}

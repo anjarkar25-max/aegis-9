@@ -186,6 +186,33 @@ def get_round_replay(
                 event["clock_seconds"] = round(max(cursor + 1.5, 4.0), 2)
     else:
         timing_mode = "clock" if has_valid_clocks else ("occurred_at" if base_ts is not None else "sequence_paced")
+        max_gap_seconds = 4.5
+        compressed_gap_seconds = 2.2
+        compressed_any = False
+        prev_clock: float | None = None
+        cumulative_shift = 0.0
+        for event in timeline:
+            if event["type"] == "economy_setup":
+                event["clock_seconds"] = 0.0
+                continue
+            raw_t = float(event.get("clock_seconds") or 0.0)
+            shifted_t = raw_t - cumulative_shift
+            if prev_clock is not None:
+                gap = shifted_t - prev_clock
+                if gap > max_gap_seconds:
+                    extra = gap - compressed_gap_seconds
+                    cumulative_shift += extra
+                    shifted_t -= extra
+                    compressed_any = True
+            elif shifted_t > 12.0:
+                extra = shifted_t - 3.0
+                cumulative_shift += extra
+                shifted_t = 3.0
+                compressed_any = True
+            event["clock_seconds"] = round(max(0.0, shifted_t), 2)
+            prev_clock = event["clock_seconds"]
+        if compressed_any:
+            timing_mode = "action_compressed"
 
     first_action = min(
         [float(e["clock_seconds"]) for e in timeline if e["type"] in {"ability_cast", "kill"} and e.get("clock_seconds") is not None]
