@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 import type {
   CoachBrief,
@@ -6,9 +7,11 @@ import type {
   FeaturedMatchup,
   MatchupCollision,
   OperatorProfile,
+  RiotAssetBundle,
   RoundEvidence,
   UtilityProfile,
 } from "@/lib/api";
+import { findAbilityAsset, findAgentAsset, findMapAsset, findWeaponAsset } from "@/lib/assets";
 import RoundEvidenceChips from "@/components/RoundEvidence";
 
 export type IntelTab = "operator" | "utility" | "brief" | "matchup";
@@ -27,10 +30,11 @@ interface IntelSidebarProps {
   error: string | null;
   onEvidenceSelect: (round: RoundEvidence) => void;
   onSpotlightChange?: (callout: string | null) => void;
+  riotAssets?: RiotAssetBundle | null;
 }
 
 const SITE_COLORS: Record<string, string> = {
-  A: "#EF4444",
+  A: "#FF4655",
   Mid: "#F59E0B",
   B: "#00AEEF",
   C: "#A855F7",
@@ -53,7 +57,7 @@ function SampleBadge({
   return (
     <div className="sample-badge">
       <span className="sample-count">{rounds} ROUNDS</span>
-      <span className="sample-divider">/</span>
+      <span style={{ color: "#4d5c73" }}>/</span>
       <span className="sample-count">{matches} MATCHES</span>
       <span className={confidenceClass(confidence)}>{confidence.replace("_", " ")}</span>
     </div>
@@ -78,6 +82,7 @@ export default function IntelSidebar({
   error,
   onEvidenceSelect,
   onSpotlightChange,
+  riotAssets = null,
 }: IntelSidebarProps) {
   const activeProfile = activeTab === "operator"
     ? operatorData
@@ -98,7 +103,7 @@ export default function IntelSidebar({
 
   return (
     <aside className="intel-sidebar">
-      <div className="panel-heading intel-heading">
+      <div className="panel-heading">
         <div>
           <div className="eyebrow">SCOUTING / EVIDENCE</div>
           <h2>Intel desk</h2>
@@ -123,7 +128,7 @@ export default function IntelSidebar({
           role="tab"
           type="button"
         >
-          3D UTILITY
+          UTILITY
         </button>
         <button
           aria-selected={activeTab === "brief"}
@@ -139,7 +144,7 @@ export default function IntelSidebar({
           className={activeTab === "matchup" ? "intel-tab active" : "intel-tab"}
           onClick={() => onTabChange("matchup")}
           role="tab"
-          style={opponentTeam && activeTab !== "matchup" ? { color: "#6EE7B7" } : undefined}
+          style={opponentTeam && activeTab !== "matchup" ? { color: "#6ee7b7" } : undefined}
           type="button"
         >
           MATCHUP{opponentTeam ? " ●" : ""}
@@ -158,12 +163,12 @@ export default function IntelSidebar({
               <span className="warning-icon">!</span>
               <div>
                 <strong>SINGLE-MATCH SPIKE</strong>
-                <p>This signal comes from one match. Treat it as a lead, not a stable tendency.</p>
+                <p>Signal comes from one match. Validate before committing.</p>
               </div>
             </div>
           )}
           {currentSample.confidence === "low_sample" && !currentSample.singleMatchSpike && (
-            <div className="small-sample-note">SMALL SAMPLE · VALIDATE BEFORE COMMITTING TO THE READ</div>
+            <div className="small-sample-note">LOW SAMPLE · VERIFY BEFORE COMMITTING TO CALL</div>
           )}
         </div>
       )}
@@ -176,13 +181,18 @@ export default function IntelSidebar({
             data={operatorData}
             onEvidenceSelect={onEvidenceSelect}
             onSpotlightChange={onSpotlightChange}
+            riotAssets={riotAssets}
           />
         )}
         {activeTab === "utility" && utilityData && (
           <UtilityIntel data={utilityData} onEvidenceSelect={onEvidenceSelect} />
         )}
         {activeTab === "brief" && briefData && (
-          <CoachIntel data={briefData} onEvidenceSelect={onEvidenceSelect} />
+          <CoachIntel
+            data={briefData}
+            onEvidenceSelect={onEvidenceSelect}
+            riotAssets={riotAssets}
+          />
         )}
         {activeTab === "matchup" && (
           <MatchupIntel
@@ -193,6 +203,7 @@ export default function IntelSidebar({
             onSelectMatchup={onSelectMatchup}
             onSpotlightChange={onSpotlightChange}
             opponentTeam={opponentTeam}
+            riotAssets={riotAssets}
           />
         )}
         {activeTab !== "matchup" && !activeProfile && !error && (
@@ -225,20 +236,11 @@ export default function IntelSidebar({
               <span className="print-index">0{index + 1}</span>
               <div>
                 <h3>{strat.recommendation}</h3>
-                <p className="print-proof">
-                  Evidence: {strat.supporting_stat.k_over_n_rounds} rounds · {strat.supporting_stat.sample_matches} matches
+                <p>
+                  <strong>Evidence:</strong> {strat.supporting_stat.k_over_n_rounds} rounds · {strat.supporting_stat.sample_matches} matches
                   {strat.supporting_stat.small_sample_warning ? " · SMALL SAMPLE" : ""}
                 </p>
                 <p><strong>Invalidation condition:</strong> {strat.invalidation_condition}</p>
-                <div className="print-rounds">
-                  <strong>Proof rounds:</strong>
-                  <RoundEvidenceChips
-                    compact
-                    disableCollapse
-                    onSelect={onEvidenceSelect}
-                    rounds={strat.evidence_rounds}
-                  />
-                </div>
               </div>
             </article>
           ))}
@@ -259,6 +261,7 @@ function MatchupIntel({
   onSelectMatchup,
   onEvidenceSelect,
   onSpotlightChange,
+  riotAssets,
 }: {
   data: MatchupCollision | null;
   opponentTeam: string;
@@ -267,31 +270,47 @@ function MatchupIntel({
   onSelectMatchup: (matchup: FeaturedMatchup) => void;
   onEvidenceSelect: (round: RoundEvidence) => void;
   onSpotlightChange?: (callout: string | null) => void;
+  riotAssets: RiotAssetBundle | null;
 }) {
   if (!opponentTeam) {
     return (
       <section className="intel-section last-section">
         <div className="section-title-row">
-          <h3>Launch Head-to-Head Collision</h3>
+          <h3>Head-to-Head Arena</h3>
           <span className="section-index">VCT</span>
         </div>
-        <p className="muted-copy" style={{ marginBottom: 12 }}>
-          Pick a <strong>VS OPPONENT</strong> in the Command Bar or launch a top ingested VCT matchup below to plot Red Collision Zones, Green Exploit Lanes, and Win-Rate Swings.
+        <p className="muted-copy">
+          Select an opponent above or launch a real ingested VCT matchup below to plot Red Collision Zones, Green Exploit Lanes, and Win-Rate Swings.
         </p>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          {featuredMatchups.slice(0, 8).map((item, idx) => (
-            <button
-              className="gap-row"
-              key={`${item.map_name}-${item.attack_team}-${item.defense_team}-${idx}`}
-              onClick={() => onSelectMatchup(item)}
-              style={{ justifyContent: "space-between", textAlign: "left" }}
-              type="button"
-            >
-              <span style={{ color: "#38BDF8", fontWeight: 700 }}>{item.map_name.toUpperCase()}</span>
-              <span style={{ color: "#F8FAFC" }}>{item.attack_team} <small style={{ color: "#94A3B8" }}>vs</small> {item.defense_team}</span>
-              <span style={{ color: "#10B981", fontWeight: 700 }}>{item.rounds}R</span>
-            </button>
-          ))}
+          {featuredMatchups.slice(0, 8).map((item, idx) => {
+            const mapAsset = findMapAsset(riotAssets, item.map_name);
+            return (
+              <button
+                className="matchup-launch-card"
+                key={`${item.map_name}-${item.attack_team}-${item.defense_team}-${idx}`}
+                onClick={() => onSelectMatchup(item)}
+                type="button"
+              >
+                {mapAsset?.splash && (
+                  <span
+                    aria-hidden="true"
+                    className="matchup-launch-bg"
+                    style={{ backgroundImage: `url("${mapAsset.splash}")` }}
+                  />
+                )}
+                <span className="matchup-launch-content">
+                  <strong style={{ color: "#38bdf8", letterSpacing: "0.08em", minWidth: 66 }}>
+                    {item.map_name.toUpperCase()}
+                  </strong>
+                  <span style={{ color: "#ece8e1", flex: 1 }}>
+                    {item.attack_team} <small style={{ color: "#94a3b8" }}>vs</small> {item.defense_team}
+                  </span>
+                  <strong style={{ color: "#34d399" }}>{item.rounds}R</strong>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </section>
     );
@@ -346,36 +365,29 @@ function MatchupIntel({
       <section className="intel-section">
         <div className="section-title-row">
           <h3>Red Collision Zones</h3>
-          <span className="section-index" style={{ color: "#F87171" }}>
+          <span className="section-index" style={{ color: "#ff707d" }}>
             {String(data.collision_zones.length).padStart(2, "0")}
           </span>
         </div>
         {data.collision_zones.length === 0 ? (
-          <p className="muted-copy">No high-density attack-vs-defense lane collisions detected on this map.</p>
+          <p className="muted-copy">No high-density attack-vs-defense lane collisions detected.</p>
         ) : data.collision_zones.slice(0, 4).map((zone, idx) => (
           <div
             className="zone-row spotlight-card"
             key={`${zone.callout}-${idx}`}
             onMouseEnter={() => onSpotlightChange?.(zone.callout)}
             onMouseLeave={() => onSpotlightChange?.(null)}
-            style={{ borderLeft: "2px solid #EF4444", paddingLeft: 8 }}
           >
             <div>
               <strong>
                 {zone.callout}
-                <span style={{ color: "#94A3B8", marginLeft: 6, fontSize: 10 }}>
+                <span style={{ color: "#94a3b8", marginLeft: 6, fontSize: 9 }}>
                   {zone.weapon_name.toUpperCase()}
                 </span>
               </strong>
               <span>{zone.counter_call}</span>
             </div>
-            <span
-              className="zone-count"
-              style={{ background: "rgba(239,68,68,0.18)", color: "#FCA5A5", borderColor: "rgba(239,68,68,0.45)" }}
-              title="Collision Risk Score"
-            >
-              {zone.risk_score}
-            </span>
+            <span className="zone-count" title="Collision Risk Score">{zone.risk_score}</span>
             <RoundEvidenceChips compact maxVisible={4} onSelect={onEvidenceSelect} rounds={zone.evidence_rounds} />
           </div>
         ))}
@@ -384,7 +396,7 @@ function MatchupIntel({
       <section className="intel-section">
         <div className="section-title-row">
           <h3>Green Exploit Lanes</h3>
-          <span className="section-index" style={{ color: "#34D399" }}>
+          <span className="section-index" style={{ color: "#34d399" }}>
             {String(data.exploit_lanes.length).padStart(2, "0")}
           </span>
         </div>
@@ -394,12 +406,12 @@ function MatchupIntel({
             key={`${lane.site}-${idx}`}
             onMouseEnter={() => onSpotlightChange?.(lane.label)}
             onMouseLeave={() => onSpotlightChange?.(null)}
-            style={{ borderLeft: "2px solid #10B981", paddingLeft: 8 }}
+            style={{ borderLeftColor: "#10b981", background: "rgba(16, 185, 129, 0.06)" }}
           >
             <div>
               <strong>
                 {lane.label}
-                <span style={{ color: "#6EE7B7", marginLeft: 6, fontSize: 10 }}>
+                <span style={{ color: "#6ee7b7", marginLeft: 6, fontSize: 9 }}>
                   {Math.round(lane.defense_utility_share * 100)}% DEF UTIL
                 </span>
               </strong>
@@ -407,7 +419,7 @@ function MatchupIntel({
             </div>
             <span
               className="zone-count"
-              style={{ background: "rgba(16,185,129,0.18)", color: "#6EE7B7", borderColor: "rgba(16,185,129,0.45)" }}
+              style={{ borderColor: "rgba(16,185,129,0.5)", background: "rgba(16,185,129,0.16)", color: "#6ee7b7" }}
               title="Exploit Opportunity Score"
             >
               {lane.exploit_score}
@@ -424,7 +436,7 @@ function MatchupIntel({
           <h3>Win-Rate Swing Engine</h3>
           <span className="section-index">ΔPP</span>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {data.win_rate_swings.map((swing) => {
             const posPct = swing.positive.win_rate != null ? Math.round(swing.positive.win_rate * 100) : null;
             const negPct = swing.negative.win_rate != null ? Math.round(swing.negative.win_rate * 100) : null;
@@ -432,46 +444,45 @@ function MatchupIntel({
               <div
                 key={swing.id}
                 style={{
-                  background: "rgba(15, 23, 42, 0.55)",
+                  background: "rgba(8, 12, 22, 0.65)",
                   border: "1px solid rgba(148,163,184,0.16)",
-                  borderRadius: 6,
-                  padding: "8px 10px",
+                  padding: "7px 9px",
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                  <strong style={{ fontSize: 12, color: "#F8FAFC" }}>{swing.title}</strong>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 5 }}>
+                  <strong style={{ fontSize: 11, color: "#ece8e1" }}>{swing.title}</strong>
                   <span
                     style={{
-                      fontSize: 11,
-                      fontFamily: "ui-monospace, monospace",
+                      fontSize: 10,
+                      fontFamily: "var(--font-mono)",
                       fontWeight: 700,
-                      color: swing.delta_pp == null ? "#94A3B8" : swing.delta_pp >= 0 ? "#38BDF8" : "#F59E0B",
+                      color: swing.delta_pp == null ? "#94a3b8" : swing.delta_pp >= 0 ? "#38bdf8" : "#f59e0b",
                     }}
                   >
-                    {swing.delta_pp == null ? "INSUFFICIENT N" : `${swing.delta_pp > 0 ? "+" : ""}${swing.delta_pp.toFixed(1)} pp`}
+                    {swing.delta_pp == null ? "LOW N" : `${swing.delta_pp > 0 ? "+" : ""}${swing.delta_pp.toFixed(1)} pp`}
                   </span>
                 </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 11 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 9.5 }}>
                   <div>
-                    <div style={{ display: "flex", justifyContent: "space-between", color: "#CBD5E1", marginBottom: 2 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", color: "#cbd5e1", marginBottom: 2 }}>
                       <span>{swing.positive_label}</span>
-                      <span style={{ fontFamily: "ui-monospace, monospace" }}>
+                      <span style={{ fontFamily: "var(--font-mono)" }}>
                         {posPct == null ? "—" : `${posPct}%`} ({swing.positive.wins}/{swing.positive.rounds}R)
                       </span>
                     </div>
-                    <div style={{ height: 4, borderRadius: 99, background: "rgba(148,163,184,0.18)", overflow: "hidden" }}>
-                      <div className="smooth-bar" style={{ width: `${posPct ?? 0}%`, height: "100%", background: "#00AEEF" }} />
+                    <div style={{ height: 4, background: "rgba(148,163,184,0.18)", overflow: "hidden" }}>
+                      <div className="smooth-bar" style={{ width: `${posPct ?? 0}%`, height: "100%", background: "#00aeef" }} />
                     </div>
                   </div>
                   <div>
-                    <div style={{ display: "flex", justifyContent: "space-between", color: "#94A3B8", marginBottom: 2 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", color: "#94a3b8", marginBottom: 2 }}>
                       <span>{swing.negative_label}</span>
-                      <span style={{ fontFamily: "ui-monospace, monospace" }}>
+                      <span style={{ fontFamily: "var(--font-mono)" }}>
                         {negPct == null ? "—" : `${negPct}%`} ({swing.negative.wins}/{swing.negative.rounds}R)
                       </span>
                     </div>
-                    <div style={{ height: 4, borderRadius: 99, background: "rgba(148,163,184,0.18)", overflow: "hidden" }}>
-                      <div className="smooth-bar" style={{ width: `${negPct ?? 0}%`, height: "100%", background: "#EF4444" }} />
+                    <div style={{ height: 4, background: "rgba(148,163,184,0.18)", overflow: "hidden" }}>
+                      <div className="smooth-bar" style={{ width: `${negPct ?? 0}%`, height: "100%", background: "#ff4655" }} />
                     </div>
                   </div>
                 </div>
@@ -486,7 +497,7 @@ function MatchupIntel({
           <h3>15s Strike Windows</h3>
           <span className="section-index">CLK</span>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
           {data.strike_windows.map((win) => {
             const widthPct = Math.max(4, Math.round((win.defense_utility_casts / maxUtil) * 100));
             return (
@@ -494,27 +505,27 @@ function MatchupIntel({
                 key={win.window}
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "52px 1fr 78px",
+                  gridTemplateColumns: "50px 1fr 78px",
                   alignItems: "center",
                   gap: 8,
-                  fontSize: 11,
-                  fontFamily: "ui-monospace, monospace",
+                  fontSize: 10,
+                  fontFamily: "var(--font-mono)",
                 }}
               >
-                <span style={{ color: win.is_optimal_strike ? "#34D399" : "#94A3B8", fontWeight: win.is_optimal_strike ? 700 : 400 }}>
+                <span style={{ color: win.is_optimal_strike ? "#34d399" : "#94a3b8", fontWeight: win.is_optimal_strike ? 700 : 400 }}>
                   {win.window}
                 </span>
-                <div style={{ height: 8, borderRadius: 4, background: "rgba(148,163,184,0.15)", overflow: "hidden" }}>
+                <div style={{ height: 7, background: "rgba(148,163,184,0.15)", overflow: "hidden" }}>
                   <div
                     className="smooth-bar"
                     style={{
                       width: `${widthPct}%`,
                       height: "100%",
-                      background: win.is_optimal_strike ? "#10B981" : "#38BDF8",
+                      background: win.is_optimal_strike ? "#10b981" : "#00aeef",
                     }}
                   />
                 </div>
-                <span style={{ textAlign: "right", color: win.is_optimal_strike ? "#6EE7B7" : "#CBD5E1" }}>
+                <span style={{ textAlign: "right", color: win.is_optimal_strike ? "#6ee7b7" : "#cbd5e1" }}>
                   {win.defense_utility_casts}U · {win.attack_kills}K{win.is_optimal_strike ? " ★" : ""}
                 </span>
               </div>
@@ -530,10 +541,12 @@ function OperatorIntel({
   data,
   onEvidenceSelect,
   onSpotlightChange,
+  riotAssets,
 }: {
   data: OperatorProfile;
   onEvidenceSelect: (round: RoundEvidence) => void;
   onSpotlightChange?: (callout: string | null) => void;
+  riotAssets: RiotAssetBundle | null;
 }) {
   const siteBias = data.site_bias ?? [];
 
@@ -541,7 +554,7 @@ function OperatorIntel({
     <>
       <section className="intel-section">
         <div className="section-title-row">
-          <h3>Sniper profile</h3>
+          <h3>Sniper Arsenal</h3>
           <span className="section-index">01</span>
         </div>
         <div className="sniper-stat-grid">
@@ -557,23 +570,29 @@ function OperatorIntel({
           </div>
         </div>
         <div className="weapon-splits">
-          {data.weapon_splits.map((split) => (
-            <div className="weapon-row" key={split.weapon}>
-              <span
-                className="weapon-mark"
-                style={{
-                  backgroundColor: split.weapon.toLowerCase() === "marshal"
-                    ? "#F59E0B"
-                    : split.weapon.toLowerCase() === "outlaw"
-                      ? "#FB7185"
-                      : "#EF4444",
-                }}
-              />
-              <span className="weapon-name">{split.weapon}</span>
-              <strong>{split.kills}<small> K</small> / {split.deaths}<small> D</small></strong>
-              <span className="weapon-sample">{split.kill_rounds}/{split.sample_rounds} R · {split.sample_matches} M</span>
-            </div>
-          ))}
+          {data.weapon_splits.map((split) => {
+            const weaponAsset = findWeaponAsset(riotAssets, split.weapon);
+            const iconUrl = weaponAsset?.kill_stream_icon || weaponAsset?.display_icon;
+            return (
+              <div className="weapon-row" key={split.weapon}>
+                {iconUrl ? (
+                  <img
+                    alt={split.weapon}
+                    className="weapon-silhouette"
+                    onError={(e) => {
+                      e.currentTarget.style.visibility = "hidden";
+                    }}
+                    src={iconUrl}
+                  />
+                ) : (
+                  <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#ff4655", justifySelf: "center" }} />
+                )}
+                <span className="weapon-name">{split.weapon}</span>
+                <strong>{split.kills}<small>K</small> / {split.deaths}<small>D</small></strong>
+                <span className="weapon-sample">{split.kill_rounds}/{split.sample_rounds}R</span>
+              </div>
+            );
+          })}
         </div>
         <RoundEvidenceChips
           compact
@@ -585,7 +604,7 @@ function OperatorIntel({
 
       <section className="intel-section">
         <div className="section-title-row">
-          <h3>Opening duel conversion</h3>
+          <h3>Opening Duel Conversion</h3>
           <span className="section-index">02</span>
         </div>
         <div className="inline-metric">
@@ -603,20 +622,19 @@ function OperatorIntel({
 
       <section className="intel-section last-section">
         <div className="section-title-row">
-          <h3>Danger-zone callouts</h3>
+          <h3>Danger-Zone Callouts</h3>
           <span className="section-index">{String(data.danger_zones.length).padStart(2, "0")}</span>
         </div>
 
         {siteBias.length > 0 && (
-          <div style={{ marginBottom: 12 }}>
+          <div style={{ marginBottom: 4 }}>
             <div
               style={{
                 display: "flex",
                 height: 6,
-                borderRadius: 999,
                 overflow: "hidden",
                 background: "rgba(148,163,184,0.16)",
-                marginBottom: 6,
+                marginBottom: 5,
               }}
               title="Site distribution of sniper/team engagements"
             >
@@ -626,16 +644,16 @@ function OperatorIntel({
                   key={entry.site}
                   style={{
                     width: `${Math.max(4, entry.share * 100)}%`,
-                    background: SITE_COLORS[entry.site] ?? "#64748B",
+                    background: SITE_COLORS[entry.site] ?? "#64748b",
                   }}
                 />
               ))}
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, fontSize: 11, fontFamily: "ui-monospace, monospace", color: "#CBD5E1" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 9, fontSize: 10, fontFamily: "var(--font-mono)", color: "#cbd5e1" }}>
               {siteBias.map((entry) => (
                 <span key={entry.site} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                  <i style={{ width: 6, height: 6, borderRadius: "999px", background: SITE_COLORS[entry.site] ?? "#64748B", display: "inline-block" }} />
-                  {entry.site.toUpperCase()} {Math.round(entry.share * 100)}% <small style={{ color: "#94A3B8" }}>({entry.events})</small>
+                  <i style={{ width: 6, height: 6, background: SITE_COLORS[entry.site] ?? "#64748b", display: "inline-block" }} />
+                  {entry.site.toUpperCase()} {Math.round(entry.share * 100)}% <small style={{ color: "#8b99af" }}>({entry.events})</small>
                 </span>
               ))}
             </div>
@@ -654,11 +672,11 @@ function OperatorIntel({
             <div>
               <strong>
                 {zone.callout ?? `${zone.weapon_name ?? "Sniper"} lane`}
-                <span style={{ color: "#94A3B8", marginLeft: 6, fontSize: 10, fontWeight: 600 }}>
+                <span style={{ color: "#94a3b8", marginLeft: 6, fontSize: 9, fontWeight: 600 }}>
                   {(zone.weapon_name ?? "SNIPER").toUpperCase()}
                 </span>
                 {zone.round_win_rate != null && (
-                  <span style={{ color: "#38BDF8", marginLeft: 8, fontSize: 11 }}>
+                  <span style={{ color: "#38bdf8", marginLeft: 7, fontSize: 10 }}>
                     {Math.round(zone.round_win_rate * 100)}% WR
                   </span>
                 )}
@@ -691,7 +709,7 @@ function UtilityIntel({
     <>
       <section className="intel-section">
         <div className="section-title-row">
-          <h3>Placement confidence</h3>
+          <h3>Placement Confidence</h3>
           <span className="section-index">01</span>
         </div>
         <div className="placement-list">
@@ -708,7 +726,7 @@ function UtilityIntel({
 
       <section className="intel-section">
         <div className="section-title-row">
-          <h3>Timing cadence</h3>
+          <h3>Timing Cadence</h3>
           <span className="section-index">02</span>
         </div>
         <div className="cadence-grid">
@@ -716,12 +734,12 @@ function UtilityIntel({
             <div className="cadence-cell" key={bucket}>
               <span>{bucket.toUpperCase()}</span>
               <strong>{cadence[bucket].casts}</strong>
-              <small>{cadence[bucket].cast_rounds}/{cadence[bucket].sample_rounds} R · {cadence[bucket].sample_matches} M</small>
+              <small>{cadence[bucket].cast_rounds}/{cadence[bucket].sample_rounds}R · {cadence[bucket].sample_matches}M</small>
             </div>
           ))}
         </div>
         <div className="timing-summary">
-          <span>MEDIAN CAST CLOCK</span>
+          <span>MEDIAN CAST</span>
           <strong>{timing.median_round_clock_seconds == null ? "—" : `${timing.median_round_clock_seconds.toFixed(1)}s`}</strong>
           <span>IQR {timing.iqr_spread_seconds == null ? "—" : `${timing.iqr_spread_seconds.toFixed(1)}s`}</span>
         </div>
@@ -730,17 +748,13 @@ function UtilityIntel({
 
       <section className="intel-section last-section">
         <div className="section-title-row">
-          <h3>Exploitable gaps</h3>
+          <h3>Exploitable Gaps</h3>
           <span className="section-index">03</span>
         </div>
         <div className="gap-summary">
           <strong>{timing.exploitable_timing_gap_metric.gaps}</strong>
-          <span>identified gaps · {timing.exploitable_timing_gap_metric.gap_rounds}/{timing.exploitable_timing_gap_metric.sample_rounds} rounds</span>
+          <span>gaps · {timing.exploitable_timing_gap_metric.gap_rounds}/{timing.exploitable_timing_gap_metric.sample_rounds}R</span>
         </div>
-        <SampleLine
-          matches={timing.exploitable_timing_gap_metric.sample_matches}
-          rounds={timing.exploitable_timing_gap_metric.sample_rounds}
-        />
         {timing.exploitable_timing_gaps.length === 0 ? (
           <p className="muted-copy">No timing gap exceeded the backend threshold.</p>
         ) : timing.exploitable_timing_gaps.slice(0, 5).map((gap, index) => (
@@ -752,7 +766,7 @@ function UtilityIntel({
           >
             <span className="gap-duration">+{gap.duration_seconds.toFixed(1)}s</span>
             <span>{gap.map_name} · R{gap.round_number}</span>
-            <span>{gap.from_clock_seconds.toFixed(0)} → {gap.to_clock_seconds.toFixed(0)}s</span>
+            <span>{gap.from_clock_seconds.toFixed(0)}→{gap.to_clock_seconds.toFixed(0)}s</span>
           </button>
         ))}
       </section>
@@ -763,30 +777,80 @@ function UtilityIntel({
 function CoachIntel({
   data,
   onEvidenceSelect,
+  riotAssets,
 }: {
   data: CoachBrief;
   onEvidenceSelect: (round: RoundEvidence) => void;
+  riotAssets: RiotAssetBundle | null;
 }) {
   return (
     <>
       <section className="intel-section brief-topline">
         <div>
-          <span className="control-label">MATCHUP / MAP</span>
+          <span className="control-label">SCOUT BRIEF</span>
           <strong>{data.team} · {data.map_name}</strong>
         </div>
         <button className="print-button" onClick={() => window.print()} type="button">
-          PRINT / EXPORT BRIEF
+          EXPORT PDF
         </button>
       </section>
 
+      {data.top_utility_habits.length > 0 && (
+        <section className="intel-section">
+          <div className="section-title-row">
+            <h3>Signature Utility Habits</h3>
+            <span className="section-index">KIT</span>
+          </div>
+          <div style={{ display: "grid", gap: 4 }}>
+            {data.top_utility_habits.slice(0, 4).map((habit, idx) => {
+              const agentAsset = findAgentAsset(riotAssets, habit.agent);
+              const abilityAsset = findAbilityAsset(riotAssets, habit.agent, habit.ability_name);
+              return (
+                <div className="utility-habit-card" key={`${habit.agent}-${habit.ability_name}-${idx}`}>
+                  {agentAsset?.display_icon ? (
+                    <img
+                      alt={habit.agent ?? "Agent"}
+                      src={agentAsset.display_icon}
+                      style={{ width: 26, height: 26, borderRadius: 3, border: `1px solid ${agentAsset.accent_color}` }}
+                    />
+                  ) : (
+                    <span style={{ fontSize: 9, color: "#94a3b8" }}>{(habit.agent ?? "?").slice(0, 2).toUpperCase()}</span>
+                  )}
+                  {abilityAsset?.display_icon ? (
+                    <img
+                      alt={habit.ability_name}
+                      src={abilityAsset.display_icon}
+                      style={{ width: 20, height: 20, objectFit: "contain" }}
+                    />
+                  ) : (
+                    <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#00aeef" }} />
+                  )}
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: "#ece8e1", textTransform: "capitalize" }}>
+                      {habit.ability_name.replaceAll("-", " ")}
+                    </div>
+                    <div style={{ fontSize: 8.5, color: "#8b99af", fontFamily: "var(--font-mono)" }}>
+                      {habit.agent ?? "Agent"} · {habit.cast_rounds}/{habit.sample_rounds}R
+                    </div>
+                  </div>
+                  <strong style={{ fontFamily: "var(--font-display)", fontSize: 19, color: "#38bdf8" }}>
+                    {habit.casts}
+                  </strong>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       <section className="intel-section">
         <div className="section-title-row">
-          <h3>Counter-strategies</h3>
+          <h3>Counter-Strategies</h3>
           <span className="section-index">{String(data.counter_strats.length).padStart(2, "0")}</span>
         </div>
         {data.counter_strats.map((strat, index) => (
           <article className="counter-strat" key={`${strat.recommendation}-${index}`}>
-            <div className="counter-number">{String(index + 1).padStart(2, "0")}</div>
+            <div className="counter-number">0{index + 1}</div>
             <div className="counter-content">
               <p>{strat.recommendation}</p>
               <div className="counter-evidence-stat">
@@ -809,9 +873,9 @@ function CoachIntel({
         ))}
       </section>
 
-      <section className="intel-section">
+      <section className="intel-section last-section">
         <div className="section-title-row">
-          <h3>Economy vulnerability</h3>
+          <h3>Economy Vulnerability</h3>
           <span className="section-index">BUY</span>
         </div>
         {data.economy_vulnerabilities.length === 0 ? (
@@ -820,18 +884,10 @@ function CoachIntel({
           <div className="economy-row" key={row.economy_tier}>
             <span>{row.economy_tier.toUpperCase()}</span>
             <strong>{row.win_rate == null ? "—" : `${(row.win_rate * 100).toFixed(0)}%`}</strong>
-            <small>{row.rounds_won}/{row.rounds_decided} rounds · {row.sample_matches} matches</small>
+            <small>{row.rounds_won}/{row.rounds_decided}R · {row.sample_matches}M</small>
             <RoundEvidenceChips compact maxVisible={6} onSelect={onEvidenceSelect} rounds={row.evidence_rounds} />
           </div>
         ))}
-      </section>
-
-      <section className="intel-section last-section">
-        <div className="section-title-row">
-          <h3>Brief proof index</h3>
-          <span className="section-index">ALL</span>
-        </div>
-        <RoundEvidenceChips maxVisible={12} onSelect={onEvidenceSelect} rounds={data.evidence_rounds} />
       </section>
     </>
   );

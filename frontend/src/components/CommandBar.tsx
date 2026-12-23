@@ -50,9 +50,9 @@ function copilotSampleLabel(result: CopilotResponse) {
     result.metrics?.cast_rounds ??
     result.metrics?.kill_rounds;
   if (numerator === undefined) {
-    return `${result.sample_rounds} rounds · ${result.sample_matches} matches`;
+    return `${result.sample_rounds}R · ${result.sample_matches}M`;
   }
-  return `${numerator}/${result.sample_rounds} rounds · ${result.sample_matches} matches`;
+  return `${numerator}/${result.sample_rounds}R · ${result.sample_matches}M`;
 }
 
 export default function CommandBar({
@@ -117,9 +117,9 @@ export default function CommandBar({
 
   return (
     <section className="command-shell" aria-label="War room command bar">
-      <div className="command-rail" style={{ flexWrap: "wrap" }}>
+      <div className="command-rail">
         <label className="filter-control team-control">
-          <span className="control-label">{opponentTeam ? "ATTACK TEAM" : "TEAM / SCOUT"}</span>
+          <span className="control-label">{opponentTeam ? "ATTACK TEAM" : "TEAM"}</span>
           <select
             aria-label="Team selector"
             onChange={(event) => onTeamChange(event.target.value)}
@@ -134,17 +134,17 @@ export default function CommandBar({
           </select>
         </label>
 
-        <div style={{ display: "flex", alignItems: "flex-end", gap: 6 }}>
-          <label className="filter-control team-control" style={{ minWidth: 165 }}>
-            <span className="control-label" style={opponentTeam ? { color: "#F87171" } : undefined}>
-              {opponentTeam ? "VS DEFENSE (MATCHUP)" : "VS OPPONENT"}
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 4 }}>
+          <label className="filter-control team-control">
+            <span className="control-label" style={opponentTeam ? { color: "#ff707d" } : undefined}>
+              {opponentTeam ? "VS DEFENSE" : "VS OPPONENT"}
             </span>
             <select
               aria-label="Opponent team for Head-to-Head Collision Matrix"
               onChange={(event) => onOpponentChange(event.target.value)}
               value={opponentTeam}
             >
-              <option value="">OFF · SOLO SCOUT</option>
+              <option value="">SOLO SCOUT</option>
               {opponentOptions.map((team) => (
                 <option key={team} value={team}>
                   VS {team === "Cloud9" || team === "Cloud9 GC" ? `★ ${team}` : team}
@@ -154,19 +154,18 @@ export default function CommandBar({
           </label>
           {opponentTeam && (
             <button
-              className="layer-toggle"
+              className="swap-btn"
               onClick={onSwapTeams}
-              style={{ height: 36, padding: "0 10px", marginBottom: 2 }}
               title="Swap Attack and Defense teams"
               type="button"
             >
-              ⇄ SWAP
+              ⇄
             </button>
           )}
         </div>
 
         <label className="filter-control map-control">
-          <span className="control-label">MAP / DATASET</span>
+          <span className="control-label">MAP</span>
           <select
             aria-label="Map selector"
             onChange={(event) => onMapChange(event.target.value)}
@@ -204,7 +203,7 @@ export default function CommandBar({
               onClick={() => onSideChange(value)}
               type="button"
             >
-              {value === "all" ? "ALL" : value.toUpperCase()}
+              {value === "all" ? "ALL" : value === "attack" ? "ATK" : "DEF"}
             </button>
           ))}
         </fieldset>
@@ -225,49 +224,55 @@ export default function CommandBar({
         </label>
 
         <label className="filter-control clock-control">
-          <span className="control-label">ROUND CLOCK</span>
+          <span className="control-label">CLOCK</span>
           <select
             aria-label="Clock bucket filter"
             onChange={(event) => onClockChange(event.target.value as ClockBucket)}
             value={clockBucket}
           >
             <option value="all">ALL WINDOWS</option>
-            <option value="early">EARLY · 0–30S</option>
-            <option value="mid">MID · 30–70S</option>
-            <option value="late">LATE · 70S+</option>
+            <option value="early">0–30S</option>
+            <option value="mid">30–70S</option>
+            <option value="late">70S+</option>
           </select>
         </label>
 
-        <div className="api-status" aria-live="polite">
-          <span className={apiConnected ? "status-light online" : "status-light"} />
-          <span>{apiConnected ? "API LIVE" : "API OFFLINE"}</span>
-        </div>
+        <form className="copilot-inline-form" onSubmit={askCopilot}>
+          <span className="copilot-mark" aria-hidden="true">COACH //</span>
+          <label className="sr-only" htmlFor="copilot-question">
+            Ask a deterministic scouting question
+          </label>
+          <input
+            autoComplete="off"
+            id="copilot-question"
+            onChange={(event) => setQuestion(event.target.value)}
+            placeholder="Who is the top Operator player?"
+            value={question}
+          />
+          <button className="copilot-submit" disabled={isAsking || !apiConnected} type="submit">
+            {isAsking ? "…" : "RUN ↗"}
+          </button>
+        </form>
       </div>
-
-      <form className="copilot-form" onSubmit={askCopilot}>
-        <div className="copilot-mark" aria-hidden="true">STRATOS / COACH</div>
-        <label className="sr-only" htmlFor="copilot-question">
-          Ask a deterministic scouting question
-        </label>
-        <input
-          autoComplete="off"
-          id="copilot-question"
-          onChange={(event) => setQuestion(event.target.value)}
-          placeholder="Ask a grounded question · e.g. Who is the top Operator player?"
-          value={question}
-        />
-        <button className="copilot-submit" disabled={isAsking || !apiConnected} type="submit">
-          {isAsking ? "QUERYING…" : "RUN QUERY ↗"}
-        </button>
-      </form>
 
       {copilotError && <p className="copilot-error" role="alert">{copilotError}</p>}
       {copilotResult && (
         <div className="copilot-answer" aria-live="polite">
           <div className="answer-copy">
-            <span className="answer-label">
-              {copilotResult.status === "answered" ? "DETERMINISTIC RESULT" : "NO MATCHING QUERY"}
-            </span>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <span className="answer-label">
+                {copilotResult.status === "answered" ? "DETERMINISTIC RESULT" : "NO MATCHING QUERY"}
+              </span>
+              <button
+                className="layer-toggle"
+                onClick={() => setCopilotResult(null)}
+                style={{ padding: "0 4px" }}
+                title="Dismiss copilot result"
+                type="button"
+              >
+                ✕
+              </button>
+            </div>
             <p>{copilotResult.answer}</p>
             <div className="answer-meta">
               <span>{copilotSampleLabel(copilotResult)}</span>
@@ -276,12 +281,12 @@ export default function CommandBar({
               </span>
               {copilotResult.single_match_spike && <span className="warning-inline">SINGLE-MATCH SPIKE</span>}
               {copilotResult.small_sample_warning && !copilotResult.single_match_spike && (
-                <span className="warning-inline">SMALL-SAMPLE WARNING</span>
+                <span className="warning-inline">LOW SAMPLE</span>
               )}
             </div>
           </div>
           <div className="answer-evidence">
-            <span className="control-label">PROOF ROUNDS · OPEN REPLAY</span>
+            <span className="control-label">PROOF ROUNDS · REPLAY</span>
             <RoundEvidenceChips
               compact
               onSelect={onEvidenceSelect}

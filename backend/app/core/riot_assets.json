@@ -1,0 +1,2920 @@
+{
+  "ready": true,
+  "counts": {
+    "agents": 30,
+    "abilities": 246,
+    "weapons": 21,
+    "maps": 26
+  },
+  "agents": {
+    "gekko": {
+      "name": "Gekko",
+      "slug": "gekko",
+      "display_icon": "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/killfeedportrait.png",
+      "role": "Initiator",
+      "role_icon": "https://media.valorant-api.com/agents/roles/1b47567f-8f7b-444b-aae3-b0c634622d10/displayicon.png",
+      "accent_color": "#371c5c",
+      "abilities": [
+        {
+          "name": "Wingman",
+          "agent": "Gekko",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Dizzy",
+          "agent": "Gekko",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Mosh Pit",
+          "agent": "Gekko",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Thrash",
+          "agent": "Gekko",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "fade": {
+      "name": "Fade",
+      "slug": "fade",
+      "display_icon": "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/killfeedportrait.png",
+      "role": "Initiator",
+      "role_icon": "https://media.valorant-api.com/agents/roles/1b47567f-8f7b-444b-aae3-b0c634622d10/displayicon.png",
+      "accent_color": "#1d2846",
+      "abilities": [
+        {
+          "name": "Seize",
+          "agent": "Fade",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Haunt",
+          "agent": "Fade",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Prowler",
+          "agent": "Fade",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Nightfall",
+          "agent": "Fade",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "breach": {
+      "name": "Breach",
+      "slug": "breach",
+      "display_icon": "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/killfeedportrait.png",
+      "role": "Initiator",
+      "role_icon": "https://media.valorant-api.com/agents/roles/1b47567f-8f7b-444b-aae3-b0c634622d10/displayicon.png",
+      "accent_color": "#81331a",
+      "abilities": [
+        {
+          "name": "Flashpoint",
+          "agent": "Breach",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Fault Line",
+          "agent": "Breach",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Aftershock",
+          "agent": "Breach",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Rolling Thunder",
+          "agent": "Breach",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "deadlock": {
+      "name": "Deadlock",
+      "slug": "deadlock",
+      "display_icon": "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/killfeedportrait.png",
+      "role": "Sentinel",
+      "role_icon": "https://media.valorant-api.com/agents/roles/5fc02f99-4091-4486-a531-98459a3e95e9/displayicon.png",
+      "accent_color": "#425495",
+      "abilities": [
+        {
+          "name": "Sonic Sensor",
+          "agent": "Deadlock",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Barrier Mesh",
+          "agent": "Deadlock",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "GravNet",
+          "agent": "Deadlock",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Annihilation",
+          "agent": "Deadlock",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "tejo": {
+      "name": "Tejo",
+      "slug": "tejo",
+      "display_icon": "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/killfeedportrait.png",
+      "role": "Initiator",
+      "role_icon": "https://media.valorant-api.com/agents/roles/1b47567f-8f7b-444b-aae3-b0c634622d10/displayicon.png",
+      "accent_color": "#80451b",
+      "abilities": [
+        {
+          "name": "Guided Salvo",
+          "agent": "Tejo",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Special Delivery",
+          "agent": "Tejo",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Armageddon",
+          "agent": "Tejo",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/abilities/ultimate/displayicon.png"
+        },
+        {
+          "name": "Stealth Drone",
+          "agent": "Tejo",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/abilities/grenade/displayicon.png"
+        }
+      ]
+    },
+    "raze": {
+      "name": "Raze",
+      "slug": "raze",
+      "display_icon": "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/killfeedportrait.png",
+      "role": "Duelist",
+      "role_icon": "https://media.valorant-api.com/agents/roles/dbe8757e-9e92-4ed4-b39f-9dfc589691d4/displayicon.png",
+      "accent_color": "#742e1e",
+      "abilities": [
+        {
+          "name": "Blast Pack",
+          "agent": "Raze",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Paint Shells",
+          "agent": "Raze",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Boom Bot",
+          "agent": "Raze",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Showstopper",
+          "agent": "Raze",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "chamber": {
+      "name": "Chamber",
+      "slug": "chamber",
+      "display_icon": "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/killfeedportrait.png",
+      "role": "Sentinel",
+      "role_icon": "https://media.valorant-api.com/agents/roles/5fc02f99-4091-4486-a531-98459a3e95e9/displayicon.png",
+      "accent_color": "#20435b",
+      "abilities": [
+        {
+          "name": "Rendezvous",
+          "agent": "Chamber",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Trademark",
+          "agent": "Chamber",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Headhunter",
+          "agent": "Chamber",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Tour De Force",
+          "agent": "Chamber",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "kayo": {
+      "name": "KAY/O",
+      "slug": "kayo",
+      "display_icon": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/killfeedportrait.png",
+      "role": "Initiator",
+      "role_icon": "https://media.valorant-api.com/agents/roles/1b47567f-8f7b-444b-aae3-b0c634622d10/displayicon.png",
+      "accent_color": "#1c2a69",
+      "abilities": [
+        {
+          "name": "FRAG/ment",
+          "agent": "KAY/O",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "FLASH/drive",
+          "agent": "KAY/O",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "ZERO/point",
+          "agent": "KAY/O",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "NULL/cmd",
+          "agent": "KAY/O",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "skye": {
+      "name": "Skye",
+      "slug": "skye",
+      "display_icon": "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/killfeedportrait.png",
+      "role": "Initiator",
+      "role_icon": "https://media.valorant-api.com/agents/roles/1b47567f-8f7b-444b-aae3-b0c634622d10/displayicon.png",
+      "accent_color": "#436a51",
+      "abilities": [
+        {
+          "name": "Trailblazer",
+          "agent": "Skye",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Guiding Light",
+          "agent": "Skye",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Regrowth",
+          "agent": "Skye",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Seekers",
+          "agent": "Skye",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "cypher": {
+      "name": "Cypher",
+      "slug": "cypher",
+      "display_icon": "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/killfeedportrait.png",
+      "role": "Sentinel",
+      "role_icon": "https://media.valorant-api.com/agents/roles/5fc02f99-4091-4486-a531-98459a3e95e9/displayicon.png",
+      "accent_color": "#2f5078",
+      "abilities": [
+        {
+          "name": "Cyber Cage",
+          "agent": "Cypher",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Spycam",
+          "agent": "Cypher",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Trapwire",
+          "agent": "Cypher",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Neural Theft",
+          "agent": "Cypher",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "sova": {
+      "name": "Sova",
+      "slug": "sova",
+      "display_icon": "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/killfeedportrait.png",
+      "role": "Initiator",
+      "role_icon": "https://media.valorant-api.com/agents/roles/1b47567f-8f7b-444b-aae3-b0c634622d10/displayicon.png",
+      "accent_color": "#355285",
+      "abilities": [
+        {
+          "name": "Shock Bolt",
+          "agent": "Sova",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Recon Bolt",
+          "agent": "Sova",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Owl Drone",
+          "agent": "Sova",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Hunter's Fury",
+          "agent": "Sova",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "miks": {
+      "name": "Miks",
+      "slug": "miks",
+      "display_icon": "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/killfeedportrait.png",
+      "role": "Controller",
+      "role_icon": "https://media.valorant-api.com/agents/roles/4ee40330-ecdd-4f2f-98a8-eb1243428373/displayicon.png",
+      "accent_color": "#462b75",
+      "abilities": [
+        {
+          "name": "M-pulse",
+          "agent": "Miks",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Waveform",
+          "agent": "Miks",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Harmonize",
+          "agent": "Miks",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Bassquake",
+          "agent": "Miks",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "killjoy": {
+      "name": "Killjoy",
+      "slug": "killjoy",
+      "display_icon": "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/killfeedportrait.png",
+      "role": "Sentinel",
+      "role_icon": "https://media.valorant-api.com/agents/roles/5fc02f99-4091-4486-a531-98459a3e95e9/displayicon.png",
+      "accent_color": "#522162",
+      "abilities": [
+        {
+          "name": "Nanoswarm",
+          "agent": "Killjoy",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "ALARMBOT",
+          "agent": "Killjoy",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "TURRET",
+          "agent": "Killjoy",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Lockdown",
+          "agent": "Killjoy",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "harbor": {
+      "name": "Harbor",
+      "slug": "harbor",
+      "display_icon": "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/killfeedportrait.png",
+      "role": "Controller",
+      "role_icon": "https://media.valorant-api.com/agents/roles/4ee40330-ecdd-4f2f-98a8-eb1243428373/displayicon.png",
+      "accent_color": "#275146",
+      "abilities": [
+        {
+          "name": "High Tide",
+          "agent": "Harbor",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Storm Surge",
+          "agent": "Harbor",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Cove",
+          "agent": "Harbor",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Reckoning",
+          "agent": "Harbor",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "vyse": {
+      "name": "Vyse",
+      "slug": "vyse",
+      "display_icon": "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/killfeedportrait.png",
+      "role": "Sentinel",
+      "role_icon": "https://media.valorant-api.com/agents/roles/5fc02f99-4091-4486-a531-98459a3e95e9/displayicon.png",
+      "accent_color": "#492280",
+      "abilities": [
+        {
+          "name": "Shear",
+          "agent": "Vyse",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Arc Rose",
+          "agent": "Vyse",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Razorvine",
+          "agent": "Vyse",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Steel Garden",
+          "agent": "Vyse",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "viper": {
+      "name": "Viper",
+      "slug": "viper",
+      "display_icon": "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/killfeedportrait.png",
+      "role": "Controller",
+      "role_icon": "https://media.valorant-api.com/agents/roles/4ee40330-ecdd-4f2f-98a8-eb1243428373/displayicon.png",
+      "accent_color": "#1a5f46",
+      "abilities": [
+        {
+          "name": "Poison Cloud",
+          "agent": "Viper",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Toxic Screen",
+          "agent": "Viper",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Snake Bite",
+          "agent": "Viper",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Viper's Pit",
+          "agent": "Viper",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "hush": {
+      "name": "Hush",
+      "slug": "hush",
+      "display_icon": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/killfeedportrait.png",
+      "role": "Duelist",
+      "role_icon": "https://media.valorant-api.com/agents/roles/dbe8757e-9e92-4ed4-b39f-9dfc589691d4/displayicon.png",
+      "accent_color": "#3d2c44",
+      "abilities": [
+        {
+          "name": "Flashbulb",
+          "agent": "Hush",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Displacement",
+          "agent": "Hush",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Flow",
+          "agent": "Hush",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Suspension",
+          "agent": "Hush",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/abilities/ultimate/displayicon.png"
+        },
+        {
+          "name": "Telekinesis",
+          "agent": "Hush",
+          "slot": "Passive",
+          "display_icon": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/abilities/passive/displayicon.png"
+        }
+      ]
+    },
+    "phoenix": {
+      "name": "Phoenix",
+      "slug": "phoenix",
+      "display_icon": "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/killfeedportrait.png",
+      "role": "Duelist",
+      "role_icon": "https://media.valorant-api.com/agents/roles/dbe8757e-9e92-4ed4-b39f-9dfc589691d4/displayicon.png",
+      "accent_color": "#74321c",
+      "abilities": [
+        {
+          "name": "Blaze",
+          "agent": "Phoenix",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Hot Hands",
+          "agent": "Phoenix",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Curveball",
+          "agent": "Phoenix",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Run it Back",
+          "agent": "Phoenix",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "veto": {
+      "name": "Veto",
+      "slug": "veto",
+      "display_icon": "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/killfeedportrait.png",
+      "role": "Sentinel",
+      "role_icon": "https://media.valorant-api.com/agents/roles/5fc02f99-4091-4486-a531-98459a3e95e9/displayicon.png",
+      "accent_color": "#1a5d65",
+      "abilities": [
+        {
+          "name": "Interceptor",
+          "agent": "Veto",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Crosscut",
+          "agent": "Veto",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Evolution",
+          "agent": "Veto",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/abilities/ultimate/displayicon.png"
+        },
+        {
+          "name": "Chokehold",
+          "agent": "Veto",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/abilities/ability1/displayicon.png"
+        }
+      ]
+    },
+    "astra": {
+      "name": "Astra",
+      "slug": "astra",
+      "display_icon": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/killfeedportrait.png",
+      "role": "Controller",
+      "role_icon": "https://media.valorant-api.com/agents/roles/4ee40330-ecdd-4f2f-98a8-eb1243428373/displayicon.png",
+      "accent_color": "#26146c",
+      "abilities": [
+        {
+          "name": "Nova Pulse",
+          "agent": "Astra",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Nebula",
+          "agent": "Astra",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Gravity Well",
+          "agent": "Astra",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Cosmic Divide",
+          "agent": "Astra",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/abilities/ultimate/displayicon.png"
+        },
+        {
+          "name": "Astral Form",
+          "agent": "Astra",
+          "slot": "Passive",
+          "display_icon": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/abilities/passive/displayicon.png"
+        }
+      ]
+    },
+    "brimstone": {
+      "name": "Brimstone",
+      "slug": "brimstone",
+      "display_icon": "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/killfeedportrait.png",
+      "role": "Controller",
+      "role_icon": "https://media.valorant-api.com/agents/roles/4ee40330-ecdd-4f2f-98a8-eb1243428373/displayicon.png",
+      "accent_color": "#363c4f",
+      "abilities": [
+        {
+          "name": "Stim Beacon",
+          "agent": "Brimstone",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Incendiary",
+          "agent": "Brimstone",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Sky Smoke",
+          "agent": "Brimstone",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Orbital Strike",
+          "agent": "Brimstone",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "iso": {
+      "name": "Iso",
+      "slug": "iso",
+      "display_icon": "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/killfeedportrait.png",
+      "role": "Duelist",
+      "role_icon": "https://media.valorant-api.com/agents/roles/dbe8757e-9e92-4ed4-b39f-9dfc589691d4/displayicon.png",
+      "accent_color": "#30336e",
+      "abilities": [
+        {
+          "name": "Undercut",
+          "agent": "Iso",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Kill Contract",
+          "agent": "Iso",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/abilities/ultimate/displayicon.png"
+        },
+        {
+          "name": "Double Tap",
+          "agent": "Iso",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Contingency",
+          "agent": "Iso",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/abilities/grenade/displayicon.png"
+        }
+      ]
+    },
+    "clove": {
+      "name": "Clove",
+      "slug": "clove",
+      "display_icon": "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/killfeedportrait.png",
+      "role": "Controller",
+      "role_icon": "https://media.valorant-api.com/agents/roles/4ee40330-ecdd-4f2f-98a8-eb1243428373/displayicon.png",
+      "accent_color": "#4b1d80",
+      "abilities": [
+        {
+          "name": "Pick-me-up",
+          "agent": "Clove",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Ruse",
+          "agent": "Clove",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Not Dead Yet",
+          "agent": "Clove",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/abilities/ultimate/displayicon.png"
+        },
+        {
+          "name": "Meddle",
+          "agent": "Clove",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/abilities/ability1/displayicon.png"
+        }
+      ]
+    },
+    "neon": {
+      "name": "Neon",
+      "slug": "neon",
+      "display_icon": "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/killfeedportrait.png",
+      "role": "Duelist",
+      "role_icon": "https://media.valorant-api.com/agents/roles/dbe8757e-9e92-4ed4-b39f-9dfc589691d4/displayicon.png",
+      "accent_color": "#413476",
+      "abilities": [
+        {
+          "name": "High Gear",
+          "agent": "Neon",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Relay Bolt",
+          "agent": "Neon",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Fast Lane",
+          "agent": "Neon",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Overdrive",
+          "agent": "Neon",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "yoru": {
+      "name": "Yoru",
+      "slug": "yoru",
+      "display_icon": "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/killfeedportrait.png",
+      "role": "Duelist",
+      "role_icon": "https://media.valorant-api.com/agents/roles/dbe8757e-9e92-4ed4-b39f-9dfc589691d4/displayicon.png",
+      "accent_color": "#222b67",
+      "abilities": [
+        {
+          "name": "FAKEOUT",
+          "agent": "Yoru",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "BLINDSIDE",
+          "agent": "Yoru",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "GATECRASH",
+          "agent": "Yoru",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "DIMENSIONAL DRIFT",
+          "agent": "Yoru",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "waylay": {
+      "name": "Waylay",
+      "slug": "waylay",
+      "display_icon": "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/killfeedportrait.png",
+      "role": "Duelist",
+      "role_icon": "https://media.valorant-api.com/agents/roles/dbe8757e-9e92-4ed4-b39f-9dfc589691d4/displayicon.png",
+      "accent_color": "#482e61",
+      "abilities": [
+        {
+          "name": "Refract",
+          "agent": "Waylay",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Saturate",
+          "agent": "Waylay",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Lightspeed",
+          "agent": "Waylay",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Convergent Paths",
+          "agent": "Waylay",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "sage": {
+      "name": "Sage",
+      "slug": "sage",
+      "display_icon": "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/killfeedportrait.png",
+      "role": "Sentinel",
+      "role_icon": "https://media.valorant-api.com/agents/roles/5fc02f99-4091-4486-a531-98459a3e95e9/displayicon.png",
+      "accent_color": "#1f5148",
+      "abilities": [
+        {
+          "name": "Slow Orb",
+          "agent": "Sage",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Healing Orb",
+          "agent": "Sage",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Barrier Orb",
+          "agent": "Sage",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Resurrection",
+          "agent": "Sage",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "reyna": {
+      "name": "Reyna",
+      "slug": "reyna",
+      "display_icon": "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/killfeedportrait.png",
+      "role": "Duelist",
+      "role_icon": "https://media.valorant-api.com/agents/roles/dbe8757e-9e92-4ed4-b39f-9dfc589691d4/displayicon.png",
+      "accent_color": "#662d62",
+      "abilities": [
+        {
+          "name": "Devour",
+          "agent": "Reyna",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Dismiss",
+          "agent": "Reyna",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Leer",
+          "agent": "Reyna",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Empress",
+          "agent": "Reyna",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "omen": {
+      "name": "Omen",
+      "slug": "omen",
+      "display_icon": "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/killfeedportrait.png",
+      "role": "Controller",
+      "role_icon": "https://media.valorant-api.com/agents/roles/4ee40330-ecdd-4f2f-98a8-eb1243428373/displayicon.png",
+      "accent_color": "#433178",
+      "abilities": [
+        {
+          "name": "Paranoia",
+          "agent": "Omen",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Dark Cover",
+          "agent": "Omen",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Shrouded Step",
+          "agent": "Omen",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "From the Shadows",
+          "agent": "Omen",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/abilities/ultimate/displayicon.png"
+        }
+      ]
+    },
+    "jett": {
+      "name": "Jett",
+      "slug": "jett",
+      "display_icon": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/displayicon.png",
+      "full_portrait": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/fullportrait.png",
+      "killfeed_portrait": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/killfeedportrait.png",
+      "role": "Duelist",
+      "role_icon": "https://media.valorant-api.com/agents/roles/dbe8757e-9e92-4ed4-b39f-9dfc589691d4/displayicon.png",
+      "accent_color": "#25607a",
+      "abilities": [
+        {
+          "name": "Updraft",
+          "agent": "Jett",
+          "slot": "Ability1",
+          "display_icon": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/abilities/ability1/displayicon.png"
+        },
+        {
+          "name": "Tailwind",
+          "agent": "Jett",
+          "slot": "Ability2",
+          "display_icon": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/abilities/ability2/displayicon.png"
+        },
+        {
+          "name": "Cloudburst",
+          "agent": "Jett",
+          "slot": "Grenade",
+          "display_icon": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/abilities/grenade/displayicon.png"
+        },
+        {
+          "name": "Blade Storm",
+          "agent": "Jett",
+          "slot": "Ultimate",
+          "display_icon": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/abilities/ultimate/displayicon.png"
+        },
+        {
+          "name": "Drift",
+          "agent": "Jett",
+          "slot": "Passive",
+          "display_icon": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/abilities/passive/displayicon.png"
+        }
+      ]
+    }
+  },
+  "abilities": {
+    "gekko:wingman": {
+      "name": "Wingman",
+      "agent": "Gekko",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/abilities/ability1/displayicon.png"
+    },
+    "wingman": {
+      "name": "Wingman",
+      "agent": "Gekko",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/abilities/ability1/displayicon.png"
+    },
+    "gekko:dizzy": {
+      "name": "Dizzy",
+      "agent": "Gekko",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/abilities/ability2/displayicon.png"
+    },
+    "dizzy": {
+      "name": "Dizzy",
+      "agent": "Gekko",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/abilities/ability2/displayicon.png"
+    },
+    "gekko:moshpit": {
+      "name": "Mosh Pit",
+      "agent": "Gekko",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/abilities/grenade/displayicon.png"
+    },
+    "moshpit": {
+      "name": "Mosh Pit",
+      "agent": "Gekko",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/abilities/grenade/displayicon.png"
+    },
+    "gekko:thrash": {
+      "name": "Thrash",
+      "agent": "Gekko",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/abilities/ultimate/displayicon.png"
+    },
+    "thrash": {
+      "name": "Thrash",
+      "agent": "Gekko",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/abilities/ultimate/displayicon.png"
+    },
+    "fade:seize": {
+      "name": "Seize",
+      "agent": "Fade",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/abilities/ability1/displayicon.png"
+    },
+    "seize": {
+      "name": "Seize",
+      "agent": "Fade",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/abilities/ability1/displayicon.png"
+    },
+    "fade:haunt": {
+      "name": "Haunt",
+      "agent": "Fade",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/abilities/ability2/displayicon.png"
+    },
+    "haunt": {
+      "name": "Haunt",
+      "agent": "Fade",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/abilities/ability2/displayicon.png"
+    },
+    "fade:prowler": {
+      "name": "Prowler",
+      "agent": "Fade",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/abilities/grenade/displayicon.png"
+    },
+    "prowler": {
+      "name": "Prowler",
+      "agent": "Fade",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/abilities/grenade/displayicon.png"
+    },
+    "fade:nightfall": {
+      "name": "Nightfall",
+      "agent": "Fade",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/abilities/ultimate/displayicon.png"
+    },
+    "nightfall": {
+      "name": "Nightfall",
+      "agent": "Fade",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/abilities/ultimate/displayicon.png"
+    },
+    "breach:flashpoint": {
+      "name": "Flashpoint",
+      "agent": "Breach",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/abilities/ability1/displayicon.png"
+    },
+    "flashpoint": {
+      "name": "Flashpoint",
+      "agent": "Breach",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/abilities/ability1/displayicon.png"
+    },
+    "breach:faultline": {
+      "name": "Fault Line",
+      "agent": "Breach",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/abilities/ability2/displayicon.png"
+    },
+    "faultline": {
+      "name": "Fault Line",
+      "agent": "Breach",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/abilities/ability2/displayicon.png"
+    },
+    "breach:aftershock": {
+      "name": "Aftershock",
+      "agent": "Breach",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/abilities/grenade/displayicon.png"
+    },
+    "aftershock": {
+      "name": "Aftershock",
+      "agent": "Breach",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/abilities/grenade/displayicon.png"
+    },
+    "breach:rollingthunder": {
+      "name": "Rolling Thunder",
+      "agent": "Breach",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/abilities/ultimate/displayicon.png"
+    },
+    "rollingthunder": {
+      "name": "Rolling Thunder",
+      "agent": "Breach",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/abilities/ultimate/displayicon.png"
+    },
+    "deadlock:sonicsensor": {
+      "name": "Sonic Sensor",
+      "agent": "Deadlock",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/abilities/ability1/displayicon.png"
+    },
+    "sonicsensor": {
+      "name": "Sonic Sensor",
+      "agent": "Deadlock",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/abilities/ability1/displayicon.png"
+    },
+    "deadlock:barriermesh": {
+      "name": "Barrier Mesh",
+      "agent": "Deadlock",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/abilities/grenade/displayicon.png"
+    },
+    "barriermesh": {
+      "name": "Barrier Mesh",
+      "agent": "Deadlock",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/abilities/grenade/displayicon.png"
+    },
+    "deadlock:gravnet": {
+      "name": "GravNet",
+      "agent": "Deadlock",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/abilities/ability2/displayicon.png"
+    },
+    "gravnet": {
+      "name": "GravNet",
+      "agent": "Deadlock",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/abilities/ability2/displayicon.png"
+    },
+    "deadlock:annihilation": {
+      "name": "Annihilation",
+      "agent": "Deadlock",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/abilities/ultimate/displayicon.png"
+    },
+    "annihilation": {
+      "name": "Annihilation",
+      "agent": "Deadlock",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/abilities/ultimate/displayicon.png"
+    },
+    "tejo:guidedsalvo": {
+      "name": "Guided Salvo",
+      "agent": "Tejo",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/abilities/ability2/displayicon.png"
+    },
+    "guidedsalvo": {
+      "name": "Guided Salvo",
+      "agent": "Tejo",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/abilities/ability2/displayicon.png"
+    },
+    "tejo:specialdelivery": {
+      "name": "Special Delivery",
+      "agent": "Tejo",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/abilities/ability1/displayicon.png"
+    },
+    "specialdelivery": {
+      "name": "Special Delivery",
+      "agent": "Tejo",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/abilities/ability1/displayicon.png"
+    },
+    "tejo:armageddon": {
+      "name": "Armageddon",
+      "agent": "Tejo",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/abilities/ultimate/displayicon.png"
+    },
+    "armageddon": {
+      "name": "Armageddon",
+      "agent": "Tejo",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/abilities/ultimate/displayicon.png"
+    },
+    "tejo:stealthdrone": {
+      "name": "Stealth Drone",
+      "agent": "Tejo",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/abilities/grenade/displayicon.png"
+    },
+    "stealthdrone": {
+      "name": "Stealth Drone",
+      "agent": "Tejo",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/abilities/grenade/displayicon.png"
+    },
+    "raze:blastpack": {
+      "name": "Blast Pack",
+      "agent": "Raze",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/abilities/ability1/displayicon.png"
+    },
+    "blastpack": {
+      "name": "Blast Pack",
+      "agent": "Raze",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/abilities/ability1/displayicon.png"
+    },
+    "raze:paintshells": {
+      "name": "Paint Shells",
+      "agent": "Raze",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/abilities/ability2/displayicon.png"
+    },
+    "paintshells": {
+      "name": "Paint Shells",
+      "agent": "Raze",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/abilities/ability2/displayicon.png"
+    },
+    "raze:boombot": {
+      "name": "Boom Bot",
+      "agent": "Raze",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/abilities/grenade/displayicon.png"
+    },
+    "boombot": {
+      "name": "Boom Bot",
+      "agent": "Raze",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/abilities/grenade/displayicon.png"
+    },
+    "raze:showstopper": {
+      "name": "Showstopper",
+      "agent": "Raze",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/abilities/ultimate/displayicon.png"
+    },
+    "showstopper": {
+      "name": "Showstopper",
+      "agent": "Raze",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/abilities/ultimate/displayicon.png"
+    },
+    "chamber:rendezvous": {
+      "name": "Rendezvous",
+      "agent": "Chamber",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/abilities/ability2/displayicon.png"
+    },
+    "rendezvous": {
+      "name": "Rendezvous",
+      "agent": "Chamber",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/abilities/ability2/displayicon.png"
+    },
+    "chamber:trademark": {
+      "name": "Trademark",
+      "agent": "Chamber",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/abilities/grenade/displayicon.png"
+    },
+    "trademark": {
+      "name": "Trademark",
+      "agent": "Chamber",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/abilities/grenade/displayicon.png"
+    },
+    "chamber:headhunter": {
+      "name": "Headhunter",
+      "agent": "Chamber",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/abilities/ability1/displayicon.png"
+    },
+    "headhunter": {
+      "name": "Headhunter",
+      "agent": "Chamber",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/abilities/ability1/displayicon.png"
+    },
+    "chamber:tourdeforce": {
+      "name": "Tour De Force",
+      "agent": "Chamber",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/abilities/ultimate/displayicon.png"
+    },
+    "tourdeforce": {
+      "name": "Tour De Force",
+      "agent": "Chamber",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/abilities/ultimate/displayicon.png"
+    },
+    "kayo:fragment": {
+      "name": "FRAG/ment",
+      "agent": "KAY/O",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/abilities/grenade/displayicon.png"
+    },
+    "fragment": {
+      "name": "FRAG/ment",
+      "agent": "KAY/O",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/abilities/grenade/displayicon.png"
+    },
+    "kayo:flashdrive": {
+      "name": "FLASH/drive",
+      "agent": "KAY/O",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/abilities/ability1/displayicon.png"
+    },
+    "flashdrive": {
+      "name": "FLASH/drive",
+      "agent": "KAY/O",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/abilities/ability1/displayicon.png"
+    },
+    "kayo:zeropoint": {
+      "name": "ZERO/point",
+      "agent": "KAY/O",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/abilities/ability2/displayicon.png"
+    },
+    "zeropoint": {
+      "name": "ZERO/point",
+      "agent": "KAY/O",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/abilities/ability2/displayicon.png"
+    },
+    "kayo:nullcmd": {
+      "name": "NULL/cmd",
+      "agent": "KAY/O",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/abilities/ultimate/displayicon.png"
+    },
+    "nullcmd": {
+      "name": "NULL/cmd",
+      "agent": "KAY/O",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/abilities/ultimate/displayicon.png"
+    },
+    "skye:trailblazer": {
+      "name": "Trailblazer",
+      "agent": "Skye",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/abilities/ability1/displayicon.png"
+    },
+    "trailblazer": {
+      "name": "Trailblazer",
+      "agent": "Skye",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/abilities/ability1/displayicon.png"
+    },
+    "skye:guidinglight": {
+      "name": "Guiding Light",
+      "agent": "Skye",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/abilities/ability2/displayicon.png"
+    },
+    "guidinglight": {
+      "name": "Guiding Light",
+      "agent": "Skye",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/abilities/ability2/displayicon.png"
+    },
+    "skye:regrowth": {
+      "name": "Regrowth",
+      "agent": "Skye",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/abilities/grenade/displayicon.png"
+    },
+    "regrowth": {
+      "name": "Regrowth",
+      "agent": "Skye",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/abilities/grenade/displayicon.png"
+    },
+    "skye:seekers": {
+      "name": "Seekers",
+      "agent": "Skye",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/abilities/ultimate/displayicon.png"
+    },
+    "seekers": {
+      "name": "Seekers",
+      "agent": "Skye",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/abilities/ultimate/displayicon.png"
+    },
+    "cypher:cybercage": {
+      "name": "Cyber Cage",
+      "agent": "Cypher",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/abilities/ability1/displayicon.png"
+    },
+    "cybercage": {
+      "name": "Cyber Cage",
+      "agent": "Cypher",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/abilities/ability1/displayicon.png"
+    },
+    "cypher:spycam": {
+      "name": "Spycam",
+      "agent": "Cypher",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/abilities/ability2/displayicon.png"
+    },
+    "spycam": {
+      "name": "Spycam",
+      "agent": "Cypher",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/abilities/ability2/displayicon.png"
+    },
+    "cypher:trapwire": {
+      "name": "Trapwire",
+      "agent": "Cypher",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/abilities/grenade/displayicon.png"
+    },
+    "trapwire": {
+      "name": "Trapwire",
+      "agent": "Cypher",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/abilities/grenade/displayicon.png"
+    },
+    "cypher:neuraltheft": {
+      "name": "Neural Theft",
+      "agent": "Cypher",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/abilities/ultimate/displayicon.png"
+    },
+    "neuraltheft": {
+      "name": "Neural Theft",
+      "agent": "Cypher",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/abilities/ultimate/displayicon.png"
+    },
+    "sova:shockbolt": {
+      "name": "Shock Bolt",
+      "agent": "Sova",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/abilities/ability1/displayicon.png"
+    },
+    "shockbolt": {
+      "name": "Shock Bolt",
+      "agent": "Sova",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/abilities/ability1/displayicon.png"
+    },
+    "sova:reconbolt": {
+      "name": "Recon Bolt",
+      "agent": "Sova",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/abilities/ability2/displayicon.png"
+    },
+    "reconbolt": {
+      "name": "Recon Bolt",
+      "agent": "Sova",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/abilities/ability2/displayicon.png"
+    },
+    "sova:owldrone": {
+      "name": "Owl Drone",
+      "agent": "Sova",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/abilities/grenade/displayicon.png"
+    },
+    "owldrone": {
+      "name": "Owl Drone",
+      "agent": "Sova",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/abilities/grenade/displayicon.png"
+    },
+    "sova:huntersfury": {
+      "name": "Hunter's Fury",
+      "agent": "Sova",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/abilities/ultimate/displayicon.png"
+    },
+    "huntersfury": {
+      "name": "Hunter's Fury",
+      "agent": "Sova",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/abilities/ultimate/displayicon.png"
+    },
+    "miks:mpulse": {
+      "name": "M-pulse",
+      "agent": "Miks",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/abilities/grenade/displayicon.png"
+    },
+    "mpulse": {
+      "name": "M-pulse",
+      "agent": "Miks",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/abilities/grenade/displayicon.png"
+    },
+    "miks:waveform": {
+      "name": "Waveform",
+      "agent": "Miks",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/abilities/ability2/displayicon.png"
+    },
+    "waveform": {
+      "name": "Waveform",
+      "agent": "Miks",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/abilities/ability2/displayicon.png"
+    },
+    "miks:harmonize": {
+      "name": "Harmonize",
+      "agent": "Miks",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/abilities/ability1/displayicon.png"
+    },
+    "harmonize": {
+      "name": "Harmonize",
+      "agent": "Miks",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/abilities/ability1/displayicon.png"
+    },
+    "miks:bassquake": {
+      "name": "Bassquake",
+      "agent": "Miks",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/abilities/ultimate/displayicon.png"
+    },
+    "bassquake": {
+      "name": "Bassquake",
+      "agent": "Miks",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/abilities/ultimate/displayicon.png"
+    },
+    "killjoy:nanoswarm": {
+      "name": "Nanoswarm",
+      "agent": "Killjoy",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/abilities/grenade/displayicon.png"
+    },
+    "nanoswarm": {
+      "name": "Nanoswarm",
+      "agent": "Killjoy",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/abilities/grenade/displayicon.png"
+    },
+    "killjoy:alarmbot": {
+      "name": "ALARMBOT",
+      "agent": "Killjoy",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/abilities/ability1/displayicon.png"
+    },
+    "alarmbot": {
+      "name": "ALARMBOT",
+      "agent": "Killjoy",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/abilities/ability1/displayicon.png"
+    },
+    "killjoy:turret": {
+      "name": "TURRET",
+      "agent": "Killjoy",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/abilities/ability2/displayicon.png"
+    },
+    "turret": {
+      "name": "TURRET",
+      "agent": "Killjoy",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/abilities/ability2/displayicon.png"
+    },
+    "killjoy:lockdown": {
+      "name": "Lockdown",
+      "agent": "Killjoy",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/abilities/ultimate/displayicon.png"
+    },
+    "lockdown": {
+      "name": "Lockdown",
+      "agent": "Killjoy",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/abilities/ultimate/displayicon.png"
+    },
+    "harbor:hightide": {
+      "name": "High Tide",
+      "agent": "Harbor",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/abilities/ability1/displayicon.png"
+    },
+    "hightide": {
+      "name": "High Tide",
+      "agent": "Harbor",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/abilities/ability1/displayicon.png"
+    },
+    "harbor:stormsurge": {
+      "name": "Storm Surge",
+      "agent": "Harbor",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/abilities/grenade/displayicon.png"
+    },
+    "stormsurge": {
+      "name": "Storm Surge",
+      "agent": "Harbor",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/abilities/grenade/displayicon.png"
+    },
+    "harbor:cove": {
+      "name": "Cove",
+      "agent": "Harbor",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/abilities/ability2/displayicon.png"
+    },
+    "cove": {
+      "name": "Cove",
+      "agent": "Harbor",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/abilities/ability2/displayicon.png"
+    },
+    "harbor:reckoning": {
+      "name": "Reckoning",
+      "agent": "Harbor",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/abilities/ultimate/displayicon.png"
+    },
+    "reckoning": {
+      "name": "Reckoning",
+      "agent": "Harbor",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/abilities/ultimate/displayicon.png"
+    },
+    "vyse:shear": {
+      "name": "Shear",
+      "agent": "Vyse",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/abilities/ability1/displayicon.png"
+    },
+    "shear": {
+      "name": "Shear",
+      "agent": "Vyse",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/abilities/ability1/displayicon.png"
+    },
+    "vyse:arcrose": {
+      "name": "Arc Rose",
+      "agent": "Vyse",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/abilities/ability2/displayicon.png"
+    },
+    "arcrose": {
+      "name": "Arc Rose",
+      "agent": "Vyse",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/abilities/ability2/displayicon.png"
+    },
+    "vyse:razorvine": {
+      "name": "Razorvine",
+      "agent": "Vyse",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/abilities/grenade/displayicon.png"
+    },
+    "razorvine": {
+      "name": "Razorvine",
+      "agent": "Vyse",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/abilities/grenade/displayicon.png"
+    },
+    "vyse:steelgarden": {
+      "name": "Steel Garden",
+      "agent": "Vyse",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/abilities/ultimate/displayicon.png"
+    },
+    "steelgarden": {
+      "name": "Steel Garden",
+      "agent": "Vyse",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/abilities/ultimate/displayicon.png"
+    },
+    "viper:poisoncloud": {
+      "name": "Poison Cloud",
+      "agent": "Viper",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/abilities/ability1/displayicon.png"
+    },
+    "poisoncloud": {
+      "name": "Poison Cloud",
+      "agent": "Viper",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/abilities/ability1/displayicon.png"
+    },
+    "viper:toxicscreen": {
+      "name": "Toxic Screen",
+      "agent": "Viper",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/abilities/ability2/displayicon.png"
+    },
+    "toxicscreen": {
+      "name": "Toxic Screen",
+      "agent": "Viper",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/abilities/ability2/displayicon.png"
+    },
+    "viper:snakebite": {
+      "name": "Snake Bite",
+      "agent": "Viper",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/abilities/grenade/displayicon.png"
+    },
+    "snakebite": {
+      "name": "Snake Bite",
+      "agent": "Viper",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/abilities/grenade/displayicon.png"
+    },
+    "viper:viperspit": {
+      "name": "Viper's Pit",
+      "agent": "Viper",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/abilities/ultimate/displayicon.png"
+    },
+    "viperspit": {
+      "name": "Viper's Pit",
+      "agent": "Viper",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/abilities/ultimate/displayicon.png"
+    },
+    "hush:flashbulb": {
+      "name": "Flashbulb",
+      "agent": "Hush",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/abilities/ability1/displayicon.png"
+    },
+    "flashbulb": {
+      "name": "Flashbulb",
+      "agent": "Hush",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/abilities/ability1/displayicon.png"
+    },
+    "hush:displacement": {
+      "name": "Displacement",
+      "agent": "Hush",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/abilities/ability2/displayicon.png"
+    },
+    "displacement": {
+      "name": "Displacement",
+      "agent": "Hush",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/abilities/ability2/displayicon.png"
+    },
+    "hush:flow": {
+      "name": "Flow",
+      "agent": "Hush",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/abilities/grenade/displayicon.png"
+    },
+    "flow": {
+      "name": "Flow",
+      "agent": "Hush",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/abilities/grenade/displayicon.png"
+    },
+    "hush:suspension": {
+      "name": "Suspension",
+      "agent": "Hush",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/abilities/ultimate/displayicon.png"
+    },
+    "suspension": {
+      "name": "Suspension",
+      "agent": "Hush",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/abilities/ultimate/displayicon.png"
+    },
+    "hush:telekinesis": {
+      "name": "Telekinesis",
+      "agent": "Hush",
+      "slot": "Passive",
+      "display_icon": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/abilities/passive/displayicon.png"
+    },
+    "telekinesis": {
+      "name": "Telekinesis",
+      "agent": "Hush",
+      "slot": "Passive",
+      "display_icon": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/abilities/passive/displayicon.png"
+    },
+    "phoenix:blaze": {
+      "name": "Blaze",
+      "agent": "Phoenix",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/abilities/grenade/displayicon.png"
+    },
+    "blaze": {
+      "name": "Blaze",
+      "agent": "Phoenix",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/abilities/grenade/displayicon.png"
+    },
+    "phoenix:hothands": {
+      "name": "Hot Hands",
+      "agent": "Phoenix",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/abilities/ability1/displayicon.png"
+    },
+    "hothands": {
+      "name": "Hot Hands",
+      "agent": "Phoenix",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/abilities/ability1/displayicon.png"
+    },
+    "phoenix:curveball": {
+      "name": "Curveball",
+      "agent": "Phoenix",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/abilities/ability2/displayicon.png"
+    },
+    "curveball": {
+      "name": "Curveball",
+      "agent": "Phoenix",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/abilities/ability2/displayicon.png"
+    },
+    "phoenix:runitback": {
+      "name": "Run it Back",
+      "agent": "Phoenix",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/abilities/ultimate/displayicon.png"
+    },
+    "runitback": {
+      "name": "Run it Back",
+      "agent": "Phoenix",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/abilities/ultimate/displayicon.png"
+    },
+    "veto:interceptor": {
+      "name": "Interceptor",
+      "agent": "Veto",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/abilities/ability2/displayicon.png"
+    },
+    "interceptor": {
+      "name": "Interceptor",
+      "agent": "Veto",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/abilities/ability2/displayicon.png"
+    },
+    "veto:crosscut": {
+      "name": "Crosscut",
+      "agent": "Veto",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/abilities/grenade/displayicon.png"
+    },
+    "crosscut": {
+      "name": "Crosscut",
+      "agent": "Veto",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/abilities/grenade/displayicon.png"
+    },
+    "veto:evolution": {
+      "name": "Evolution",
+      "agent": "Veto",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/abilities/ultimate/displayicon.png"
+    },
+    "evolution": {
+      "name": "Evolution",
+      "agent": "Veto",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/abilities/ultimate/displayicon.png"
+    },
+    "veto:chokehold": {
+      "name": "Chokehold",
+      "agent": "Veto",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/abilities/ability1/displayicon.png"
+    },
+    "chokehold": {
+      "name": "Chokehold",
+      "agent": "Veto",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/abilities/ability1/displayicon.png"
+    },
+    "astra:novapulse": {
+      "name": "Nova Pulse",
+      "agent": "Astra",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/abilities/ability1/displayicon.png"
+    },
+    "novapulse": {
+      "name": "Nova Pulse",
+      "agent": "Astra",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/abilities/ability1/displayicon.png"
+    },
+    "astra:nebula": {
+      "name": "Nebula",
+      "agent": "Astra",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/abilities/ability2/displayicon.png"
+    },
+    "nebula": {
+      "name": "Nebula",
+      "agent": "Astra",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/abilities/ability2/displayicon.png"
+    },
+    "astra:gravitywell": {
+      "name": "Gravity Well",
+      "agent": "Astra",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/abilities/grenade/displayicon.png"
+    },
+    "gravitywell": {
+      "name": "Gravity Well",
+      "agent": "Astra",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/abilities/grenade/displayicon.png"
+    },
+    "astra:cosmicdivide": {
+      "name": "Cosmic Divide",
+      "agent": "Astra",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/abilities/ultimate/displayicon.png"
+    },
+    "cosmicdivide": {
+      "name": "Cosmic Divide",
+      "agent": "Astra",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/abilities/ultimate/displayicon.png"
+    },
+    "astra:astralform": {
+      "name": "Astral Form",
+      "agent": "Astra",
+      "slot": "Passive",
+      "display_icon": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/abilities/passive/displayicon.png"
+    },
+    "astralform": {
+      "name": "Astral Form",
+      "agent": "Astra",
+      "slot": "Passive",
+      "display_icon": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/abilities/passive/displayicon.png"
+    },
+    "brimstone:stimbeacon": {
+      "name": "Stim Beacon",
+      "agent": "Brimstone",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/abilities/grenade/displayicon.png"
+    },
+    "stimbeacon": {
+      "name": "Stim Beacon",
+      "agent": "Brimstone",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/abilities/grenade/displayicon.png"
+    },
+    "brimstone:incendiary": {
+      "name": "Incendiary",
+      "agent": "Brimstone",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/abilities/ability1/displayicon.png"
+    },
+    "incendiary": {
+      "name": "Incendiary",
+      "agent": "Brimstone",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/abilities/ability1/displayicon.png"
+    },
+    "brimstone:skysmoke": {
+      "name": "Sky Smoke",
+      "agent": "Brimstone",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/abilities/ability2/displayicon.png"
+    },
+    "skysmoke": {
+      "name": "Sky Smoke",
+      "agent": "Brimstone",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/abilities/ability2/displayicon.png"
+    },
+    "brimstone:orbitalstrike": {
+      "name": "Orbital Strike",
+      "agent": "Brimstone",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/abilities/ultimate/displayicon.png"
+    },
+    "orbitalstrike": {
+      "name": "Orbital Strike",
+      "agent": "Brimstone",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/abilities/ultimate/displayicon.png"
+    },
+    "iso:undercut": {
+      "name": "Undercut",
+      "agent": "Iso",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/abilities/ability1/displayicon.png"
+    },
+    "undercut": {
+      "name": "Undercut",
+      "agent": "Iso",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/abilities/ability1/displayicon.png"
+    },
+    "iso:killcontract": {
+      "name": "Kill Contract",
+      "agent": "Iso",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/abilities/ultimate/displayicon.png"
+    },
+    "killcontract": {
+      "name": "Kill Contract",
+      "agent": "Iso",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/abilities/ultimate/displayicon.png"
+    },
+    "iso:doubletap": {
+      "name": "Double Tap",
+      "agent": "Iso",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/abilities/ability2/displayicon.png"
+    },
+    "doubletap": {
+      "name": "Double Tap",
+      "agent": "Iso",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/abilities/ability2/displayicon.png"
+    },
+    "iso:contingency": {
+      "name": "Contingency",
+      "agent": "Iso",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/abilities/grenade/displayicon.png"
+    },
+    "contingency": {
+      "name": "Contingency",
+      "agent": "Iso",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/abilities/grenade/displayicon.png"
+    },
+    "clove:pickmeup": {
+      "name": "Pick-me-up",
+      "agent": "Clove",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/abilities/grenade/displayicon.png"
+    },
+    "pickmeup": {
+      "name": "Pick-me-up",
+      "agent": "Clove",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/abilities/grenade/displayicon.png"
+    },
+    "clove:ruse": {
+      "name": "Ruse",
+      "agent": "Clove",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/abilities/ability2/displayicon.png"
+    },
+    "ruse": {
+      "name": "Ruse",
+      "agent": "Clove",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/abilities/ability2/displayicon.png"
+    },
+    "clove:notdeadyet": {
+      "name": "Not Dead Yet",
+      "agent": "Clove",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/abilities/ultimate/displayicon.png"
+    },
+    "notdeadyet": {
+      "name": "Not Dead Yet",
+      "agent": "Clove",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/abilities/ultimate/displayicon.png"
+    },
+    "clove:meddle": {
+      "name": "Meddle",
+      "agent": "Clove",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/abilities/ability1/displayicon.png"
+    },
+    "meddle": {
+      "name": "Meddle",
+      "agent": "Clove",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/abilities/ability1/displayicon.png"
+    },
+    "neon:highgear": {
+      "name": "High Gear",
+      "agent": "Neon",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/abilities/ability2/displayicon.png"
+    },
+    "highgear": {
+      "name": "High Gear",
+      "agent": "Neon",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/abilities/ability2/displayicon.png"
+    },
+    "neon:relaybolt": {
+      "name": "Relay Bolt",
+      "agent": "Neon",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/abilities/ability1/displayicon.png"
+    },
+    "relaybolt": {
+      "name": "Relay Bolt",
+      "agent": "Neon",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/abilities/ability1/displayicon.png"
+    },
+    "neon:fastlane": {
+      "name": "Fast Lane",
+      "agent": "Neon",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/abilities/grenade/displayicon.png"
+    },
+    "fastlane": {
+      "name": "Fast Lane",
+      "agent": "Neon",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/abilities/grenade/displayicon.png"
+    },
+    "neon:overdrive": {
+      "name": "Overdrive",
+      "agent": "Neon",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/abilities/ultimate/displayicon.png"
+    },
+    "overdrive": {
+      "name": "Overdrive",
+      "agent": "Neon",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/abilities/ultimate/displayicon.png"
+    },
+    "yoru:fakeout": {
+      "name": "FAKEOUT",
+      "agent": "Yoru",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/abilities/grenade/displayicon.png"
+    },
+    "fakeout": {
+      "name": "FAKEOUT",
+      "agent": "Yoru",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/abilities/grenade/displayicon.png"
+    },
+    "yoru:blindside": {
+      "name": "BLINDSIDE",
+      "agent": "Yoru",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/abilities/ability1/displayicon.png"
+    },
+    "blindside": {
+      "name": "BLINDSIDE",
+      "agent": "Yoru",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/abilities/ability1/displayicon.png"
+    },
+    "yoru:gatecrash": {
+      "name": "GATECRASH",
+      "agent": "Yoru",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/abilities/ability2/displayicon.png"
+    },
+    "gatecrash": {
+      "name": "GATECRASH",
+      "agent": "Yoru",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/abilities/ability2/displayicon.png"
+    },
+    "yoru:dimensionaldrift": {
+      "name": "DIMENSIONAL DRIFT",
+      "agent": "Yoru",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/abilities/ultimate/displayicon.png"
+    },
+    "dimensionaldrift": {
+      "name": "DIMENSIONAL DRIFT",
+      "agent": "Yoru",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/abilities/ultimate/displayicon.png"
+    },
+    "waylay:refract": {
+      "name": "Refract",
+      "agent": "Waylay",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/abilities/ability2/displayicon.png"
+    },
+    "refract": {
+      "name": "Refract",
+      "agent": "Waylay",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/abilities/ability2/displayicon.png"
+    },
+    "waylay:saturate": {
+      "name": "Saturate",
+      "agent": "Waylay",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/abilities/grenade/displayicon.png"
+    },
+    "saturate": {
+      "name": "Saturate",
+      "agent": "Waylay",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/abilities/grenade/displayicon.png"
+    },
+    "waylay:lightspeed": {
+      "name": "Lightspeed",
+      "agent": "Waylay",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/abilities/ability1/displayicon.png"
+    },
+    "lightspeed": {
+      "name": "Lightspeed",
+      "agent": "Waylay",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/abilities/ability1/displayicon.png"
+    },
+    "waylay:convergentpaths": {
+      "name": "Convergent Paths",
+      "agent": "Waylay",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/abilities/ultimate/displayicon.png"
+    },
+    "convergentpaths": {
+      "name": "Convergent Paths",
+      "agent": "Waylay",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/abilities/ultimate/displayicon.png"
+    },
+    "sage:sloworb": {
+      "name": "Slow Orb",
+      "agent": "Sage",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/abilities/ability1/displayicon.png"
+    },
+    "sloworb": {
+      "name": "Slow Orb",
+      "agent": "Sage",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/abilities/ability1/displayicon.png"
+    },
+    "sage:healingorb": {
+      "name": "Healing Orb",
+      "agent": "Sage",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/abilities/ability2/displayicon.png"
+    },
+    "healingorb": {
+      "name": "Healing Orb",
+      "agent": "Sage",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/abilities/ability2/displayicon.png"
+    },
+    "sage:barrierorb": {
+      "name": "Barrier Orb",
+      "agent": "Sage",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/abilities/grenade/displayicon.png"
+    },
+    "barrierorb": {
+      "name": "Barrier Orb",
+      "agent": "Sage",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/abilities/grenade/displayicon.png"
+    },
+    "sage:resurrection": {
+      "name": "Resurrection",
+      "agent": "Sage",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/abilities/ultimate/displayicon.png"
+    },
+    "resurrection": {
+      "name": "Resurrection",
+      "agent": "Sage",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/abilities/ultimate/displayicon.png"
+    },
+    "reyna:devour": {
+      "name": "Devour",
+      "agent": "Reyna",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/abilities/ability1/displayicon.png"
+    },
+    "devour": {
+      "name": "Devour",
+      "agent": "Reyna",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/abilities/ability1/displayicon.png"
+    },
+    "reyna:dismiss": {
+      "name": "Dismiss",
+      "agent": "Reyna",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/abilities/ability2/displayicon.png"
+    },
+    "dismiss": {
+      "name": "Dismiss",
+      "agent": "Reyna",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/abilities/ability2/displayicon.png"
+    },
+    "reyna:leer": {
+      "name": "Leer",
+      "agent": "Reyna",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/abilities/grenade/displayicon.png"
+    },
+    "leer": {
+      "name": "Leer",
+      "agent": "Reyna",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/abilities/grenade/displayicon.png"
+    },
+    "reyna:empress": {
+      "name": "Empress",
+      "agent": "Reyna",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/abilities/ultimate/displayicon.png"
+    },
+    "empress": {
+      "name": "Empress",
+      "agent": "Reyna",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/abilities/ultimate/displayicon.png"
+    },
+    "omen:paranoia": {
+      "name": "Paranoia",
+      "agent": "Omen",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/abilities/ability1/displayicon.png"
+    },
+    "paranoia": {
+      "name": "Paranoia",
+      "agent": "Omen",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/abilities/ability1/displayicon.png"
+    },
+    "omen:darkcover": {
+      "name": "Dark Cover",
+      "agent": "Omen",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/abilities/ability2/displayicon.png"
+    },
+    "darkcover": {
+      "name": "Dark Cover",
+      "agent": "Omen",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/abilities/ability2/displayicon.png"
+    },
+    "omen:shroudedstep": {
+      "name": "Shrouded Step",
+      "agent": "Omen",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/abilities/grenade/displayicon.png"
+    },
+    "shroudedstep": {
+      "name": "Shrouded Step",
+      "agent": "Omen",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/abilities/grenade/displayicon.png"
+    },
+    "omen:fromtheshadows": {
+      "name": "From the Shadows",
+      "agent": "Omen",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/abilities/ultimate/displayicon.png"
+    },
+    "fromtheshadows": {
+      "name": "From the Shadows",
+      "agent": "Omen",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/abilities/ultimate/displayicon.png"
+    },
+    "jett:updraft": {
+      "name": "Updraft",
+      "agent": "Jett",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/abilities/ability1/displayicon.png"
+    },
+    "updraft": {
+      "name": "Updraft",
+      "agent": "Jett",
+      "slot": "Ability1",
+      "display_icon": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/abilities/ability1/displayicon.png"
+    },
+    "jett:tailwind": {
+      "name": "Tailwind",
+      "agent": "Jett",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/abilities/ability2/displayicon.png"
+    },
+    "tailwind": {
+      "name": "Tailwind",
+      "agent": "Jett",
+      "slot": "Ability2",
+      "display_icon": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/abilities/ability2/displayicon.png"
+    },
+    "jett:cloudburst": {
+      "name": "Cloudburst",
+      "agent": "Jett",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/abilities/grenade/displayicon.png"
+    },
+    "cloudburst": {
+      "name": "Cloudburst",
+      "agent": "Jett",
+      "slot": "Grenade",
+      "display_icon": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/abilities/grenade/displayicon.png"
+    },
+    "jett:bladestorm": {
+      "name": "Blade Storm",
+      "agent": "Jett",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/abilities/ultimate/displayicon.png"
+    },
+    "bladestorm": {
+      "name": "Blade Storm",
+      "agent": "Jett",
+      "slot": "Ultimate",
+      "display_icon": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/abilities/ultimate/displayicon.png"
+    },
+    "jett:drift": {
+      "name": "Drift",
+      "agent": "Jett",
+      "slot": "Passive",
+      "display_icon": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/abilities/passive/displayicon.png"
+    },
+    "drift": {
+      "name": "Drift",
+      "agent": "Jett",
+      "slot": "Passive",
+      "display_icon": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/abilities/passive/displayicon.png"
+    }
+  },
+  "weapons": {
+    "odin": {
+      "name": "Odin",
+      "slug": "odin",
+      "category": "Heavy",
+      "display_icon": "https://media.valorant-api.com/weapons/63e6c2b6-4a8e-869c-3d4c-e38355226584/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/63e6c2b6-4a8e-869c-3d4c-e38355226584/killstreamicon.png"
+    },
+    "ares": {
+      "name": "Ares",
+      "slug": "ares",
+      "category": "Heavy",
+      "display_icon": "https://media.valorant-api.com/weapons/55d8a0f4-4274-ca67-fe2c-06ab45efdf58/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/55d8a0f4-4274-ca67-fe2c-06ab45efdf58/killstreamicon.png"
+    },
+    "vandal": {
+      "name": "Vandal",
+      "slug": "vandal",
+      "category": "Rifle",
+      "display_icon": "https://media.valorant-api.com/weapons/9c82e19d-4575-0200-1a81-3eacf00cf872/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/9c82e19d-4575-0200-1a81-3eacf00cf872/killstreamicon.png"
+    },
+    "warden": {
+      "name": "Warden",
+      "slug": "warden",
+      "category": "Rifle",
+      "display_icon": "https://media.valorant-api.com/weapons/8db0a1bf-4a50-832a-4566-faaaa6d250ca/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/8db0a1bf-4a50-832a-4566-faaaa6d250ca/killstreamicon.png"
+    },
+    "bulldog": {
+      "name": "Bulldog",
+      "slug": "bulldog",
+      "category": "Rifle",
+      "display_icon": "https://media.valorant-api.com/weapons/ae3de142-4d85-2547-dd26-4e90bed35cf7/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/ae3de142-4d85-2547-dd26-4e90bed35cf7/killstreamicon.png"
+    },
+    "phantom": {
+      "name": "Phantom",
+      "slug": "phantom",
+      "category": "Rifle",
+      "display_icon": "https://media.valorant-api.com/weapons/ee8e8d15-496b-07ac-e5f6-8fae5d4c7b1a/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/ee8e8d15-496b-07ac-e5f6-8fae5d4c7b1a/killstreamicon.png"
+    },
+    "judge": {
+      "name": "Judge",
+      "slug": "judge",
+      "category": "Shotgun",
+      "display_icon": "https://media.valorant-api.com/weapons/ec845bf4-4f79-ddda-a3da-0db3774b2794/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/ec845bf4-4f79-ddda-a3da-0db3774b2794/killstreamicon.png"
+    },
+    "bucky": {
+      "name": "Bucky",
+      "slug": "bucky",
+      "category": "Shotgun",
+      "display_icon": "https://media.valorant-api.com/weapons/910be174-449b-c412-ab22-d0873436b21b/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/910be174-449b-c412-ab22-d0873436b21b/killstreamicon.png"
+    },
+    "frenzy": {
+      "name": "Frenzy",
+      "slug": "frenzy",
+      "category": "Sidearm",
+      "display_icon": "https://media.valorant-api.com/weapons/44d4e95c-4157-0037-81b2-17841bf2e8e3/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/44d4e95c-4157-0037-81b2-17841bf2e8e3/killstreamicon.png"
+    },
+    "classic": {
+      "name": "Classic",
+      "slug": "classic",
+      "category": "Sidearm",
+      "display_icon": "https://media.valorant-api.com/weapons/29a0cfab-485b-f5d5-779a-b59f85e204a8/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/29a0cfab-485b-f5d5-779a-b59f85e204a8/killstreamicon.png"
+    },
+    "bandit": {
+      "name": "Bandit",
+      "slug": "bandit",
+      "category": "Sidearm",
+      "display_icon": "https://media.valorant-api.com/weapons/410b2e0b-4ceb-1321-1727-20858f7f3477/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/410b2e0b-4ceb-1321-1727-20858f7f3477/killstreamicon.png"
+    },
+    "ghost": {
+      "name": "Ghost",
+      "slug": "ghost",
+      "category": "Sidearm",
+      "display_icon": "https://media.valorant-api.com/weapons/1baa85b4-4c70-1284-64bb-6481dfc3bb4e/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/1baa85b4-4c70-1284-64bb-6481dfc3bb4e/killstreamicon.png"
+    },
+    "sheriff": {
+      "name": "Sheriff",
+      "slug": "sheriff",
+      "category": "Sidearm",
+      "display_icon": "https://media.valorant-api.com/weapons/e336c6b8-418d-9340-d77f-7a9e4cfe0702/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/e336c6b8-418d-9340-d77f-7a9e4cfe0702/killstreamicon.png"
+    },
+    "shorty": {
+      "name": "Shorty",
+      "slug": "shorty",
+      "category": "Sidearm",
+      "display_icon": "https://media.valorant-api.com/weapons/42da8ccc-40d5-affc-beec-15aa47b42eda/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/42da8ccc-40d5-affc-beec-15aa47b42eda/killstreamicon.png"
+    },
+    "operator": {
+      "name": "Operator",
+      "slug": "operator",
+      "category": "Sniper",
+      "display_icon": "https://media.valorant-api.com/weapons/a03b24d3-4319-996d-0f8c-94bbfba1dfc7/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/a03b24d3-4319-996d-0f8c-94bbfba1dfc7/killstreamicon.png"
+    },
+    "guardian": {
+      "name": "Guardian",
+      "slug": "guardian",
+      "category": "Rifle",
+      "display_icon": "https://media.valorant-api.com/weapons/4ade7faa-4cf1-8376-95ef-39884480959b/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/4ade7faa-4cf1-8376-95ef-39884480959b/killstreamicon.png"
+    },
+    "outlaw": {
+      "name": "Outlaw",
+      "slug": "outlaw",
+      "category": "Sniper",
+      "display_icon": "https://media.valorant-api.com/weapons/5f0aaf7a-4289-3998-d5ff-eb9a5cf7ef5c/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/5f0aaf7a-4289-3998-d5ff-eb9a5cf7ef5c/killstreamicon.png"
+    },
+    "marshal": {
+      "name": "Marshal",
+      "slug": "marshal",
+      "category": "Sniper",
+      "display_icon": "https://media.valorant-api.com/weapons/c4883e50-4494-202c-3ec3-6b8a9284f00b/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/c4883e50-4494-202c-3ec3-6b8a9284f00b/killstreamicon.png"
+    },
+    "spectre": {
+      "name": "Spectre",
+      "slug": "spectre",
+      "category": "SMG",
+      "display_icon": "https://media.valorant-api.com/weapons/462080d1-4035-2937-7c09-27aa2a5c27a7/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/462080d1-4035-2937-7c09-27aa2a5c27a7/killstreamicon.png"
+    },
+    "stinger": {
+      "name": "Stinger",
+      "slug": "stinger",
+      "category": "SMG",
+      "display_icon": "https://media.valorant-api.com/weapons/f7e1b454-4ad4-1063-ec0a-159e56b58941/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/f7e1b454-4ad4-1063-ec0a-159e56b58941/killstreamicon.png"
+    },
+    "melee": {
+      "name": "Melee",
+      "slug": "melee",
+      "category": "Melee",
+      "display_icon": "https://media.valorant-api.com/weapons/2f59173c-4bed-b6c3-2191-dea9b58be9c7/displayicon.png",
+      "kill_stream_icon": "https://media.valorant-api.com/weapons/2f59173c-4bed-b6c3-2191-dea9b58be9c7/killstreamicon.png"
+    }
+  },
+  "maps": {
+    "gauntlet": {
+      "name": "Gauntlet",
+      "slug": "gauntlet",
+      "splash": "https://media.valorant-api.com/maps/dd3a1cd9-41b1-50ea-3bd6-a7bb3c5978bd/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/dd3a1cd9-41b1-50ea-3bd6-a7bb3c5978bd/listviewicon.png",
+      "display_icon": ""
+    },
+    "ascent": {
+      "name": "Ascent",
+      "slug": "ascent",
+      "splash": "https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/displayicon.png"
+    },
+    "split": {
+      "name": "Split",
+      "slug": "split",
+      "splash": "https://media.valorant-api.com/maps/d960549e-485c-e861-8d71-aa9d1aed12a2/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/d960549e-485c-e861-8d71-aa9d1aed12a2/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/d960549e-485c-e861-8d71-aa9d1aed12a2/displayicon.png"
+    },
+    "fracture": {
+      "name": "Fracture",
+      "slug": "fracture",
+      "splash": "https://media.valorant-api.com/maps/b529448b-4d60-346e-e89e-00a4c527a405/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/b529448b-4d60-346e-e89e-00a4c527a405/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/b529448b-4d60-346e-e89e-00a4c527a405/displayicon.png"
+    },
+    "bind": {
+      "name": "Bind",
+      "slug": "bind",
+      "splash": "https://media.valorant-api.com/maps/2c9d57ec-4431-9c5e-2939-8f9ef6dd5cba/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/2c9d57ec-4431-9c5e-2939-8f9ef6dd5cba/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/2c9d57ec-4431-9c5e-2939-8f9ef6dd5cba/displayicon.png"
+    },
+    "skirmisha": {
+      "name": "Skirmish A",
+      "slug": "skirmisha",
+      "splash": "https://media.valorant-api.com/maps/a9009649-421f-d5d5-f80c-0cbe02c125bb/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/a9009649-421f-d5d5-f80c-0cbe02c125bb/listviewicon.png",
+      "display_icon": ""
+    },
+    "skirmishb": {
+      "name": "Skirmish B",
+      "slug": "skirmishb",
+      "splash": "https://media.valorant-api.com/maps/a38a3f9a-4042-844c-8970-a3ac2f7ce93d/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/a38a3f9a-4042-844c-8970-a3ac2f7ce93d/listviewicon.png",
+      "display_icon": ""
+    },
+    "skirmishc": {
+      "name": "Skirmish C",
+      "slug": "skirmishc",
+      "splash": "https://media.valorant-api.com/maps/a264de0f-4a04-9c78-c97a-a6b192ce6e86/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/a264de0f-4a04-9c78-c97a-a6b192ce6e86/listviewicon.png",
+      "display_icon": ""
+    },
+    "skirmishe": {
+      "name": "Skirmish E",
+      "slug": "skirmishe",
+      "splash": "https://media.valorant-api.com/maps/4490f1d6-4818-bf5f-9b3a-9c9a8dbb52ed/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/4490f1d6-4818-bf5f-9b3a-9c9a8dbb52ed/listviewicon.png",
+      "display_icon": ""
+    },
+    "skirmishd": {
+      "name": "Skirmish D",
+      "slug": "skirmishd",
+      "splash": "https://media.valorant-api.com/maps/1c7555fc-4bc6-3b98-9674-789d47ef6c50/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/1c7555fc-4bc6-3b98-9674-789d47ef6c50/listviewicon.png",
+      "display_icon": ""
+    },
+    "breeze": {
+      "name": "Breeze",
+      "slug": "breeze",
+      "splash": "https://media.valorant-api.com/maps/2fb9a4fd-47b8-4e7d-a969-74b4046ebd53/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/2fb9a4fd-47b8-4e7d-a969-74b4046ebd53/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/2fb9a4fd-47b8-4e7d-a969-74b4046ebd53/displayicon.png"
+    },
+    "district": {
+      "name": "District",
+      "slug": "district",
+      "splash": "https://media.valorant-api.com/maps/690b3ed2-4dff-945b-8223-6da834e30d24/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/690b3ed2-4dff-945b-8223-6da834e30d24/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/690b3ed2-4dff-945b-8223-6da834e30d24/displayicon.png"
+    },
+    "kasbah": {
+      "name": "Kasbah",
+      "slug": "kasbah",
+      "splash": "https://media.valorant-api.com/maps/12452a9d-48c3-0b02-e7eb-0381c3520404/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/12452a9d-48c3-0b02-e7eb-0381c3520404/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/12452a9d-48c3-0b02-e7eb-0381c3520404/displayicon.png"
+    },
+    "drift": {
+      "name": "Drift",
+      "slug": "drift",
+      "splash": "https://media.valorant-api.com/maps/2c09d728-42d5-30d8-43dc-96a05cc7ee9d/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/2c09d728-42d5-30d8-43dc-96a05cc7ee9d/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/2c09d728-42d5-30d8-43dc-96a05cc7ee9d/displayicon.png"
+    },
+    "glitch": {
+      "name": "Glitch",
+      "slug": "glitch",
+      "splash": "https://media.valorant-api.com/maps/d6336a5a-428f-c591-98db-c8a291159134/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/d6336a5a-428f-c591-98db-c8a291159134/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/d6336a5a-428f-c591-98db-c8a291159134/displayicon.png"
+    },
+    "piazza": {
+      "name": "Piazza",
+      "slug": "piazza",
+      "splash": "https://media.valorant-api.com/maps/de28aa9b-4cbe-1003-320e-6cb3ec309557/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/de28aa9b-4cbe-1003-320e-6cb3ec309557/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/de28aa9b-4cbe-1003-320e-6cb3ec309557/displayicon.png"
+    },
+    "abyss": {
+      "name": "Abyss",
+      "slug": "abyss",
+      "splash": "https://media.valorant-api.com/maps/224b0a95-48b9-f703-1bd8-67aca101a61f/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/224b0a95-48b9-f703-1bd8-67aca101a61f/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/224b0a95-48b9-f703-1bd8-67aca101a61f/displayicon.png"
+    },
+    "lotus": {
+      "name": "Lotus",
+      "slug": "lotus",
+      "splash": "https://media.valorant-api.com/maps/2fe4ed3a-450a-948b-6d6b-e89a78e680a9/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/2fe4ed3a-450a-948b-6d6b-e89a78e680a9/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/2fe4ed3a-450a-948b-6d6b-e89a78e680a9/displayicon.png"
+    },
+    "sunset": {
+      "name": "Sunset",
+      "slug": "sunset",
+      "splash": "https://media.valorant-api.com/maps/92584fbe-486a-b1b2-9faa-39b0f486b498/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/92584fbe-486a-b1b2-9faa-39b0f486b498/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/92584fbe-486a-b1b2-9faa-39b0f486b498/displayicon.png"
+    },
+    "basictraining": {
+      "name": "Basic Training",
+      "slug": "basictraining",
+      "splash": "https://media.valorant-api.com/maps/1f10dab3-4294-3827-fa35-c2aa00213cf3/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/1f10dab3-4294-3827-fa35-c2aa00213cf3/listviewicon.png",
+      "display_icon": ""
+    },
+    "pearl": {
+      "name": "Pearl",
+      "slug": "pearl",
+      "splash": "https://media.valorant-api.com/maps/fd267378-4d1d-484f-ff52-77821ed10dc2/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/fd267378-4d1d-484f-ff52-77821ed10dc2/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/fd267378-4d1d-484f-ff52-77821ed10dc2/displayicon.png"
+    },
+    "summit": {
+      "name": "Summit",
+      "slug": "summit",
+      "splash": "https://media.valorant-api.com/maps/756da597-416b-c0f2-f47b-afbdf28670bc/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/756da597-416b-c0f2-f47b-afbdf28670bc/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/756da597-416b-c0f2-f47b-afbdf28670bc/displayicon.png"
+    },
+    "icebox": {
+      "name": "Icebox",
+      "slug": "icebox",
+      "splash": "https://media.valorant-api.com/maps/e2ad5c54-4114-a870-9641-8ea21279579a/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/e2ad5c54-4114-a870-9641-8ea21279579a/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/e2ad5c54-4114-a870-9641-8ea21279579a/displayicon.png"
+    },
+    "therange": {
+      "name": "The Range",
+      "slug": "therange",
+      "splash": "https://media.valorant-api.com/maps/5914d1e0-40c4-cfdd-6b88-eba06347686c/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/5914d1e0-40c4-cfdd-6b88-eba06347686c/listviewicon.png",
+      "display_icon": ""
+    },
+    "corrode": {
+      "name": "Corrode",
+      "slug": "corrode",
+      "splash": "https://media.valorant-api.com/maps/1c18ab1f-420d-0d8b-71d0-77ad3c439115/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/1c18ab1f-420d-0d8b-71d0-77ad3c439115/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/1c18ab1f-420d-0d8b-71d0-77ad3c439115/displayicon.png"
+    },
+    "haven": {
+      "name": "Haven",
+      "slug": "haven",
+      "splash": "https://media.valorant-api.com/maps/2bee0dc9-4ffe-519b-1cbd-7fbe763a6047/splash.png",
+      "list_view_icon": "https://media.valorant-api.com/maps/2bee0dc9-4ffe-519b-1cbd-7fbe763a6047/listviewicon.png",
+      "display_icon": "https://media.valorant-api.com/maps/2bee0dc9-4ffe-519b-1cbd-7fbe763a6047/displayicon.png"
+    }
+  }
+}

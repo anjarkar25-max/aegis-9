@@ -20,6 +20,7 @@ from backend.app.analytics.matchup_engine import (
 from backend.app.analytics.operator_profiler import get_operator_profile
 from backend.app.analytics.utility_profiler import get_utility_profile
 from backend.app.core.minimap import MAP_TRANSFORMS
+from backend.app.core.riot_assets import get_riot_assets_payload
 from backend.app.core.store import get_store
 
 
@@ -176,6 +177,11 @@ def round_replay(series_id: str, map_name: str, round_number: int) -> dict[str, 
 @app.get("/api/brief/{team}/{map_name}")
 def coach_brief(team: str, map_name: str) -> dict[str, Any]:
     return generate_coach_brief(team, map_name)
+
+
+@app.get("/api/assets")
+def riot_assets() -> dict[str, Any]:
+    return get_riot_assets_payload()
 
 
 @app.post("/api/copilot/query")

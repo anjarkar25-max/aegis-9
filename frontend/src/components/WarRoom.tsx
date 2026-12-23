@@ -11,6 +11,7 @@ import {
   getMaps,
   getMatchupCollision,
   getOperatorProfile,
+  getRiotAssets,
   getRoundReplay,
   getSeries,
   getTeams,
@@ -22,12 +23,14 @@ import {
   type MapInfo,
   type MatchupCollision,
   type OperatorProfile,
+  type RiotAssetBundle,
   type RoundEvidence,
   type RoundReplay,
   type SeriesRecord,
   type SideFilter,
   type UtilityProfile,
 } from "@/lib/api";
+import { findMapAsset } from "@/lib/assets";
 
 function AnimatedNumber({
   value,
@@ -76,6 +79,7 @@ export default function WarRoom() {
   const [teams, setTeams] = useState<string[]>([]);
   const [maps, setMaps] = useState<MapInfo[]>([]);
   const [series, setSeries] = useState<SeriesRecord[]>([]);
+  const [riotAssets, setRiotAssets] = useState<RiotAssetBundle | null>(null);
   const [featuredMatchups, setFeaturedMatchups] = useState<FeaturedMatchup[]>([]);
   const [ingestedMapRounds, setIngestedMapRounds] = useState<Record<string, number>>({});
   const [selectedTeam, setSelectedTeam] = useState("");
@@ -134,13 +138,20 @@ export default function WarRoom() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getTeams(), getMaps(), getSeries(), getFeaturedMatchups(12)])
-      .then(([teamResponse, mapResponse, seriesResponse, featuredResponse]) => {
+    Promise.all([
+      getTeams(),
+      getMaps(),
+      getSeries(),
+      getFeaturedMatchups(12),
+      getRiotAssets().catch(() => null),
+    ])
+      .then(([teamResponse, mapResponse, seriesResponse, featuredResponse, assetsResponse]) => {
         if (!active) return;
         setTeams(teamResponse.teams);
         setMaps(mapResponse.maps);
         setSeries(seriesResponse.series);
         setFeaturedMatchups(featuredResponse.matchups);
+        if (assetsResponse) setRiotAssets(assetsResponse);
         const cloud9 = teamResponse.teams.find((team) => team.toLowerCase() === "cloud9");
         setSelectedTeam(cloud9 ?? teamResponse.teams[0] ?? "");
         const preferredMap = mapResponse.maps.find((map) => map.name === "Ascent");
@@ -364,182 +375,252 @@ export default function WarRoom() {
 
   const utilityScopeFiltered = economyTier !== "all" || clockBucket !== "all";
   const selectedMapInfo = maps.find((map) => map.name === selectedMap) ?? null;
+  const activeMapAsset = findMapAsset(riotAssets, selectedMap);
 
   return (
     <div className={`war-room${theaterMode ? " theater-active" : ""}`}>
-      <header className="masthead">
-        <div className="brand-lockup">
-          <div className="brand-mark" aria-label="Cloud9 STRATOS">C9</div>
-          <div className="brand-copy">
-            <span>STRATOS <i>{"//"}</i> GRID TELEMETRY</span>
-            <strong>TACTICAL WAR ROOM</strong>
-          </div>
-        </div>
-        <div className="masthead-right">
-          <div className="live-indicator">
-            <span className={apiConnected ? "status-light online" : "status-light"} />
-            <span>{bootstrapLoading ? "CONNECTING" : apiConnected ? "TELEMETRY LINK ACTIVE" : "TELEMETRY LINK OFFLINE"}</span>
-          </div>
-          <span className="masthead-divider" />
-          <span className="protocol-label">VALORANT · ANALYTICS v2.1</span>
-          <span className="masthead-time">
-            {apiLatencyMs != null ? `SQLITE ${apiLatencyMs.toFixed(1)} ms` : "60 FPS / UV"}
-          </span>
-          <button
-            aria-pressed={theaterMode}
-            className={`layer-toggle${theaterMode ? " selected" : ""}`}
-            onClick={() => setTheaterMode((value) => !value)}
-            style={{ marginLeft: 8 }}
-            title="Toggle compact Broadcast Theater layout"
-            type="button"
-          >
-            {theaterMode ? "EXIT THEATER" : "THEATER MODE"}
-          </button>
-        </div>
-      </header>
-
-      <main className="war-room-main" style={theaterMode ? { paddingTop: 12, gap: 10 } : undefined}>
-        {!theaterMode && (
-          <section className="page-title-row">
-            <div>
-              <div className="eyebrow">BROADCAST OPERATIONS / SCOUTING INTELLIGENCE</div>
-              <h1>
-                {opponentTeam ? (
-                  <>{selectedTeam} <em>vs {opponentTeam}</em></>
-                ) : (
-                  <>Opponent <em>readout</em></>
-                )}
-              </h1>
-            </div>
-            <div className="page-snapshot">
-              <div><span>MAP DATA</span><strong>{ingestedEntries.length}/{maps.length || "—"}</strong></div>
-              <div><span>INDEXED SERIES</span><strong>{series.length.toString().padStart(2, "0")}</strong></div>
-              <div><span>ACTIVE MAP</span><strong>{selectedMap || "—"}</strong></div>
-            </div>
-          </section>
-        )}
-
-        <CommandBar
-          apiConnected={apiConnected}
-          clockBucket={clockBucket}
-          economyTier={economyTier}
-          ingestedMapRounds={ingestedMapRounds}
-          maps={maps}
-          onClockChange={setClockBucket}
-          onEconomyChange={setEconomyTier}
-          onEvidenceSelect={openEvidence}
-          onMapChange={handleSelectMap}
-          onOpponentChange={handleOpponentChange}
-          onSideChange={setSide}
-          onSwapTeams={handleSwapTeams}
-          onTeamChange={handleTeamChange}
-          opponentTeam={opponentTeam}
-          selectedMap={selectedMap}
-          selectedTeam={selectedTeam}
-          side={side}
-          teams={teams}
+      {activeMapAsset?.splash && (
+        <div
+          aria-hidden="true"
+          className="map-splash-backdrop"
+          style={{ backgroundImage: `url("${activeMapAsset.splash}")` }}
         />
+      )}
+      <div aria-hidden="true" className="map-splash-vignette" />
 
-        {!theaterMode && (
-          <>
-            <div className="filter-scope-note">
-              <span className="scope-indicator" />
-              {opponentTeam
-                ? `Head-to-Head Collision Matrix active: ${selectedTeam} Attack vs. ${opponentTeam} Defense on ${selectedMap} (Red Collisions + Green Exploit Lanes).`
-                : "Operator analytics use side, economy, and clock filters; utility accepts side/map; the coach brief is team/map scoped by the FastAPI contract."}
-              {apiError && <strong>{apiError}</strong>}
+      <nav className="nav-rail" aria-label="STRATOS primary navigation">
+        <div className="rail-logo" title="Cloud9 STRATOS">C9</div>
+
+        <button
+          className={`rail-btn${activeIntelTab === "operator" ? " active" : ""}`}
+          onClick={() => setActiveIntelTab("operator")}
+          title="Operator & Sniper Profiler"
+          type="button"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+            <circle cx="12" cy="12" r="7" />
+            <line x1="12" y1="2" x2="12" y2="7" />
+            <line x1="12" y1="17" x2="12" y2="22" />
+            <line x1="2" y1="12" x2="7" y2="12" />
+            <line x1="17" y1="12" x2="22" y2="12" />
+          </svg>
+          <span>SNIPER</span>
+        </button>
+
+        <button
+          className={`rail-btn${activeIntelTab === "utility" ? " active" : ""}`}
+          onClick={() => setActiveIntelTab("utility")}
+          title="3D Utility Intelligence"
+          type="button"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+            <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2" />
+            <line x1="12" y1="22" x2="12" y2="12" />
+            <polyline points="21 7 12 12 3 7" />
+          </svg>
+          <span>UTILITY</span>
+        </button>
+
+        <button
+          className={`rail-btn${activeIntelTab === "matchup" ? " active" : ""}${opponentTeam && activeIntelTab !== "matchup" ? " matchup-live" : ""}`}
+          onClick={() => setActiveIntelTab("matchup")}
+          title="Head-to-Head Collision Matrix"
+          type="button"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+            <path d="M14.5 17.5L3 6V3h3l11.5 11.5" />
+            <path d="M13 19l6-6" />
+            <path d="M16 16l4 4" />
+            <path d="M19 21l2-2" />
+          </svg>
+          <span>VS</span>
+        </button>
+
+        <button
+          className={`rail-btn${activeIntelTab === "brief" ? " active" : ""}`}
+          onClick={() => setActiveIntelTab("brief")}
+          title="Stage Coach Brief"
+          type="button"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="8" y1="13" x2="16" y2="13" />
+            <line x1="8" y1="17" x2="13" y2="17" />
+          </svg>
+          <span>BRIEF</span>
+        </button>
+
+        <div className="rail-spacer" />
+
+        <button
+          className={`rail-btn${theaterMode ? " active" : ""}`}
+          onClick={() => setTheaterMode((v) => !v)}
+          title="Toggle Broadcast Theater Mode"
+          type="button"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+          </svg>
+          <span>CAST</span>
+        </button>
+      </nav>
+
+      <div className="cockpit-shell">
+        <header className="masthead">
+          <div className="brand-lockup">
+            <div className="brand-copy">
+              <span>STRATOS <i>{"//"}</i> GRID TELEMETRY</span>
+              <strong>
+                {selectedMap ? `${selectedMap.toUpperCase()} WAR ROOM` : "TACTICAL WAR ROOM"}
+              </strong>
             </div>
+            {opponentTeam && (
+              <div className="masthead-matchup-tag">
+                <span style={{ color: "#38bdf8" }}>{selectedTeam}</span>
+                <span style={{ color: "#6b788f", fontSize: 11 }}>VS</span>
+                <span style={{ color: "#ff707d" }}>{opponentTeam}</span>
+              </div>
+            )}
+          </div>
 
-            <section className="metric-strip" aria-label="Current sample overview">
-              <div className="metric-tile primary-metric">
-                <span>OPERATOR SAMPLE</span>
-                <strong><AnimatedNumber value={operatorData?.sample_rounds} /><small> ROUNDS</small></strong>
-                <i>{operatorData?.sample_matches ?? "—"} MATCHES · {operatorData?.confidence_label.replace("_", " ") ?? "NO SAMPLE"}</i>
+          <div className="masthead-right">
+            <div className="live-indicator">
+              <span className={apiConnected ? "status-light online" : "status-light"} />
+              <span>{bootstrapLoading ? "LINKING" : apiConnected ? "API LIVE" : "OFFLINE"}</span>
+            </div>
+            <span className="masthead-divider" />
+            <span className="masthead-time">
+              {apiLatencyMs != null ? `SQLITE ${apiLatencyMs.toFixed(1)} ms` : "60 FPS / UV"}
+            </span>
+            {riotAssets?.ready && (
+              <span style={{ color: "#4adea8", fontSize: 8 }}>
+                {riotAssets.counts.agents}A · {riotAssets.counts.weapons}W
+              </span>
+            )}
+            <button
+              aria-pressed={theaterMode}
+              className={`theater-pill${theaterMode ? " active" : ""}`}
+              onClick={() => setTheaterMode((value) => !value)}
+              type="button"
+            >
+              {theaterMode ? "EXIT THEATER" : "THEATER MODE"}
+            </button>
+          </div>
+        </header>
+
+        <main className="war-room-main">
+          <CommandBar
+            apiConnected={apiConnected}
+            clockBucket={clockBucket}
+            economyTier={economyTier}
+            ingestedMapRounds={ingestedMapRounds}
+            maps={maps}
+            onClockChange={setClockBucket}
+            onEconomyChange={setEconomyTier}
+            onEvidenceSelect={openEvidence}
+            onMapChange={handleSelectMap}
+            onOpponentChange={handleOpponentChange}
+            onSideChange={setSide}
+            onSwapTeams={handleSwapTeams}
+            onTeamChange={handleTeamChange}
+            opponentTeam={opponentTeam}
+            selectedMap={selectedMap}
+            selectedTeam={selectedTeam}
+            side={side}
+            teams={teams}
+          />
+
+          {!theaterMode && (
+            <section className="metric-ticker" aria-label="Current sample telemetry ribbon">
+              <div className="ticker-cell accent">
+                <div className="ticker-left">
+                  <span>OPERATOR SAMPLE</span>
+                  <i>{operatorData?.sample_matches ?? "—"}M · {operatorData?.confidence_label.replace("_", " ") ?? "NO SAMPLE"}</i>
+                </div>
+                <strong><AnimatedNumber value={operatorData?.sample_rounds} /></strong>
               </div>
-              <div className="metric-tile">
-                <span>SNIPER KILL / DEATH</span>
+              <div className="ticker-cell hot">
+                <div className="ticker-left">
+                  <span>SNIPER K/D</span>
+                  <i>{operatorData?.sniper_rates.kill_rounds ?? "—"}/{operatorData?.sample_rounds ?? "—"} KILL ROUNDS</i>
+                </div>
                 <strong><AnimatedNumber decimals={2} value={operatorData?.sniper_rates.kill_death_ratio} /></strong>
-                <i>{operatorData?.sniper_rates.kill_rounds ?? "—"}/{operatorData?.sample_rounds ?? "—"} KILL ROUNDS · {operatorData?.sample_matches ?? "—"} MATCHES</i>
               </div>
-              <div className="metric-tile">
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  UTILITY CASTS
-                  {utilityScopeFiltered && (
-                    <small style={{ color: "#F59E0B", fontSize: 9, letterSpacing: "0.08em" }}>MAP / SIDE ONLY</small>
-                  )}
-                </span>
+              <div className="ticker-cell">
+                <div className="ticker-left">
+                  <span>
+                    UTILITY CASTS
+                    {utilityScopeFiltered && <small style={{ color: "#f59e0b" }}>MAP/SIDE</small>}
+                  </span>
+                  <i>{utilityData?.sample_rounds ?? "—"}R · {utilityData?.sample_matches ?? "—"}M</i>
+                </div>
                 <strong><AnimatedNumber value={utilityData?.cast_count} /></strong>
-                <i>{utilityData?.sample_rounds ?? "—"} ROUNDS · {utilityData?.sample_matches ?? "—"} MATCHES</i>
               </div>
-              <div className="metric-tile">
-                <span>{opponentTeam ? "COLLISION ZONES" : "COACH BRIEF"}</span>
+              <div className="ticker-cell">
+                <div className="ticker-left">
+                  <span>{opponentTeam ? "COLLISION LANES" : "COUNTER CALLS"}</span>
+                  <i>
+                    {opponentTeam
+                      ? `${activeMatchupData?.head_to_head.rounds_played ?? 0} H2H · ${activeMatchupData?.exploit_lanes.length ?? 0} EXPLOITS`
+                      : `${ingestedEntries.length}/${maps.length || "—"} MAPS INDEXED`}
+                  </i>
+                </div>
                 <strong>
-                  {opponentTeam
-                    ? (activeMatchupData?.collision_zones.length ?? "—")
-                    : (briefData?.counter_strats.length ?? "—")}
-                  <small>{opponentTeam ? " LANES" : " CALLS"}</small>
+                  <AnimatedNumber
+                    value={opponentTeam ? activeMatchupData?.collision_zones.length : briefData?.counter_strats.length}
+                  />
                 </strong>
-                <i>
-                  {opponentTeam
-                    ? `${activeMatchupData?.head_to_head.rounds_played ?? 0} H2H ROUNDS · ${activeMatchupData?.exploit_lanes.length ?? 0} EXPLOITS`
-                    : `${briefData?.sample_rounds ?? "—"} ROUNDS · ${briefData?.sample_matches ?? "—"} MATCHES`}
-                </i>
               </div>
-              <div className="metric-tile metric-indexed">
-                <span>TEAM SERIES INDEX</span>
-                <strong>{series.length.toString().padStart(2, "0")}</strong>
-                <i>{selectedTeam || "AWAITING TEAM"}</i>
+              <div className="ticker-cell">
+                <div className="ticker-left">
+                  <span>SERIES INDEXED</span>
+                  <i>{apiError ? apiError : (selectedTeam || "AWAITING TEAM")}</i>
+                </div>
+                <strong><AnimatedNumber padZero value={series.length} /></strong>
               </div>
             </section>
-          </>
-        )}
+          )}
 
-        <div className="war-room-grid">
-          <div className="canvas-column">
-            <TacticalCanvas
-              emptyMapHint={emptyMapHint}
-              loading={bootstrapLoading || analyticsLoading || matchupLoading}
-              mapInfo={selectedMapInfo}
+          <div className="war-room-grid">
+            <div className="canvas-column">
+              <TacticalCanvas
+                emptyMapHint={emptyMapHint}
+                loading={bootstrapLoading || analyticsLoading || matchupLoading}
+                mapInfo={selectedMapInfo}
+                matchupData={activeMatchupData}
+                onClearReplay={clearReplay}
+                onEvidenceSelect={openEvidence}
+                onSelectMap={handleSelectMap}
+                onToggleTheater={() => setTheaterMode((value) => !value)}
+                operatorData={operatorData}
+                replay={replay}
+                riotAssets={riotAssets}
+                spotlightCallout={spotlightCallout}
+                theaterMode={theaterMode}
+                utilityData={utilityData}
+              />
+              {replayError && <div className="replay-error" role="alert">ROUND EVIDENCE: {replayError}</div>}
+            </div>
+            <IntelSidebar
+              activeTab={activeIntelTab}
+              briefData={briefData}
+              error={activeIntelTab === "matchup" ? matchupError : analyticsError}
+              featuredMatchups={featuredMatchups}
+              loading={activeIntelTab === "matchup" ? matchupLoading : analyticsLoading}
               matchupData={activeMatchupData}
-              onClearReplay={clearReplay}
               onEvidenceSelect={openEvidence}
-              onSelectMap={handleSelectMap}
-              onToggleTheater={() => setTheaterMode((value) => !value)}
+              onSelectMatchup={handleSelectFeaturedMatchup}
+              onSpotlightChange={setSpotlightCallout}
+              onTabChange={setActiveIntelTab}
               operatorData={operatorData}
-              replay={replay}
-              spotlightCallout={spotlightCallout}
-              theaterMode={theaterMode}
+              opponentTeam={opponentTeam}
+              riotAssets={riotAssets}
               utilityData={utilityData}
             />
-            {replayError && <div className="replay-error" role="alert">ROUND EVIDENCE: {replayError}</div>}
           </div>
-          <IntelSidebar
-            activeTab={activeIntelTab}
-            briefData={briefData}
-            error={activeIntelTab === "matchup" ? matchupError : analyticsError}
-            featuredMatchups={featuredMatchups}
-            loading={activeIntelTab === "matchup" ? matchupLoading : analyticsLoading}
-            matchupData={activeMatchupData}
-            onEvidenceSelect={openEvidence}
-            onSelectMatchup={handleSelectFeaturedMatchup}
-            onSpotlightChange={setSpotlightCallout}
-            onTabChange={setActiveIntelTab}
-            operatorData={operatorData}
-            opponentTeam={opponentTeam}
-            utilityData={utilityData}
-          />
-        </div>
-
-        {!theaterMode && (
-          <footer className="data-integrity-footer">
-            <span>DATA INTEGRITY</span>
-            <p>Every call is grounded in ingested GRID telemetry and can be verified by round. No synthetic match data.</p>
-            <span className="footer-coordinate">
-              OFFICIAL MINIMAP TRANSFORMS · {apiLatencyMs != null ? `QUERY ${apiLatencyMs.toFixed(1)} MS · 0 HALLUCINATIONS` : "CALIBRATED UV"}
-            </span>
-          </footer>
-        )}
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

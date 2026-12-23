@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import type {
@@ -11,8 +12,10 @@ import type {
   RoundReplay,
   SightlineVector,
   UtilityPoint,
+  RiotAssetBundle,
   UtilityProfile,
 } from "@/lib/api";
+import { findAbilityAsset, findAgentAsset, findWeaponAsset } from "@/lib/assets";
 
 interface EmptyMapHint {
   currentMap: string;
@@ -24,6 +27,7 @@ interface TacticalCanvasProps {
   mapInfo: MapInfo | null;
   operatorData: OperatorProfile | null;
   utilityData: UtilityProfile | null;
+  riotAssets?: RiotAssetBundle | null;
   matchupData?: MatchupCollision | null;
   spotlightCallout?: string | null;
   replay: RoundReplay | null;
@@ -74,6 +78,7 @@ interface CanvasState {
   mapInfo: MapInfo | null;
   operatorData: OperatorProfile | null;
   utilityData: UtilityProfile | null;
+  riotAssets?: RiotAssetBundle | null;
   matchupData: MatchupCollision | null;
   spotlightCallout: string | null;
   aimDirectionIndex: Map<string, CastToAimVector>;
@@ -385,6 +390,7 @@ export default function TacticalCanvas({
   mapInfo,
   operatorData,
   utilityData,
+  riotAssets = null,
   matchupData = null,
   spotlightCallout = null,
   replay,
@@ -1429,6 +1435,53 @@ export default function TacticalCanvas({
   ).length;
   const atkAlive = Math.max(0, 5 - atkDeaths);
   const defAlive = Math.max(0, 5 - defDeaths);
+  const playerAgentMap = new Map<string, string>();
+  if (replay) {
+    for (const ev of replay.timeline) {
+      if (ev.type === "ability_cast" && ev.agent) {
+        playerAgentMap.set(ev.player.toLowerCase(), ev.agent);
+      }
+    }
+  }
+  const atkRoster = replay
+    ? Array.from(
+        new Set(
+          replay.timeline
+            .flatMap((e) =>
+              e.type === "ability_cast" && e.team?.toLowerCase() === atkTeamName.toLowerCase()
+                ? [e.player]
+                : e.type === "kill"
+                  ? [
+                      e.killer_team?.toLowerCase() === atkTeamName.toLowerCase() ? e.killer : "",
+                      e.victim_team?.toLowerCase() === atkTeamName.toLowerCase() ? e.victim : "",
+                    ]
+                  : [],
+            )
+            .filter(Boolean),
+        ),
+      ).slice(0, 5)
+    : [];
+  const defRoster = replay
+    ? Array.from(
+        new Set(
+          replay.timeline
+            .flatMap((e) =>
+              e.type === "ability_cast" && e.team?.toLowerCase() === defTeamName.toLowerCase()
+                ? [e.player]
+                : e.type === "kill"
+                  ? [
+                      e.killer_team?.toLowerCase() === defTeamName.toLowerCase() ? e.killer : "",
+                      e.victim_team?.toLowerCase() === defTeamName.toLowerCase() ? e.victim : "",
+                    ]
+                  : [],
+            )
+            .filter(Boolean),
+        ),
+      ).slice(0, 5)
+    : [];
+  const deadPlayers = new Set(
+    visibleReplayEvents.filter((e) => e.type === "kill").map((e) => e.victim.toLowerCase()),
+  );
   const firstBloodEvent = replay?.timeline.find((e) => e.type === "kill");
   const midRoundTime = maxTime > 4 ? maxTime * 0.5 : 0;
 
@@ -1799,18 +1852,33 @@ export default function TacticalCanvas({
                 }}
               >
                 <span style={{ color: "#94A3B8", marginRight: 6 }}>{clockLabel(eventClock(event))}</span>
-                {event.type === "kill" ? (
-                  <span>
-                    {event.kill_index ? <strong style={{ color: "#F59E0B", marginRight: 4 }}>#{event.kill_index}</strong> : null}
-                    <strong style={{ color: "#F87171" }}>{event.killer}</strong>
-                    {event.weapon_name ? ` [${event.weapon_name}]` : ""} → {event.victim}
-                    {event.is_opening_duel ? " ★" : ""}
-                  </span>
-                ) : (
-                  <span>
-                    <strong style={{ color: "#38BDF8" }}>{event.player}</strong> · {event.ability_name}
-                  </span>
-                )}
+                {event.type === "kill" ? (() => {
+                  const wAsset = findWeaponAsset(riotAssets, event.weapon_name);
+                  const wIcon = wAsset?.kill_stream_icon || wAsset?.display_icon;
+                  return (
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                      {event.kill_index ? <strong style={{ color: "#f59e0b" }}>#{event.kill_index}</strong> : null}
+                      <strong style={{ color: "#ff707d" }}>{event.killer}</strong>
+                      {wIcon ? (
+                        <img alt={event.weapon_name ?? "weapon"} src={wIcon} style={{ height: 12, width: "auto", maxWidth: 42, objectFit: "contain", opacity: 0.92 }} />
+                      ) : event.weapon_name ? (
+                        <span style={{ color: "#94a3b8" }}>[{event.weapon_name}]</span>
+                      ) : null}
+                      <span>{event.victim}{event.is_opening_duel ? " ★" : ""}</span>
+                    </span>
+                  );
+                })() : (() => {
+                  const aAsset = findAbilityAsset(riotAssets, event.agent, event.ability_name);
+                  return (
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                      <strong style={{ color: "#38bdf8" }}>{event.player}</strong>
+                      {aAsset?.display_icon && (
+                        <img alt={event.ability_name} src={aAsset.display_icon} style={{ width: 13, height: 13, objectFit: "contain" }} />
+                      )}
+                      <span>{event.ability_name.replaceAll("-", " ")}</span>
+                    </span>
+                  );
+                })()}
               </div>
             ))}
           </div>

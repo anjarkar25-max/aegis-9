@@ -628,3 +628,56 @@ export function postCopilotQuery(payload: {
     body: JSON.stringify(payload),
   });
 }
+
+export interface RiotAbilityAsset {
+  name: string;
+  agent: string;
+  slot: string;
+  display_icon: string;
+}
+
+export interface RiotAgentAsset {
+  name: string;
+  slug: string;
+  display_icon: string;
+  full_portrait: string;
+  killfeed_portrait: string;
+  role: string;
+  role_icon: string;
+  accent_color: string;
+  abilities: RiotAbilityAsset[];
+}
+
+export interface RiotWeaponAsset {
+  name: string;
+  slug: string;
+  category: string;
+  display_icon: string;
+  kill_stream_icon: string;
+}
+
+export interface RiotMapAsset {
+  name: string;
+  slug: string;
+  splash: string;
+  list_view_icon: string;
+  display_icon: string;
+}
+
+export interface RiotAssetBundle {
+  ready: boolean;
+  counts: {
+    agents: number;
+    abilities: number;
+    weapons: number;
+    maps: number;
+  };
+  agents: Record<string, RiotAgentAsset>;
+  abilities: Record<string, RiotAbilityAsset>;
+  weapons: Record<string, RiotWeaponAsset>;
+  maps: Record<string, RiotMapAsset>;
+}
+
+export function getRiotAssets(): Promise<RiotAssetBundle> {
+  return requestJson("/api/assets");
+}
