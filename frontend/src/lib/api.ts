@@ -488,7 +488,7 @@ export interface RoundReplay {
   series_id: string;
   map_name: string;
   round_number: number;
-  playback: { fps: 60; coordinate_space: "calibrated_minimap_uv" };
+  playback: { fps: 60; coordinate_space: "calibrated_minimap_uv"; timing_mode?: string; auto_cue_seconds?: number };
   timeline: ReplayEvent[];
 }
 

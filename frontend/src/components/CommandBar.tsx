@@ -1,15 +1,18 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   postCopilotQuery,
   type ClockBucket,
   type CopilotResponse,
   type EconomyTier,
   type MapInfo,
+  type RiotAssetBundle,
   type RoundEvidence,
   type SideFilter,
 } from "@/lib/api";
+import { findMapAsset } from "@/lib/assets";
 import RoundEvidenceChips from "@/components/RoundEvidence";
 
 interface CommandBarProps {
@@ -23,6 +26,7 @@ interface CommandBarProps {
   economyTier: EconomyTier;
   clockBucket: ClockBucket;
   apiConnected: boolean;
+  riotAssets?: RiotAssetBundle | null;
   onTeamChange: (team: string) => void;
   onOpponentChange: (team: string) => void;
   onSwapTeams: () => void;
@@ -32,6 +36,8 @@ interface CommandBarProps {
   onClockChange: (bucket: ClockBucket) => void;
   onEvidenceSelect: (round: RoundEvidence) => void;
 }
+
+type PickerMenu = "team" | "opponent" | "map" | null;
 
 function orderedTeams(teams: string[]) {
   return [...teams].sort((a, b) => {
@@ -43,6 +49,22 @@ function orderedTeams(teams: string[]) {
           : 2;
     return priority(a) - priority(b) || a.localeCompare(b);
   });
+}
+
+function teamMonogram(name: string) {
+  const clean = name.replace(/\(.*?\)/g, "").trim();
+  const lower = clean.toLowerCase();
+  if (lower === "cloud9") return "C9";
+  if (lower === "cloud9 gc") return "C9W";
+  if (lower.startsWith("g2")) return "G2";
+  if (lower.startsWith("evil geniuses")) return "EG";
+  if (lower.startsWith("sentinels")) return "SEN";
+  if (lower.startsWith("100 thieves")) return "100T";
+  if (lower.startsWith("kru")) return "KRÜ";
+  if (lower.startsWith("leviat")) return "LEV";
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  return clean.slice(0, 3).toUpperCase() || "—";
 }
 
 function copilotSampleLabel(result: CopilotResponse) {
@@ -66,6 +88,7 @@ export default function CommandBar({
   economyTier,
   clockBucket,
   apiConnected,
+  riotAssets = null,
   onTeamChange,
   onOpponentChange,
   onSwapTeams,
@@ -75,10 +98,30 @@ export default function CommandBar({
   onClockChange,
   onEvidenceSelect,
 }: CommandBarProps) {
+  const [openMenu, setOpenMenu] = useState<PickerMenu>(null);
   const [question, setQuestion] = useState("");
   const [copilotResult, setCopilotResult] = useState<CopilotResponse | null>(null);
   const [copilotError, setCopilotError] = useState<string | null>(null);
   const [isAsking, setIsAsking] = useState(false);
+  const barRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (barRef.current && !barRef.current.contains(event.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenMenu(null);
+    };
+    window.addEventListener("mousedown", handleOutside);
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      window.removeEventListener("mousedown", handleOutside);
+      window.removeEventListener("keydown", handleKey);
+    };
+  }, [openMenu]);
 
   const sortedTeams = orderedTeams(teams);
   const opponentOptions = sortedTeams.filter(
@@ -91,6 +134,8 @@ export default function CommandBar({
   const emptyList = maps
     .filter((map) => (ingestedMapRounds[map.name] ?? 0) === 0)
     .sort((a, b) => a.name.localeCompare(b.name));
+  const orderedMaps = [...ingestedList, ...emptyList];
+  const activeMapSplash = findMapAsset(riotAssets, selectedMap)?.splash;
 
   async function askCopilot(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -116,42 +161,105 @@ export default function CommandBar({
   }
 
   return (
-    <section className="command-shell" aria-label="War room command bar">
+    <section className="command-shell" aria-label="War room command bar" ref={barRef}>
       <div className="command-rail">
-        <label className="filter-control team-control">
+        <div className="filter-control picker-anchor">
           <span className="control-label">{opponentTeam ? "ATTACK TEAM" : "TEAM"}</span>
-          <select
-            aria-label="Team selector"
-            onChange={(event) => onTeamChange(event.target.value)}
-            value={selectedTeam}
+          <button
+            aria-expanded={openMenu === "team"}
+            className={`picker-trigger${openMenu === "team" ? " open" : ""}`}
+            onClick={() => setOpenMenu((m) => (m === "team" ? null : "team"))}
+            type="button"
           >
-            {sortedTeams.map((team) => (
-              <option key={team} value={team}>
-                {team === "Cloud9" || team === "Cloud9 GC" ? `★ ${team}` : team}
-              </option>
-            ))}
-            {teams.length === 0 && <option value="">Awaiting team index</option>}
-          </select>
-        </label>
+            <span className="picker-monogram">{selectedTeam ? teamMonogram(selectedTeam) : "—"}</span>
+            <span style={{ flex: 1, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {selectedTeam || "Select team"}
+            </span>
+            <span style={{ color: "#64748b", fontSize: 8 }}>▼</span>
+          </button>
+          {openMenu === "team" && (
+            <div className="picker-popover" role="listbox" aria-label="Select team">
+              <div className="control-label" style={{ marginBottom: 6 }}>VCT ROSTER INDEX ({sortedTeams.length})</div>
+              <div className="team-picker-grid">
+                {sortedTeams.map((team) => {
+                  const isC9 = team.toLowerCase().startsWith("cloud9");
+                  return (
+                    <button
+                      className={`team-option-card${team === selectedTeam ? " active" : ""}`}
+                      key={team}
+                      onClick={() => {
+                        onTeamChange(team);
+                        setOpenMenu(null);
+                      }}
+                      type="button"
+                    >
+                      <span className="picker-monogram">{teamMonogram(team)}</span>
+                      <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {isC9 ? `★ ${team}` : team}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
 
         <div style={{ display: "flex", alignItems: "flex-end", gap: 4 }}>
-          <label className="filter-control team-control">
+          <div className="filter-control picker-anchor">
             <span className="control-label" style={opponentTeam ? { color: "#ff707d" } : undefined}>
               {opponentTeam ? "VS DEFENSE" : "VS OPPONENT"}
             </span>
-            <select
-              aria-label="Opponent team for Head-to-Head Collision Matrix"
-              onChange={(event) => onOpponentChange(event.target.value)}
-              value={opponentTeam}
+            <button
+              aria-expanded={openMenu === "opponent"}
+              className={`picker-trigger${openMenu === "opponent" ? " open" : ""}`}
+              onClick={() => setOpenMenu((m) => (m === "opponent" ? null : "opponent"))}
+              style={opponentTeam ? { borderColor: "rgba(255,70,85,0.55)" } : undefined}
+              type="button"
             >
-              <option value="">SOLO SCOUT</option>
-              {opponentOptions.map((team) => (
-                <option key={team} value={team}>
-                  VS {team === "Cloud9" || team === "Cloud9 GC" ? `★ ${team}` : team}
-                </option>
-              ))}
-            </select>
-          </label>
+              <span className={`picker-monogram${opponentTeam ? " opponent" : ""}`}>
+                {opponentTeam ? teamMonogram(opponentTeam) : "1V0"}
+              </span>
+              <span style={{ flex: 1, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {opponentTeam ? `VS ${opponentTeam}` : "SOLO SCOUT"}
+              </span>
+              <span style={{ color: "#64748b", fontSize: 8 }}>▼</span>
+            </button>
+            {openMenu === "opponent" && (
+              <div className="picker-popover" role="listbox" aria-label="Select opponent team">
+                <div className="control-label" style={{ marginBottom: 6 }}>HEAD-TO-HEAD COLLISION OPPONENT</div>
+                <div className="team-picker-grid">
+                  <button
+                    className={`team-option-card${!opponentTeam ? " active" : ""}`}
+                    onClick={() => {
+                      onOpponentChange("");
+                      setOpenMenu(null);
+                    }}
+                    type="button"
+                  >
+                    <span className="picker-monogram">OFF</span>
+                    <span>SOLO SCOUT MODE</span>
+                  </button>
+                  {opponentOptions.map((team) => (
+                    <button
+                      className={`team-option-card${team === opponentTeam ? " active" : ""}`}
+                      key={team}
+                      onClick={() => {
+                        onOpponentChange(team);
+                        setOpenMenu(null);
+                      }}
+                      type="button"
+                    >
+                      <span className="picker-monogram opponent">{teamMonogram(team)}</span>
+                      <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {team}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
           {opponentTeam && (
             <button
               className="swap-btn"
@@ -164,34 +272,66 @@ export default function CommandBar({
           )}
         </div>
 
-        <label className="filter-control map-control">
-          <span className="control-label">MAP</span>
-          <select
-            aria-label="Map selector"
-            onChange={(event) => onMapChange(event.target.value)}
-            value={selectedMap}
+        <div className="filter-control picker-anchor">
+          <span className="control-label">MAP POOL</span>
+          <button
+            aria-expanded={openMenu === "map"}
+            className={`picker-trigger${openMenu === "map" ? " open" : ""}`}
+            onClick={() => setOpenMenu((m) => (m === "map" ? null : "map"))}
+            type="button"
           >
-            {ingestedList.length > 0 && (
-              <optgroup label="INGESTED TELEMETRY">
-                {ingestedList.map((map) => (
-                  <option key={map.name} value={map.name}>
-                    {map.name} · {ingestedMapRounds[map.name]}R
-                  </option>
-                ))}
-              </optgroup>
+            {activeMapSplash && (
+              <img alt={selectedMap} className="picker-trigger-thumb" src={activeMapSplash} />
             )}
-            {emptyList.length > 0 && (
-              <optgroup label={ingestedList.length > 0 ? "NO INGESTED DATA" : "MAPS"}>
-                {emptyList.map((map) => (
-                  <option key={map.name} value={map.name}>
-                    {map.name}{ingestedList.length > 0 ? " (0R)" : ""}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            {maps.length === 0 && <option value="">Awaiting map index</option>}
-          </select>
-        </label>
+            <span style={{ flex: 1, textAlign: "left", whiteSpace: "nowrap" }}>
+              {selectedMap || "Select map"}
+              {selectedMap && (ingestedMapRounds[selectedMap] ?? 0) > 0
+                ? ` · ${ingestedMapRounds[selectedMap]}R`
+                : ""}
+            </span>
+            <span style={{ color: "#64748b", fontSize: 8 }}>▼</span>
+          </button>
+          {openMenu === "map" && (
+            <div className="picker-popover" role="listbox" aria-label="Select map">
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 7 }}>
+                <span className="control-label">VALORANT MAP POOL · CLICK TO DEPLOY</span>
+                <span className="control-label" style={{ color: "#4adea8" }}>{ingestedList.length} INGESTED</span>
+              </div>
+              <div className="map-picker-grid">
+                {orderedMaps.map((map) => {
+                  const rounds = ingestedMapRounds[map.name] ?? 0;
+                  const splash = findMapAsset(riotAssets, map.name)?.splash;
+                  return (
+                    <button
+                      className={`map-splash-card${map.name === selectedMap ? " active" : ""}${rounds === 0 ? " empty" : ""}`}
+                      key={map.name}
+                      onClick={() => {
+                        onMapChange(map.name);
+                        setOpenMenu(null);
+                      }}
+                      type="button"
+                    >
+                      {splash && (
+                        <span
+                          aria-hidden="true"
+                          className="map-splash-card-bg"
+                          style={{ backgroundImage: `url("${splash}")` }}
+                        />
+                      )}
+                      <span aria-hidden="true" className="map-splash-card-scrim" />
+                      <span className="map-splash-card-meta">
+                        <strong>{map.name}</strong>
+                        <span style={rounds === 0 ? { color: "#64748b" } : undefined}>
+                          {rounds > 0 ? `${rounds}R` : "0R"}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
 
         <fieldset className="segmented-filter">
           <legend className="control-label">SIDE</legend>

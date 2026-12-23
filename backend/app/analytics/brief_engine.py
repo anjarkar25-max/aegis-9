@@ -52,39 +52,38 @@ def get_round_replay(
         (str(series_id), round_row["game_id"], round_number, map_name),
     )
 
+    total_events = len(casts) + len(kills)
     raw_clocks = [
         float(row["clock_seconds"])
         for row in (*casts, *kills)
         if row.get("clock_seconds") is not None
     ]
-    has_valid_clocks = bool(raw_clocks) and max(raw_clocks) > 1.0
+    nonzero_clocks = [c for c in raw_clocks if c > 0.5]
+    has_valid_clocks = (
+        total_events > 0
+        and len(nonzero_clocks) >= max(1, int(total_events * 0.7))
+        and (len(nonzero_clocks) == 1 or (max(nonzero_clocks) - min(nonzero_clocks)) >= 2.0)
+    )
 
     event_timestamps = [
         ts for ts in (_parse_iso_ts(row.get("occurred_at")) for row in (*casts, *kills))
         if ts is not None
     ]
-    start_ts = _parse_iso_ts(round_row.get("started_at"))
     base_ts: float | None = None
-    if not has_valid_clocks and event_timestamps:
+    if not has_valid_clocks and len(event_timestamps) >= max(1, int(total_events * 0.7)):
         first_event_ts = min(event_timestamps)
         last_event_ts = max(event_timestamps)
-        if (
-            start_ts is not None
-            and 0.0 <= (first_event_ts - start_ts) <= 180.0
-            and (last_event_ts - start_ts) <= 240.0
-        ):
-            base_ts = start_ts
-        elif (last_event_ts - first_event_ts) >= 0.5:
+        if (last_event_ts - first_event_ts) >= 2.0:
             base_ts = first_event_ts - 2.0
 
-    def _event_clock(row: dict[str, Any]) -> float | None:
+    def _event_clock(row: dict[str, Any]) -> float:
         if has_valid_clocks and row.get("clock_seconds") is not None:
             return round(float(row["clock_seconds"]), 2)
         if base_ts is not None:
             ts = _parse_iso_ts(row.get("occurred_at"))
             if ts is not None:
                 return round(max(0.5, ts - base_ts), 2)
-        return float(row["clock_seconds"]) if row.get("clock_seconds") is not None else 0.0
+        return round(float(row["clock_seconds"]), 2) if row.get("clock_seconds") is not None else 0.0
 
     timeline: list[dict[str, Any]] = [{
         "type": "economy_setup",
@@ -157,14 +156,17 @@ def get_round_replay(
 
     action_events = [e for e in timeline if e["type"] in {"ability_cast", "kill"}]
     action_clocks = [float(e["clock_seconds"]) for e in action_events if e.get("clock_seconds") is not None]
+    zero_bunched = sum(1 for t in action_clocks if t <= 0.5)
     distinct_clocks = {round(t, 1) for t in action_clocks}
     clock_spread = (max(action_clocks) - min(action_clocks)) if len(action_clocks) >= 2 else (action_clocks[0] if action_clocks else 0.0)
+
     needs_pacing = (
         bool(action_events)
         and (
             not action_clocks
             or max(action_clocks) <= 1.0
-            or (len(action_events) >= 3 and (clock_spread < 2.0 or len(distinct_clocks) < 2))
+            or zero_bunched >= 3
+            or (len(action_events) >= 3 and (clock_spread < 2.5 or len(distinct_clocks) < 2))
         )
     )
 

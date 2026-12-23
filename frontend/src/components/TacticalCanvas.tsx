@@ -640,7 +640,7 @@ export default function TacticalCanvas({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const heatmapRef = useRef<HTMLCanvasElement | null>(null);
-  const abilityImgCacheRef = useRef>(new Map());
+  const abilityImgCacheRef = useRef<Record<string, HTMLImageElement>>({});
   const imageFailedRef = useRef(false);
   const mapRectRef = useRef<MapRect>({ x: 17, y: 17, width: 100, height: 100 });
   const cursorUvRef = useRef<{ u: number; v: number; active: boolean }>({ u: 0, v: 0, active: false });
@@ -848,14 +848,14 @@ export default function TacticalCanvas({
 
     const getAbilityIconImage = (url: string): HTMLImageElement | null => {
       const cache = abilityImgCacheRef.current;
-      const existing = cache.get(url);
+      const existing = cache[url];
       if (existing) {
         return existing.complete && existing.naturalWidth > 0 ? existing : null;
       }
       const img = new window.Image();
       img.crossOrigin = "anonymous";
       img.src = url;
-      cache.set(url, img);
+      cache[url] = img;
       return null;
     };
 

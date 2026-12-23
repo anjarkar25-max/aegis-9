@@ -32,6 +32,18 @@ import {
 } from "@/lib/api";
 import { findMapAsset } from "@/lib/assets";
 
+const MAP_ACCENTS: Record<string, string> = {
+  ascent: "#00aeef",
+  lotus: "#10b981",
+  fracture: "#f59e0b",
+  haven: "#ff4655",
+  pearl: "#38bdf8",
+  icebox: "#67e8f9",
+  abyss: "#a855f7",
+  bind: "#fb923c",
+  sunset: "#f43f5e",
+};
+
 function AnimatedNumber({
   value,
   decimals = 0,
@@ -378,7 +390,7 @@ export default function WarRoom() {
   const activeMapAsset = findMapAsset(riotAssets, selectedMap);
 
   return (
-    <div className={`war-room${theaterMode ? " theater-active" : ""}`}>
+    <div className={`war-room${theaterMode ? " theater-active" : ""}`} style={{ ["--map-accent" as string]: MAP_ACCENTS[selectedMap.toLowerCase()] ?? "#00aeef" }}>
       {activeMapAsset?.splash && (
         <div
           aria-hidden="true"
@@ -525,6 +537,7 @@ export default function WarRoom() {
             onSwapTeams={handleSwapTeams}
             onTeamChange={handleTeamChange}
             opponentTeam={opponentTeam}
+            riotAssets={riotAssets}
             selectedMap={selectedMap}
             selectedTeam={selectedTeam}
             side={side}
