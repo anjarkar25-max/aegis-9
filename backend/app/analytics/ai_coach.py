@@ -1,0 +1,660 @@
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import re
+from typing import Any
+import urllib.error
+import urllib.request
+
+from backend.app.analytics.brief_engine import generate_coach_brief, get_round_replay
+from backend.app.analytics.matchup_engine import get_matchup_collision
+from backend.app.analytics.operator_profiler import get_operator_profile
+from backend.app.analytics.utility_profiler import get_utility_profile
+from backend.app.core.store import Store, get_store
+
+
+ENV_SEARCH_PATHS = [
+    Path(".env"),
+    Path("backend/.env"),
+    Path(__file__).resolve().parents[3] / ".env",
+]
+
+GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.0-flash")
+
+
+def _load_env_key(var_name: str) -> str | None:
+    direct = os.environ.get(var_name)
+    if direct and direct.strip():
+        return direct.strip()
+    for env_path in ENV_SEARCH_PATHS:
+        if not env_path.exists():
+            continue
+        try:
+            for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, val = line.split("=", 1)
+                if key.strip() == var_name:
+                    cleaned = val.strip().strip('"').strip("'")
+                    if cleaned:
+                        return cleaned
+        except OSError:
+            continue
+    return None
+
+
+def _call_gemini_json(
+    system_prompt: str,
+    user_payload: dict[str, Any],
+    timeout: float = 22.0,
+) -> tuple[dict[str, Any] | None, str | None]:
+    api_key = _load_env_key("GEMINI_API_KEY") or _load_env_key("GOOGLE_API_KEY")
+    if not api_key:
+        return None, None
+
+    body = {
+        "system_instruction": {"parts": [{"text": system_prompt}]},
+        "contents": [
+            {
+                "role": "user",
+                "parts": [{"text": json.dumps(user_payload, ensure_ascii=False)}],
+            }
+        ],
+        "generationConfig": {
+            "temperature": 0.25,
+            "responseMimeType": "application/json",
+            "maxOutputTokens": 900,
+        },
+    }
+    encoded = json.dumps(body).encode("utf-8")
+
+    for model in GEMINI_MODELS:
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model}:generateContent?key={api_key}"
+        )
+        req = urllib.request.Request(
+            url,
+            data=encoded,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = json.loads(resp.read().decode("utf-8"))
+            text = (
+                raw.get("candidates", [{}])[0]
+                .get("content", {})
+                .get("parts", [{}])[0]
+                .get("text", "")
+            )
+            if not text:
+                continue
+            parsed = json.loads(text)
+            if isinstance(parsed, dict):
+                return parsed, model
+        except (urllib.error.URLError, TimeoutError, ValueError, KeyError, IndexError):
+            continue
+    return None, None
+
+
+def _top_map_fraggers(
+    store: Store,
+    team: str,
+    map_name: str,
+    side: str = "all",
+    limit: int = 5,
+) -> list[dict[str, Any]]:
+    clauses = ["lower(killer_team) = lower(?)", "lower(map_name) = lower(?)"]
+    params: list[Any] = [team, map_name]
+    if side != "all":
+        clauses.append("lower(killer_side) = lower(?)")
+        params.append(side)
+    rows = store.fetch_all(
+        f"""SELECT killer AS player,
+                   COUNT(*) AS kills,
+                   SUM(CASE WHEN lower(coalesce(weapon_name, '')) IN ('operator', 'marshal', 'outlaw') THEN 1 ELSE 0 END) AS sniper_kills,
+                   SUM(CASE WHEN is_opening_duel = 1 THEN 1 ELSE 0 END) AS opening_kills
+            FROM kills
+            WHERE {' AND '.join(clauses)}
+            GROUP BY killer
+            ORDER BY sniper_kills DESC, kills DESC, player
+            LIMIT ?""",
+        (*params, limit),
+    )
+    return [dict(r) for r in rows]
+
+
+def _build_verified_dossier(
+    team: str,
+    map_name: str,
+    side: str = "all",
+    economy_tier: str = "all",
+    opponent_team: str | None = None,
+    store: Store | None = None,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    store = store or get_store()
+    operator = get_operator_profile(
+        team,
+        map_name=map_name,
+        side=side,
+        economy_tier=economy_tier,
+        store=store,
+    )
+    utility = get_utility_profile(team, map_name=map_name, side=side, store=store)
+    brief = generate_coach_brief(team, map_name, store=store)
+    fraggers = _top_map_fraggers(store, team, map_name, side=side)
+
+    matchup = None
+    if opponent_team and opponent_team.strip() and opponent_team.casefold() != team.casefold():
+        matchup = get_matchup_collision(
+            team,
+            opponent_team.strip(),
+            map_name=map_name,
+            economy_tier=economy_tier,
+            store=store,
+        )
+
+    dossier: dict[str, Any] = {
+        "context": {
+            "team": team,
+            "opponent_team": opponent_team or None,
+            "map_name": map_name,
+            "side": side,
+            "economy_tier": economy_tier,
+        },
+        "sample": {
+            "rounds": operator["sample_rounds"],
+            "matches": operator["sample_matches"],
+            "confidence_label": operator["confidence_label"],
+            "single_match_spike": operator["single_match_spike"],
+        },
+        "sniper_rates": {
+            "kills": operator["sniper_rates"]["sniper_kills"],
+            "deaths": operator["sniper_rates"]["sniper_deaths"],
+            "kd": operator["sniper_rates"]["kill_death_ratio"],
+            "kill_rounds": operator["sniper_rates"]["kill_rounds"],
+        },
+        "opening_duels": {
+            "kills": operator["opening_duels"]["opening_kills"],
+            "deaths": operator["opening_duels"]["opening_deaths"],
+            "win_rate": operator["opening_duels"]["win_rate"],
+        },
+        "top_operator_threats": [
+            {
+                "player": t["player"],
+                "sniper_kills": t["sniper_kills"],
+                "kill_rounds": t["kill_rounds"],
+            }
+            for t in brief["top_operator_threats"][:3]
+        ],
+        "top_map_fraggers": fraggers,
+        "danger_zones": [
+            {
+                "callout": z.get("callout"),
+                "site": z.get("site"),
+                "weapon": z.get("weapon_name"),
+                "kills": z["sample_count"],
+                "round_win_rate": z.get("round_win_rate"),
+            }
+            for z in operator["danger_zones"][:5]
+        ],
+        "site_bias": operator.get("site_bias", []),
+        "utility_summary": {
+            "cast_count": utility["cast_count"],
+            "median_clock": utility["timing_consistency"]["median_round_clock_seconds"],
+            "cadence": {
+                k: v["casts"] for k, v in utility["timing_consistency"]["cadence"].items()
+            },
+            "top_habits": [
+                {
+                    "agent": h.get("agent"),
+                    "ability": h["ability_name"],
+                    "casts": h["casts"],
+                    "cast_rounds": h["cast_rounds"],
+                }
+                for h in brief["top_utility_habits"][:4]
+            ],
+            "exploitable_gaps": len(utility["timing_consistency"]["exploitable_timing_gaps"]),
+        },
+        "economy_vulnerabilities": [
+            {
+                "tier": e["economy_tier"],
+                "wins": e["rounds_won"],
+                "decided": e["rounds_decided"],
+                "win_rate": e["win_rate"],
+            }
+            for e in brief["economy_vulnerabilities"]
+            if e["rounds_decided"] > 0
+        ],
+    }
+
+    evidence_pool: list[dict[str, Any]] = []
+    if matchup:
+        dossier["matchup"] = {
+            "head_to_head": {
+                "rounds_played": matchup["head_to_head"]["rounds_played"],
+                "attack_wins": matchup["head_to_head"]["attack_wins"],
+                "defense_wins": matchup["head_to_head"]["defense_wins"],
+                "attack_win_rate": matchup["head_to_head"]["attack_win_rate"],
+            },
+            "collision_zones": [
+                {
+                    "callout": c["callout"],
+                    "risk_score": c["risk_score"],
+                    "defense_kills": c["defense_kills"],
+                    "attack_engagements": c["attack_engagements"],
+                    "counter_call": c["counter_call"],
+                }
+                for c in matchup["collision_zones"][:3]
+            ],
+            "exploit_lanes": [
+                {
+                    "label": lane["label"],
+                    "exploit_score": lane["exploit_score"],
+                    "defense_utility_share": lane["defense_utility_share"],
+                    "defense_sniper_kills": lane["defense_sniper_kills"],
+                    "recommendation": lane["recommendation"],
+                }
+                for lane in matchup["exploit_lanes"][:3]
+            ],
+            "win_rate_swings": [
+                {
+                    "title": s["title"],
+                    "delta_pp": s["delta_pp"],
+                    "positive_label": s["positive_label"],
+                    "positive_wr": s["positive"]["win_rate"],
+                    "negative_wr": s["negative"]["win_rate"],
+                }
+                for s in matchup["win_rate_swings"]
+            ],
+        }
+        evidence_pool.extend(matchup["head_to_head"]["evidence_rounds"][:4])
+        for c in matchup["collision_zones"][:2]:
+            evidence_pool.extend(c["evidence_rounds"][:2])
+        for lane in matchup["exploit_lanes"][:2]:
+            evidence_pool.extend(lane["evidence_rounds"][:2])
+
+    if brief["top_operator_threats"]:
+        evidence_pool.extend(brief["top_operator_threats"][0]["evidence_rounds"][:4])
+    evidence_pool.extend(operator["sniper_rates"]["evidence_rounds"][:4])
+    evidence_pool.extend(operator["opening_duels"]["evidence_rounds"][:4])
+    evidence_pool.extend(brief["evidence_rounds"][:4])
+
+    deduped: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, int]] = set()
+    for ev in evidence_pool:
+        key = (str(ev["series_id"]), str(ev["map_name"]).lower(), int(ev["round_number"]))
+        if key not in seen:
+            seen.add(key)
+            deduped.append(ev)
+        if len(deduped) >= 8:
+            break
+
+    return dossier, deduped
+
+
+def _deterministic_coach_synthesis(
+    question: str,
+    dossier: dict[str, Any],
+) -> dict[str, Any]:
+    q = re.sub(r"\s+", " ", question.casefold()).strip()
+    ctx = dossier["context"]
+    team = ctx["team"]
+    opp = ctx["opponent_team"]
+    map_name = ctx["map_name"]
+    sample = dossier["sample"]
+    rounds_n = sample["rounds"]
+    matches_n = sample["matches"]
+
+    if rounds_n == 0 and not dossier.get("matchup"):
+        return {
+            "headline": f"No Ingested Telemetry for {team} on {map_name}",
+            "answer": f"STRATOS has 0 indexed rounds for {team} on {map_name}. Switch to an ingested map in the Map Pool picker to generate verified tactical calls.",
+            "bullets": [
+                "Zero synthetic data policy: STRATOS never fabricates stats on unplayed maps.",
+                "Open MAP POOL to jump directly to maps with verified GRID rounds.",
+            ],
+            "voice_summary": f"No indexed rounds exist for {team} on {map_name}. Select an ingested map from the map pool.",
+        }
+
+    # Fuzzy match Operator / Sniper player queries (handles typos like "oprator", "best op", "awp")
+    if re.search(r"\b(op\w*r|op|awp|snip\w*|marshal|outlaw)\b", q) and re.search(
+        r"\b(who|best|top|lead|carry|main|player|threat)\b", q
+    ):
+        threats = dossier["top_operator_threats"]
+        fraggers = dossier["top_map_fraggers"]
+        zones = dossier["danger_zones"]
+        if threats:
+            lead = threats[0]
+            top_zone = zones[0]["callout"] if zones and zones[0].get("callout") else "primary sightlines"
+            bullets = [
+                f"Primary Operator: {lead['player']} ({lead['sniper_kills']} Operator kills across {lead['kill_rounds']}/{rounds_n} rounds, {matches_n} matches).",
+                f"Team Sniper Output: {dossier['sniper_rates']['kills']}K / {dossier['sniper_rates']['deaths']}D across {rounds_n} sampled rounds.",
+                f"Priority Clear Zone: Pre-flash or smoke {top_zone} before taking dry first contact.",
+            ]
+            return {
+                "headline": f"{lead['player']} Leads {team} Operator Output on {map_name}",
+                "answer": f"{lead['player']} is {team}'s #1 Operator threat on {map_name} with {lead['sniper_kills']} Operator kills across {lead['kill_rounds']}/{rounds_n} sampled rounds ({matches_n} matches).",
+                "bullets": bullets,
+                "voice_summary": f"{lead['player']} leads {team} on {map_name} with {lead['sniper_kills']} Operator kills across {lead['kill_rounds']} of {rounds_n} rounds.",
+            }
+        top_f = fraggers[0] if fraggers else None
+        if top_f:
+            return {
+                "headline": f"Zero Operator Kills — Rifle Threat Is {top_f['player']}",
+                "answer": f"{team} recorded 0 Operator kills across {rounds_n} rounds on {map_name} ({matches_n} matches). Instead, {top_f['player']} drives their fragging with {top_f['kills']} total kills ({top_f['opening_kills']} opening duels).",
+                "bullets": [
+                    f"Operator usage: 0/{rounds_n} rounds — do not over-invest anti-Op jump-peeks.",
+                    f"Top Contact Threat: {top_f['player']} ({top_f['kills']} kills, {top_f['opening_kills']} opening kills).",
+                    f"Opening Duel Rate: {round((dossier['opening_duels']['win_rate'] or 0) * 100)}% across {rounds_n} rounds.",
+                ],
+                "voice_summary": f"{team} has zero Operator kills on {map_name}. Watch {top_f['player']} instead with {top_f['kills']} kills.",
+            }
+
+    # Matchup / Exploit / Counter / Crack queries
+    if dossier.get("matchup") and re.search(
+        r"\b(exploit|crack|beat|counter|matchup|vs|against|swing|lane|timeout|gameplan|plan)\b", q
+    ):
+        m = dossier["matchup"]
+        top_lane = m["exploit_lanes"][0] if m["exploit_lanes"] else None
+        top_col = m["collision_zones"][0] if m["collision_zones"] else None
+        swings = [s for s in m["win_rate_swings"] if s["delta_pp"] is not None]
+        top_swing = max(swings, key=lambda s: abs(s["delta_pp"])) if swings else None
+        bullets = []
+        if top_lane:
+            bullets.append(
+                f"Primary Green Exploit: {top_lane['label']} (Score {top_lane['exploit_score']}, only {round(top_lane['defense_utility_share'] * 100)}% defensive utility share)."
+            )
+        if top_col:
+            bullets.append(
+                f"Avoid Red Collision: {top_col['callout']} (Risk {top_col['risk_score']}) — {top_col['counter_call']}"
+            )
+        if top_swing:
+            bullets.append(
+                f"Key Win-Rate Lever: {top_swing['title']} ({top_swing['delta_pp']:+.1f} pp swing)."
+            )
+        headline = f"{team} vs {opp} · {map_name} Tactical Gameplan"
+        answer = (
+            f"Against {opp} on {map_name}, attack {top_lane['label']} first (Exploit {top_lane['exploit_score']}) "
+            f"while denying {top_col['callout']} collisions (Risk {top_col['risk_score']})."
+            if top_lane and top_col
+            else f"Direct H2H on {map_name}: {m['head_to_head']['attack_wins']} attack wins in {m['head_to_head']['rounds_played']} rounds."
+        )
+        return {
+            "headline": headline,
+            "answer": answer,
+            "bullets": bullets or [f"H2H sample: {m['head_to_head']['rounds_played']} rounds."],
+            "voice_summary": answer,
+        }
+
+    # Timeout / Gameplan / Eco / Utility queries
+    if re.search(r"\b(eco|force|buy|money|economy)\b", q):
+        econs = dossier["economy_vulnerabilities"]
+        weakest = min(econs, key=lambda e: e["win_rate"] if e["win_rate"] is not None else 1.0) if econs else None
+        bullets = [
+            f"{e['tier'].upper()}: {round((e['win_rate'] or 0) * 100)}% WR ({e['wins']}/{e['decided']}R)"
+            for e in econs
+        ]
+        if weakest:
+            ans = f"{team}'s sharpest economy vulnerability on {map_name} is {weakest['tier'].upper()} ({round((weakest['win_rate'] or 0) * 100)}% WR across {weakest['wins']}/{weakest['decided']} rounds)."
+        else:
+            ans = f"No decided economy splits found for {team} on {map_name}."
+        return {
+            "headline": f"{team} Economy Breakdown · {map_name}",
+            "answer": ans,
+            "bullets": bullets[:4] or ["Not enough decided economy rounds."],
+            "voice_summary": ans,
+        }
+
+    if re.search(r"\b(util|ability|cast|smoke|flash|timing|cadence|early|late)\b", q):
+        u = dossier["utility_summary"]
+        cad = u["cadence"]
+        top_h = u["top_habits"][0] if u["top_habits"] else None
+        ans = (
+            f"{team} logged {u['cast_count']} utility casts on {map_name} "
+            f"(Early {cad.get('early', 0)} · Mid {cad.get('mid', 0)} · Late {cad.get('late', 0)}), "
+            f"with {u['exploitable_gaps']} exploitable timing gaps."
+        )
+        bullets = [
+            f"Median Cast Clock: {u['median_clock']:.1f}s" if u["median_clock"] is not None else "Median Cast Clock: unavailable",
+            f"Signature Habit: {top_h['agent']} {top_h['ability']} ({top_h['casts']} casts in {top_h['cast_rounds']}/{rounds_n}R)." if top_h else "No dominant single ability habit.",
+            f"Timing Windows: {u['exploitable_gaps']} gap openings detected — re-hit sites right after early utility expires.",
+        ]
+        return {
+            "headline": f"{team} Utility Cadence · {map_name}",
+            "answer": ans,
+            "bullets": bullets,
+            "voice_summary": ans,
+        }
+
+    # Default: 60-Second VCT Tactical Timeout Script
+    top_op = dossier["top_operator_threats"][0] if dossier["top_operator_threats"] else None
+    top_zone = dossier["danger_zones"][0] if dossier["danger_zones"] else None
+    top_habit = dossier["utility_summary"]["top_habits"][0] if dossier["utility_summary"]["top_habits"] else None
+    open_wr = dossier["opening_duels"]["win_rate"]
+    bullets = [
+        (
+            f"Anti-Sniper Protocol: Respect {top_op['player']} ({top_op['sniper_kills']} Op kills) around {top_zone['callout'] if top_zone else 'long lanes'}; use layered recon/smoke before dry swinging."
+            if top_op
+            else f"Contact Protocol: 0 Operator kills recorded across {rounds_n}R — prioritize trade spacing over anti-Op utility."
+        ),
+        (
+            f"Opening Duel Edge: {team} converts {round(open_wr * 100)}% of opening duels ({dossier['opening_duels']['kills']}K/{dossier['opening_duels']['deaths']}D)."
+            if open_wr is not None
+            else "Opening Duels: Balanced early contact profile."
+        ),
+        (
+            f"Utility Counter: Expect {top_habit['agent']} {top_habit['ability']} ({top_habit['casts']} casts); bait early utility then hit during the {dossier['utility_summary']['exploitable_gaps']} timing gaps."
+            if top_habit
+            else f"Utility Tempo: {dossier['utility_summary']['cast_count']} total casts logged on {map_name}."
+        ),
+    ]
+    return {
+        "headline": f"60s Tactical Timeout Brief · {team} on {map_name}",
+        "answer": f"Grounded VCT brief for {team} on {map_name} ({rounds_n} rounds, {matches_n} matches). Click any proof round to verify in 60fps replay.",
+        "bullets": bullets,
+        "voice_summary": f"Timeout brief for {team} on {map_name}. " + " ".join(bullets[:2]),
+    }
+
+
+def ask_grounded_ai_coach(
+    question: str,
+    team: str,
+    map_name: str,
+    side: str = "all",
+    economy_tier: str = "all",
+    opponent_team: str | None = None,
+    store: Store | None = None,
+) -> dict[str, Any]:
+    dossier, evidence = _build_verified_dossier(
+        team=team,
+        map_name=map_name,
+        side=side,
+        economy_tier=economy_tier,
+        opponent_team=opponent_team,
+        store=store,
+    )
+
+    system_prompt = (
+        "You are STRATOS, Cloud9's VCT VALORANT Chief Tactical Strategist. "
+        "Answer the coach's question STRICTLY using the verified SQLite telemetry JSON provided. "
+        "NEVER invent player names, kills, percentages, or callouts not present in the JSON. "
+        "Return valid JSON with exactly these keys: "
+        '{"headline": "short punchy VCT broadcast title (<= 10 words)", '
+        '"answer": "2-sentence direct tactical answer citing exact k/N numbers from the JSON", '
+        '"bullets": ["3 concise, actionable stage-coach calls grounded in the JSON"], '
+        '"voice_summary": "1-2 crisp spoken sentences for live headset comms"}.'
+    )
+
+    gemini_result, model_used = _call_gemini_json(
+        system_prompt,
+        {"question": question, "verified_telemetry": dossier},
+    )
+
+    if gemini_result and isinstance(gemini_result.get("answer"), str):
+        bullets = gemini_result.get("bullets")
+        if not isinstance(bullets, list):
+            bullets = []
+        return {
+            "status": "answered",
+            "engine": f"gemini:{model_used}",
+            "grounded": True,
+            "question": question,
+            "headline": str(gemini_result.get("headline") or f"{team} · {map_name} Intelligence"),
+            "answer": str(gemini_result["answer"]),
+            "bullets": [str(b) for b in bullets[:4]],
+            "voice_summary": str(gemini_result.get("voice_summary") or gemini_result["answer"]),
+            "sample_rounds": dossier["sample"]["rounds"],
+            "sample_matches": dossier["sample"]["matches"],
+            "confidence_label": dossier["sample"]["confidence_label"],
+            "single_match_spike": dossier["sample"]["single_match_spike"],
+            "evidence_rounds": evidence,
+        }
+
+    fallback = _deterministic_coach_synthesis(question, dossier)
+    return {
+        "status": "answered",
+        "engine": "deterministic_sql",
+        "grounded": True,
+        "question": question,
+        "headline": fallback["headline"],
+        "answer": fallback["answer"],
+        "bullets": fallback["bullets"],
+        "voice_summary": fallback["voice_summary"],
+        "sample_rounds": dossier["sample"]["rounds"],
+        "sample_matches": dossier["sample"]["matches"],
+        "confidence_label": dossier["sample"]["confidence_label"],
+        "single_match_spike": dossier["sample"]["single_match_spike"],
+        "evidence_rounds": evidence,
+    }
+
+
+def explain_round_replay(
+    series_id: str,
+    map_name: str,
+    round_number: int,
+    store: Store | None = None,
+) -> dict[str, Any]:
+    replay = get_round_replay(series_id, map_name, round_number, store=store)
+    timeline = replay["timeline"]
+    setup = next((e for e in timeline if e["type"] == "economy_setup"), {})
+    outcome = next((e for e in timeline if e["type"] == "round_outcome"), {})
+    kills = [e for e in timeline if e["type"] == "kill"]
+    casts = [e for e in timeline if e["type"] == "ability_cast"]
+
+    compact_round = {
+        "map_name": replay["map_name"],
+        "round_number": replay["round_number"],
+        "attacking_team": setup.get("attacking_team"),
+        "defending_team": setup.get("defending_team"),
+        "attack_economy": setup.get("attack_economy_tier"),
+        "defense_economy": setup.get("defense_economy_tier"),
+        "winner": outcome.get("winner"),
+        "utility_cast_count": len(casts),
+        "kills": [
+            {
+                "kill_index": k.get("kill_index"),
+                "clock_seconds": k.get("clock_seconds"),
+                "killer": k.get("killer"),
+                "killer_team": k.get("killer_team"),
+                "victim": k.get("victim"),
+                "weapon": k.get("weapon_name"),
+                "callout": k.get("callout"),
+                "opening_duel": k.get("is_opening_duel"),
+            }
+            for k in kills
+        ],
+    }
+
+    system_prompt = (
+        "You are a VCT Champions VALORANT broadcast analyst breaking down a single round strictly from verified telemetry JSON. "
+        "NEVER invent events. Return valid JSON with keys: "
+        '{"headline": "punchy 6-9 word broadcast headline", '
+        '"turning_point": "1-2 sentences explaining why the winner took this round", '
+        '"tactical_takeaway": "1 concise coaching lesson for next time", '
+        '"beats": [{"clock_seconds": number, "label": "short tag like FIRST BLOOD or TRADE", "commentary": "1 crisp sentence"}]}.'
+    )
+
+    gemini_result, model_used = _call_gemini_json(system_prompt, compact_round, timeout=18.0)
+    if gemini_result and isinstance(gemini_result.get("turning_point"), str):
+        raw_beats = gemini_result.get("beats") if isinstance(gemini_result.get("beats"), list) else []
+        beats = []
+        for b in raw_beats[:5]:
+            if isinstance(b, dict):
+                beats.append({
+                    "clock_seconds": float(b.get("clock_seconds") or 0.0),
+                    "label": str(b.get("label") or "KEY BEAT"),
+                    "commentary": str(b.get("commentary") or ""),
+                })
+        return {
+            "engine": f"gemini:{model_used}",
+            "grounded": True,
+            "series_id": str(series_id),
+            "map_name": replay["map_name"],
+            "round_number": round_number,
+            "headline": str(gemini_result.get("headline") or f"{replay['map_name']} R{round_number} Breakdown"),
+            "turning_point": str(gemini_result["turning_point"]),
+            "tactical_takeaway": str(gemini_result.get("tactical_takeaway") or ""),
+            "beats": beats,
+        }
+
+    # Deterministic broadcast director breakdown when no Gemini key is configured
+    winner = outcome.get("winner") or "Unresolved"
+    atk = setup.get("attacking_team") or "Attack"
+    dfn = setup.get("defending_team") or "Defense"
+    atk_econ = str(setup.get("attack_economy_tier") or "unknown").upper()
+    def_econ = str(setup.get("defense_economy_tier") or "unknown").upper()
+    fb = kills[0] if kills else None
+    last_k = kills[-1] if kills else None
+
+    beats: list[dict[str, Any]] = []
+    if fb:
+        loc = f" at {fb['callout']}" if fb.get("callout") else ""
+        beats.append({
+            "clock_seconds": float(fb.get("clock_seconds") or 0.0),
+            "label": "FIRST BLOOD",
+            "commentary": f"{fb['killer']} ({fb.get('weapon_name') or 'rifle'}) drops {fb['victim']}{loc}, swinging early man-advantage to {fb.get('killer_team') or 'their squad'}.",
+        })
+    if len(kills) >= 3:
+        mid = kills[len(kills) // 2]
+        beats.append({
+            "clock_seconds": float(mid.get("clock_seconds") or 0.0),
+            "label": "MID-ROUND SWING",
+            "commentary": f"{mid['killer']} secures kill #{mid.get('kill_index', 2)} onto {mid['victim']} with {mid.get('weapon_name') or 'rifle'}, collapsing the rotation.",
+        })
+    if last_k and last_k is not fb:
+        beats.append({
+            "clock_seconds": float(last_k.get("clock_seconds") or 0.0),
+            "label": "CLOSER",
+            "commentary": f"{last_k['killer']} closes the skirmish on {last_k['victim']}, locking in {winner}'s round.",
+        })
+
+    if fb:
+        turning = (
+            f"{winner} converted a {atk_econ} ({atk}) vs {def_econ} ({dfn}) round after "
+            f"{fb['killer']} opened with First Blood onto {fb['victim']} across {len(kills)} total eliminations and {len(casts)} utility casts."
+        )
+        takeaway = (
+            f"Contest {fb['callout']} with a trade partner or pre-flash to deny {fb['killer']}'s opening pick."
+            if fb.get("callout")
+            else f"Pair utility earlier ({len(casts)} casts logged) to trade out {fb['killer']}'s opening duel."
+        )
+    else:
+        turning = f"{winner} secured Round {round_number} ({atk_econ} vs {def_econ}) with {len(casts)} utility casts and {len(kills)} recorded eliminations."
+        takeaway = "Review utility timing along the scrubber to confirm site-control spacing."
+
+    return {
+        "engine": "deterministic_sql",
+        "grounded": True,
+        "series_id": str(series_id),
+        "map_name": replay["map_name"],
+        "round_number": round_number,
+        "headline": f"{winner} Closes {replay['map_name']} R{round_number} ({len(kills)}K · {len(casts)}U)",
+        "turning_point": turning,
+        "tactical_takeaway": takeaway,
+        "beats": beats,
+    }

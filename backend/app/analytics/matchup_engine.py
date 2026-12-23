@@ -519,6 +519,10 @@ def get_matchup_collision(
         )
         best_window["is_optimal_strike"] = True
 
+    if defense_sample["rounds"] == 0:
+        collision_zones = []
+        exploit_lanes = []
+
     return {
         "attack_team": attack_team,
         "defense_team": defense_team,

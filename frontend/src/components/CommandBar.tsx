@@ -3,9 +3,9 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  postCopilotQuery,
+  postAICoach,
+  type AICoachResponse,
   type ClockBucket,
-  type CopilotResponse,
   type EconomyTier,
   type MapInfo,
   type RiotAssetBundle,
@@ -34,10 +34,47 @@ interface CommandBarProps {
   onSideChange: (side: SideFilter) => void;
   onEconomyChange: (tier: EconomyTier) => void;
   onClockChange: (bucket: ClockBucket) => void;
+  onVoiceAction?: (action: "toggle_25d" | "toggle_heatmap") => void;
   onEvidenceSelect: (round: RoundEvidence) => void;
 }
 
-type PickerMenu = "team" | "opponent" | "map" | null;
+type PickerMenu = "team" | "opponent" | "map" | "economy" | "clock" | null;
+
+interface SpeechRecognitionResultLike {
+  0: { transcript: string };
+}
+
+interface SpeechRecognitionEventLike {
+  results: ArrayLike<SpeechRecognitionResultLike>;
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+const ECONOMY_OPTIONS: Array<{ value: EconomyTier; label: string; short: string }> = [
+  { value: "all", label: "ALL BUY TIERS", short: "ALL TIERS" },
+  { value: "full", label: "FULL BUY", short: "FULL BUY" },
+  { value: "half", label: "HALF BUY", short: "HALF BUY" },
+  { value: "force", label: "FORCE BUY", short: "FORCE" },
+  { value: "eco", label: "ECO / SAVE", short: "ECO" },
+];
+
+const CLOCK_OPTIONS: Array<{ value: ClockBucket; label: string; short: string }> = [
+  { value: "all", label: "ALL CLOCK WINDOWS", short: "ALL WINDOWS" },
+  { value: "early", label: "EARLY · 0–30S", short: "0–30S" },
+  { value: "mid", label: "MID · 30–70S", short: "30–70S" },
+  { value: "late", label: "LATE · 70S+", short: "70S+" },
+];
 
 function orderedTeams(teams: string[]) {
   return [...teams].sort((a, b) => {
@@ -67,16 +104,6 @@ function teamMonogram(name: string) {
   return clean.slice(0, 3).toUpperCase() || "—";
 }
 
-function copilotSampleLabel(result: CopilotResponse) {
-  const numerator = result.top_player?.kill_rounds ??
-    result.metrics?.cast_rounds ??
-    result.metrics?.kill_rounds;
-  if (numerator === undefined) {
-    return `${result.sample_rounds}R · ${result.sample_matches}M`;
-  }
-  return `${numerator}/${result.sample_rounds}R · ${result.sample_matches}M`;
-}
-
 export default function CommandBar({
   teams,
   maps,
@@ -96,14 +123,19 @@ export default function CommandBar({
   onSideChange,
   onEconomyChange,
   onClockChange,
+  onVoiceAction,
   onEvidenceSelect,
 }: CommandBarProps) {
   const [openMenu, setOpenMenu] = useState<PickerMenu>(null);
   const [question, setQuestion] = useState("");
-  const [copilotResult, setCopilotResult] = useState<CopilotResponse | null>(null);
-  const [copilotError, setCopilotError] = useState<string | null>(null);
+  const [aiResult, setAiResult] = useState<AICoachResponse | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
   const [isAsking, setIsAsking] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceToast, setVoiceToast] = useState<string | null>(null);
+  const [speakEnabled, setSpeakEnabled] = useState(false);
   const barRef = useRef<HTMLElement>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -137,32 +169,172 @@ export default function CommandBar({
   const orderedMaps = [...ingestedList, ...emptyList];
   const activeMapSplash = findMapAsset(riotAssets, selectedMap)?.splash;
 
-  async function askCopilot(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!question.trim() || !selectedTeam || !selectedMap) return;
+  const activeEconLabel = ECONOMY_OPTIONS.find((o) => o.value === economyTier)?.short ?? "ALL TIERS";
+  const activeClockLabel = CLOCK_OPTIONS.find((o) => o.value === clockBucket)?.short ?? "ALL WINDOWS";
 
-    setIsAsking(true);
-    setCopilotError(null);
-    setCopilotResult(null);
+  const presetChips = opponentTeam
+    ? [
+        `How to crack ${opponentTeam} on ${selectedMap}?`,
+        `Best exploit lane vs ${opponentTeam}`,
+        `60s timeout script vs ${opponentTeam}`,
+        `Who is the top Operator player?`,
+      ]
+    : [
+        `Who is the top Operator player?`,
+        `60s tactical timeout script`,
+        `Economy vulnerabilities on ${selectedMap}`,
+        `Early utility habits & timing gaps`,
+      ];
+
+  function speakText(text: string) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     try {
-      const result = await postCopilotQuery({
-        question: question.trim(),
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = 1.06;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // Ignore speech synthesis errors on unsupported environments
+    }
+  }
+
+  async function runCoachQuery(promptText: string, speakReply = speakEnabled) {
+    const clean = promptText.trim();
+    if (!clean || !selectedTeam || !selectedMap) return;
+    setQuestion(clean);
+    setIsAsking(true);
+    setAiError(null);
+    try {
+      const result = await postAICoach({
+        question: clean,
         team: selectedTeam,
         map_name: selectedMap,
+        side,
+        economy_tier: economyTier,
+        opponent_team: opponentTeam || null,
       });
-      setCopilotResult(result);
+      setAiResult(result);
+      if (speakReply && result.voice_summary) {
+        speakText(result.voice_summary);
+      }
     } catch (error) {
-      setCopilotError(
-        error instanceof Error ? error.message : "Copilot request failed.",
-      );
+      setAiError(error instanceof Error ? error.message : "AI Coach request failed.");
     } finally {
       setIsAsking(false);
     }
   }
 
+  async function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await runCoachQuery(question);
+  }
+
+  function handleVoiceTranscript(rawTranscript: string) {
+    const lower = rawTranscript.toLowerCase();
+    const matchedActions: string[] = [];
+
+    for (const m of maps) {
+      if (lower.includes(m.name.toLowerCase())) {
+        onMapChange(m.name);
+        matchedActions.push(`MAP→${m.name.toUpperCase()}`);
+        break;
+      }
+    }
+
+    if (lower.includes("swap")) {
+      onSwapTeams();
+      matchedActions.push("SWAPPED SIDES");
+    } else if (lower.includes("defense") || lower.includes("defend")) {
+      onSideChange("defense");
+      matchedActions.push("SIDE→DEF");
+    } else if (lower.includes("attack")) {
+      onSideChange("attack");
+      matchedActions.push("SIDE→ATK");
+    }
+
+    if (lower.includes("2.5") || lower.includes("3d") || lower.includes("holo")) {
+      onVoiceAction?.("toggle_25d");
+      matchedActions.push("2.5D HOLO");
+    }
+    if (lower.includes("heatmap") || lower.includes("heat map")) {
+      onVoiceAction?.("toggle_heatmap");
+      matchedActions.push("HEATMAP");
+    }
+
+    const vsMatch = lower.match(/(?:versus|vs\.?|against)\s+([a-z0-9\s]+)/);
+    if (vsMatch) {
+      const spokenOpp = vsMatch[1].trim();
+      const foundOpp = opponentOptions.find(
+        (t) => spokenOpp.includes(t.toLowerCase()) || t.toLowerCase().includes(spokenOpp.split(" ")[0]),
+      );
+      if (foundOpp) {
+        onOpponentChange(foundOpp);
+        matchedActions.push(`VS→${foundOpp}`);
+      }
+    }
+
+    if (matchedActions.length > 0) {
+      setVoiceToast(`VOICE: ${matchedActions.join(" · ")}`);
+      window.setTimeout(() => setVoiceToast(null), 3200);
+    }
+
+    const looksLikeQuestion =
+      lower.includes("who") ||
+      lower.includes("how") ||
+      lower.includes("what") ||
+      lower.includes("best") ||
+      lower.includes("top") ||
+      lower.includes("exploit") ||
+      lower.includes("timeout") ||
+      lower.includes("counter") ||
+      lower.includes("operator") ||
+      lower.includes("eco") ||
+      matchedActions.length === 0;
+
+    if (looksLikeQuestion) {
+      void runCoachQuery(rawTranscript, true);
+    }
+  }
+
+  function toggleVoiceCoach() {
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+    const win = window as unknown as {
+      SpeechRecognition?: SpeechRecognitionCtor;
+      webkitSpeechRecognition?: SpeechRecognitionCtor;
+    };
+    const Ctor = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!Ctor) {
+      setAiError("Browser Speech Recognition unavailable — try Chrome/Edge or type directly.");
+      return;
+    }
+    setAiError(null);
+    const rec = new Ctor();
+    rec.lang = "en-US";
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    rec.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript ?? "";
+      if (transcript) handleVoiceTranscript(transcript);
+    };
+    rec.onerror = () => {
+      setListening(false);
+    };
+    rec.onend = () => {
+      setListening(false);
+    };
+    recognitionRef.current = rec;
+    setListening(true);
+    rec.start();
+  }
+
   return (
     <section className="command-shell" aria-label="War room command bar" ref={barRef}>
       <div className="command-rail">
+        {/* Visual Team Picker */}
         <div className="filter-control picker-anchor">
           <span className="control-label">{opponentTeam ? "ATTACK TEAM" : "TEAM"}</span>
           <button
@@ -205,6 +377,7 @@ export default function CommandBar({
           )}
         </div>
 
+        {/* Visual VS Opponent Picker + Swap */}
         <div style={{ display: "flex", alignItems: "flex-end", gap: 4 }}>
           <div className="filter-control picker-anchor">
             <span className="control-label" style={opponentTeam ? { color: "#ff707d" } : undefined}>
@@ -272,6 +445,7 @@ export default function CommandBar({
           )}
         </div>
 
+        {/* Visual Map Splash Picker */}
         <div className="filter-control picker-anchor">
           <span className="control-label">MAP POOL</span>
           <button
@@ -333,6 +507,7 @@ export default function CommandBar({
           )}
         </div>
 
+        {/* Side Segmented Toggle */}
         <fieldset className="segmented-filter">
           <legend className="control-label">SIDE</legend>
           {(["all", "attack", "defense"] as const).map((value) => (
@@ -348,89 +523,196 @@ export default function CommandBar({
           ))}
         </fieldset>
 
-        <label className="filter-control compact-control">
+        {/* Custom Tactical Economy Picker */}
+        <div className="filter-control picker-anchor" style={{ minWidth: 96 }}>
           <span className="control-label">ECONOMY</span>
-          <select
-            aria-label="Economy tier filter"
-            onChange={(event) => onEconomyChange(event.target.value as EconomyTier)}
-            value={economyTier}
+          <button
+            aria-expanded={openMenu === "economy"}
+            className={`picker-trigger${openMenu === "economy" ? " open" : ""}`}
+            onClick={() => setOpenMenu((m) => (m === "economy" ? null : "economy"))}
+            style={{ minWidth: 96 }}
+            type="button"
           >
-            <option value="all">ALL TIERS</option>
-            <option value="full">FULL BUY</option>
-            <option value="half">HALF BUY</option>
-            <option value="force">FORCE</option>
-            <option value="eco">ECO</option>
-          </select>
-        </label>
+            <span style={{ flex: 1, textAlign: "left" }}>{activeEconLabel}</span>
+            <span style={{ color: "#64748b", fontSize: 8 }}>▼</span>
+          </button>
+          {openMenu === "economy" && (
+            <div className="picker-popover" role="listbox" aria-label="Economy filter">
+              <div className="compact-popover-list">
+                {ECONOMY_OPTIONS.map((opt) => (
+                  <button
+                    className={`team-option-card${economyTier === opt.value ? " active" : ""}`}
+                    key={opt.value}
+                    onClick={() => {
+                      onEconomyChange(opt.value);
+                      setOpenMenu(null);
+                    }}
+                    type="button"
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
 
-        <label className="filter-control clock-control">
+        {/* Custom Tactical Clock Picker */}
+        <div className="filter-control picker-anchor" style={{ minWidth: 104 }}>
           <span className="control-label">CLOCK</span>
-          <select
-            aria-label="Clock bucket filter"
-            onChange={(event) => onClockChange(event.target.value as ClockBucket)}
-            value={clockBucket}
+          <button
+            aria-expanded={openMenu === "clock"}
+            className={`picker-trigger${openMenu === "clock" ? " open" : ""}`}
+            onClick={() => setOpenMenu((m) => (m === "clock" ? null : "clock"))}
+            style={{ minWidth: 104 }}
+            type="button"
           >
-            <option value="all">ALL WINDOWS</option>
-            <option value="early">0–30S</option>
-            <option value="mid">30–70S</option>
-            <option value="late">70S+</option>
-          </select>
-        </label>
+            <span style={{ flex: 1, textAlign: "left" }}>{activeClockLabel}</span>
+            <span style={{ color: "#64748b", fontSize: 8 }}>▼</span>
+          </button>
+          {openMenu === "clock" && (
+            <div className="picker-popover" role="listbox" aria-label="Round clock filter">
+              <div className="compact-popover-list">
+                {CLOCK_OPTIONS.map((opt) => (
+                  <button
+                    className={`team-option-card${clockBucket === opt.value ? " active" : ""}`}
+                    key={opt.value}
+                    onClick={() => {
+                      onClockChange(opt.value);
+                      setOpenMenu(null);
+                    }}
+                    type="button"
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
 
-        <form className="copilot-inline-form" onSubmit={askCopilot}>
-          <span className="copilot-mark" aria-hidden="true">COACH //</span>
+        {/* Grounded AI Coach Form + Voice Comms */}
+        <form className="copilot-inline-form" onSubmit={handleFormSubmit}>
+          <span className="copilot-mark" aria-hidden="true">AI COACH //</span>
           <label className="sr-only" htmlFor="copilot-question">
-            Ask a deterministic scouting question
+            Ask STRATOS AI Chief Strategist
           </label>
           <input
             autoComplete="off"
             id="copilot-question"
             onChange={(event) => setQuestion(event.target.value)}
-            placeholder="Who is the top Operator player?"
+            placeholder="Ask anything grounded in GRID telemetry…"
             value={question}
           />
+          <button
+            className={`voice-btn${listening ? " listening" : ""}`}
+            disabled={!apiConnected}
+            onClick={toggleVoiceCoach}
+            title="Voice Coach Comms — speak a scouting question or command (e.g. 'Switch to Lotus in 2.5D')"
+            type="button"
+          >
+            {listening ? (
+              <span className="voice-wave" aria-label="Listening">
+                <i /><i /><i />
+              </span>
+            ) : (
+              "🎙"
+            )}
+          </button>
           <button className="copilot-submit" disabled={isAsking || !apiConnected} type="submit">
-            {isAsking ? "…" : "RUN ↗"}
+            {isAsking ? "THINKING…" : "ASK ↗"}
           </button>
         </form>
       </div>
 
-      {copilotError && <p className="copilot-error" role="alert">{copilotError}</p>}
-      {copilotResult && (
+      {/* 1-Click Tactical Prompt Chips */}
+      <div className="copilot-presets-row">
+        <span className="control-label" style={{ color: "#00aeef" }}>QUICK BRIEFS</span>
+        {presetChips.map((chip) => (
+          <button
+            className="preset-chip"
+            disabled={isAsking || !apiConnected}
+            key={chip}
+            onClick={() => void runCoachQuery(chip)}
+            type="button"
+          >
+            {chip}
+          </button>
+        ))}
+        {voiceToast && (
+          <span style={{ marginLeft: "auto", fontFamily: "var(--font-mono)", fontSize: 8.5, color: "#4adea8" }}>
+            {voiceToast}
+          </span>
+        )}
+        <button
+          className="layer-toggle"
+          onClick={() => setSpeakEnabled((v) => !v)}
+          style={{ marginLeft: voiceToast ? 6 : "auto", fontSize: 8 }}
+          title="Toggle spoken voice readout for AI Coach responses"
+          type="button"
+        >
+          {speakEnabled ? "🔊 VOICE ON" : "🔇 VOICE OFF"}
+        </button>
+      </div>
+
+      {aiError && <p className="copilot-error" role="alert">{aiError}</p>}
+      {aiResult && (
         <div className="copilot-answer" aria-live="polite">
           <div className="answer-copy">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <span className="answer-label">
-                {copilotResult.status === "answered" ? "DETERMINISTIC RESULT" : "NO MATCHING QUERY"}
-              </span>
-              <button
-                className="layer-toggle"
-                onClick={() => setCopilotResult(null)}
-                style={{ padding: "0 4px" }}
-                title="Dismiss copilot result"
-                type="button"
-              >
-                ✕
-              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+                <span className={`ai-engine-pill${aiResult.engine.startsWith("gemini") ? " gemini" : ""}`}>
+                  {aiResult.engine.startsWith("gemini")
+                    ? `✦ ${aiResult.engine.toUpperCase()} · GROUNDED`
+                    : "⚡ SQLITE STRATEGIST · 0% HALLUCINATION"}
+                </span>
+                <strong style={{ fontFamily: "var(--font-display)", fontSize: 15, letterSpacing: "0.03em", color: "#ece8e1" }}>
+                  {aiResult.headline}
+                </strong>
+              </div>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                <button
+                  className="layer-toggle"
+                  onClick={() => speakText(aiResult.voice_summary)}
+                  style={{ padding: "1px 5px" }}
+                  title="Read this brief aloud"
+                  type="button"
+                >
+                  🔊
+                </button>
+                <button
+                  className="layer-toggle"
+                  onClick={() => setAiResult(null)}
+                  style={{ padding: "1px 5px" }}
+                  title="Dismiss AI Coach brief"
+                  type="button"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
-            <p>{copilotResult.answer}</p>
+            <p>{aiResult.answer}</p>
+            {aiResult.bullets.length > 0 && (
+              <ul className="ai-bullets">
+                {aiResult.bullets.map((b, i) => (
+                  <li key={i}>{b}</li>
+                ))}
+              </ul>
+            )}
             <div className="answer-meta">
-              <span>{copilotSampleLabel(copilotResult)}</span>
-              <span className={`confidence-tag confidence-${copilotResult.confidence_label}`}>
-                {copilotResult.confidence_label.replace("_", " ")}
+              <span>{aiResult.sample_rounds}R · {aiResult.sample_matches}M</span>
+              <span className={`confidence-tag confidence-${aiResult.confidence_label}`}>
+                {aiResult.confidence_label.replace("_", " ")}
               </span>
-              {copilotResult.single_match_spike && <span className="warning-inline">SINGLE-MATCH SPIKE</span>}
-              {copilotResult.small_sample_warning && !copilotResult.single_match_spike && (
-                <span className="warning-inline">LOW SAMPLE</span>
-              )}
+              {aiResult.single_match_spike && <span className="warning-inline">SINGLE-MATCH SPIKE</span>}
             </div>
           </div>
           <div className="answer-evidence">
-            <span className="control-label">PROOF ROUNDS · REPLAY</span>
+            <span className="control-label">VERIFIED PROOF ROUNDS · REPLAY</span>
             <RoundEvidenceChips
               compact
               onSelect={onEvidenceSelect}
-              rounds={copilotResult.evidence_rounds}
+              rounds={aiResult.evidence_rounds}
             />
           </div>
         </div>

@@ -109,6 +109,8 @@ export default function WarRoom() {
   const [replay, setReplay] = useState<RoundReplay | null>(null);
 
   const [theaterMode, setTheaterMode] = useState(false);
+  const [view25D, setView25D] = useState(false);
+  const [showHeatmap, setShowHeatmap] = useState(false);
   const [spotlightCallout, setSpotlightCallout] = useState<string | null>(null);
   const [apiLatencyMs, setApiLatencyMs] = useState<number | null>(null);
   const [bootstrapLoading, setBootstrapLoading] = useState(true);
@@ -536,6 +538,10 @@ export default function WarRoom() {
             onSideChange={setSide}
             onSwapTeams={handleSwapTeams}
             onTeamChange={handleTeamChange}
+            onVoiceAction={(action) => {
+              if (action === "toggle_25d") setView25D((v) => !v);
+              if (action === "toggle_heatmap") setShowHeatmap((v) => !v);
+            }}
             opponentTeam={opponentTeam}
             riotAssets={riotAssets}
             selectedMap={selectedMap}
@@ -610,6 +616,10 @@ export default function WarRoom() {
                 replay={replay}
                 riotAssets={riotAssets}
                 spotlightCallout={spotlightCallout}
+                showHeatmap={showHeatmap}
+                onToggleHeatmap={() => setShowHeatmap((v) => !v)}
+                view25D={view25D}
+                onToggle25D={() => setView25D((v) => !v)}
                 theaterMode={theaterMode}
                 utilityData={utilityData}
               />

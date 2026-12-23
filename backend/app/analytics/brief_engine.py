@@ -193,10 +193,36 @@ def get_round_replay(
     )
     auto_cue_seconds = round(max(0.0, first_action - 1.5), 2) if first_action > 3.0 else 0.0
 
+    game_agent_rows = store.fetch_all(
+        """SELECT player, agent, team, COUNT(*) AS casts
+           FROM ability_casts
+           WHERE series_id = ? AND game_id = ? AND agent IS NOT NULL
+           GROUP BY lower(player), lower(agent)
+           ORDER BY casts DESC""",
+        (str(series_id), round_row["game_id"]),
+    )
+    player_agents: dict[str, str] = {}
+    attack_roster: list[str] = []
+    defense_roster: list[str] = []
+    atk_team_low = (round_row.get("attacking_team") or "").casefold()
+    def_team_low = (round_row.get("defending_team") or "").casefold()
+    for row in game_agent_rows:
+        pname = str(row["player"])
+        pkey = pname.casefold()
+        if pkey not in player_agents and row.get("agent"):
+            player_agents[pkey] = str(row["agent"])
+        tlow = (row.get("team") or "").casefold()
+        if tlow == atk_team_low and pname not in attack_roster and len(attack_roster) < 5:
+            attack_roster.append(pname)
+        elif tlow == def_team_low and pname not in defense_roster and len(defense_roster) < 5:
+            defense_roster.append(pname)
+
     return {
         "series_id": str(series_id),
         "map_name": round_row["map_name"],
         "round_number": round_number,
+        "player_agents": player_agents,
+        "rosters": {"attack": attack_roster, "defense": defense_roster},
         "playback": {
             "fps": 60,
             "coordinate_space": "calibrated_minimap_uv",

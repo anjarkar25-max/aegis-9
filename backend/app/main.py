@@ -20,6 +20,7 @@ from backend.app.analytics.matchup_engine import (
 from backend.app.analytics.operator_profiler import get_operator_profile
 from backend.app.analytics.utility_profiler import get_utility_profile
 from backend.app.core.minimap import MAP_TRANSFORMS
+from backend.app.analytics.ai_coach import ask_grounded_ai_coach, explain_round_replay
 from backend.app.core.riot_assets import get_riot_assets_payload
 from backend.app.core.store import get_store
 
@@ -182,6 +183,45 @@ def coach_brief(team: str, map_name: str) -> dict[str, Any]:
 @app.get("/api/assets")
 def riot_assets() -> dict[str, Any]:
     return get_riot_assets_payload()
+
+
+class AICoachRequest(BaseModel):
+    question: str = Field(..., min_length=2, max_length=400)
+    team: str = Field(..., min_length=1, max_length=120)
+    map_name: str = Field(..., min_length=1, max_length=80)
+    side: str = Field(default="all")
+    economy_tier: str = Field(default="all")
+    opponent_team: str | None = Field(default=None)
+
+
+class ExplainRoundRequest(BaseModel):
+    series_id: str = Field(..., min_length=1, max_length=80)
+    map_name: str = Field(..., min_length=1, max_length=80)
+    round_number: int = Field(..., ge=1, le=99)
+
+
+@app.post("/api/ai/coach")
+def ai_coach(payload: AICoachRequest) -> dict[str, Any]:
+    return ask_grounded_ai_coach(
+        question=payload.question,
+        team=payload.team,
+        map_name=payload.map_name,
+        side=payload.side,
+        economy_tier=payload.economy_tier,
+        opponent_team=payload.opponent_team,
+    )
+
+
+@app.post("/api/ai/explain-round")
+def ai_explain_round(payload: ExplainRoundRequest) -> dict[str, Any]:
+    try:
+        return explain_round_replay(
+            series_id=payload.series_id,
+            map_name=payload.map_name,
+            round_number=payload.round_number,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @app.post("/api/copilot/query")

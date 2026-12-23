@@ -488,6 +488,8 @@ export interface RoundReplay {
   series_id: string;
   map_name: string;
   round_number: number;
+  player_agents?: Record<string, string>;
+  rosters?: { attack: string[]; defense: string[] };
   playback: { fps: 60; coordinate_space: "calibrated_minimap_uv"; timing_mode?: string; auto_cue_seconds?: number };
   timeline: ReplayEvent[];
 }
@@ -680,4 +682,65 @@ export interface RiotAssetBundle {
 
 export function getRiotAssets(): Promise<RiotAssetBundle> {
   return requestJson("/api/assets");
+}
+
+export interface AICoachResponse {
+  status: "answered";
+  engine: string;
+  grounded: boolean;
+  question: string;
+  headline: string;
+  answer: string;
+  bullets: string[];
+  voice_summary: string;
+  sample_rounds: number;
+  sample_matches: number;
+  confidence_label: ConfidenceLabel;
+  single_match_spike: boolean;
+  evidence_rounds: RoundEvidence[];
+}
+
+export interface RoundBeat {
+  clock_seconds: number;
+  label: string;
+  commentary: string;
+}
+
+export interface RoundExplanation {
+  engine: string;
+  grounded: boolean;
+  series_id: string;
+  map_name: string;
+  round_number: number;
+  headline: string;
+  turning_point: string;
+  tactical_takeaway: string;
+  beats: RoundBeat[];
+}
+
+export function postAICoach(payload: {
+  question: string;
+  team: string;
+  map_name: string;
+  side?: SideFilter;
+  economy_tier?: EconomyTier;
+  opponent_team?: string | null;
+}): Promise<AICoachResponse> {
+  return requestJson("/api/ai/coach", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function postExplainRound(payload: {
+  series_id: string;
+  map_name: string;
+  round_number: number;
+}): Promise<RoundExplanation> {
+  return requestJson("/api/ai/explain-round", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
 }

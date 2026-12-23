@@ -2,8 +2,10 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
-import type {
-  CastToAimVector,
+import {
+  postExplainRound,
+  type CastToAimVector,
+  type RoundExplanation,
   MapInfo,
   MatchupCollision,
   OperatorProfile,
@@ -36,6 +38,10 @@ interface TacticalCanvasProps {
   onClearReplay?: () => void;
   theaterMode?: boolean;
   onToggleTheater?: () => void;
+  view25D?: boolean;
+  onToggle25D?: () => void;
+  showHeatmap?: boolean;
+  onToggleHeatmap?: () => void;
   emptyMapHint?: EmptyMapHint | null;
   onSelectMap?: (mapName: string) => void;
 }
@@ -634,6 +640,10 @@ export default function TacticalCanvas({
   onClearReplay,
   theaterMode = false,
   onToggleTheater,
+  view25D: controlled25D,
+  onToggle25D,
+  showHeatmap: controlledHeatmap,
+  onToggleHeatmap,
   emptyMapHint = null,
   onSelectMap,
 }: TacticalCanvasProps) {
@@ -655,8 +665,13 @@ export default function TacticalCanvas({
     : "";
   const autoCue = replay?.playback.auto_cue_seconds ?? 0;
 
-  const [view25D, setView25D] = useState(false);
-  const [showHeatmap, setShowHeatmap] = useState(false);
+  const [localView25D, setLocalView25D] = useState(false);
+  const [localShowHeatmap, setLocalShowHeatmap] = useState(false);
+  const view25D = controlled25D ?? localView25D;
+  const showHeatmap = controlledHeatmap ?? localShowHeatmap;
+  const toggle25D = () => (onToggle25D ? onToggle25D() : setLocalView25D((v) => !v));
+  const toggleHeatmap = () => (onToggleHeatmap ? onToggleHeatmap() : setLocalShowHeatmap((v) => !v));
+  const [directorState, setDirectorState] = useState<{ key: string; data: RoundExplanation | null; loading: boolean; error: string | null }>({ key: "", data: null, loading: false, error: null });
   const [showOperator, setShowOperator] = useState(true);
   const [showAllDuels, setShowAllDuels] = useState(false);
   const [showConfirmed, setShowConfirmed] = useState(true);
@@ -1766,6 +1781,11 @@ export default function TacticalCanvas({
   const defAlive = Math.max(0, 5 - defDeaths);
 
   const playerAgentMap = new Map<string, string>();
+  if (replay?.player_agents) {
+    for (const [k, v] of Object.entries(replay.player_agents)) {
+      playerAgentMap.set(k.toLowerCase(), v);
+    }
+  }
   if (replay) {
     for (const ev of replay.timeline) {
       if (ev.type === "ability_cast" && ev.agent) {
@@ -1775,8 +1795,9 @@ export default function TacticalCanvas({
   }
   const atkRoster = replay
     ? Array.from(
-        new Set(
-          replay.timeline
+        new Set([
+          ...(replay.rosters?.attack ?? []),
+          ...replay.timeline
             .flatMap((e) =>
               e.type === "ability_cast" && e.team?.toLowerCase() === atkTeamName.toLowerCase()
                 ? [e.player]
@@ -1788,13 +1809,14 @@ export default function TacticalCanvas({
                   : [],
             )
             .filter(Boolean),
-        ),
+        ]),
       ).slice(0, 5)
     : [];
   const defRoster = replay
     ? Array.from(
-        new Set(
-          replay.timeline
+        new Set([
+          ...(replay.rosters?.defense ?? []),
+          ...replay.timeline
             .flatMap((e) =>
               e.type === "ability_cast" && e.team?.toLowerCase() === defTeamName.toLowerCase()
                 ? [e.player]
@@ -1806,9 +1828,36 @@ export default function TacticalCanvas({
                   : [],
             )
             .filter(Boolean),
-        ),
+        ]),
       ).slice(0, 5)
     : [];
+
+  const activeDirector = directorState.key === replayKey ? directorState : null;
+
+  async function handleExplainRound() {
+    if (!replay) return;
+    if (activeDirector?.data) {
+      setDirectorState({ key: "", data: null, loading: false, error: null });
+      return;
+    }
+    const targetKey = replayKey;
+    setDirectorState({ key: targetKey, data: null, loading: true, error: null });
+    try {
+      const data = await postExplainRound({
+        series_id: replay.series_id,
+        map_name: replay.map_name,
+        round_number: replay.round_number,
+      });
+      setDirectorState({ key: targetKey, data, loading: false, error: null });
+    } catch (err) {
+      setDirectorState({
+        key: targetKey,
+        data: null,
+        loading: false,
+        error: err instanceof Error ? err.message : "Could not explain round.",
+      });
+    }
+  }
   const deadPlayers = new Set(
     visibleReplayEvents.filter((e) => e.type === "kill").map((e) => e.victim.toLowerCase()),
   );
@@ -1856,7 +1905,7 @@ export default function TacticalCanvas({
           <button
             aria-pressed={view25D}
             className={`holo-toggle-btn${view25D ? " active" : ""}`}
-            onClick={() => setView25D((v) => !v)}
+            onClick={toggle25D}
             title="Toggle 2.5D Isometric Broadcast Hologram & Vertical Threat Pillars"
             type="button"
           >
@@ -1905,7 +1954,7 @@ export default function TacticalCanvas({
         <button
           aria-pressed={showHeatmap}
           className={`layer-toggle${showHeatmap ? " selected" : ""}`}
-          onClick={() => setShowHeatmap((value) => !value)}
+          onClick={toggleHeatmap}
           style={showHeatmap ? { borderColor: "#F59E0B", color: "#FDE68A", background: "rgba(245,158,11,0.14)" } : undefined}
           title="Toggle Thermal Territory Density Heatmap"
           type="button"
@@ -2360,6 +2409,65 @@ export default function TacticalCanvas({
           </div>
         )}
 
+        {/* Director's Cut AI Round Commentary Overlay (Sprint B) */}
+        {replay && activeDirector && (activeDirector.data || activeDirector.error) && (
+          <div className="director-card">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 6 }}>
+              <span className={`ai-engine-pill${activeDirector.data?.engine.startsWith("gemini") ? " gemini" : ""}`}>
+                {activeDirector.data?.engine.startsWith("gemini")
+                  ? `? DIRECTOR ? ${activeDirector.data.engine.toUpperCase()}`
+                  : "? DIRECTOR'S CUT ? GROUNDED"}
+              </span>
+              <button
+                className="layer-toggle"
+                onClick={() => setDirectorState({ key: "", data: null, loading: false, error: null })}
+                style={{ padding: "0 4px" }}
+                type="button"
+              >
+                ?
+              </button>
+            </div>
+            {activeDirector.error ? (
+              <p className="muted-copy" style={{ color: "#fca5a5" }}>{activeDirector.error}</p>
+            ) : activeDirector.data && (
+              <div style={{ display: "grid", gap: 6 }}>
+                <strong style={{ fontFamily: "var(--font-display)", fontSize: 16, letterSpacing: "0.03em", color: "#ece8e1" }}>
+                  {activeDirector.data.headline}
+                </strong>
+                <p style={{ margin: 0, fontSize: 10.5, color: "#cbd5e1", lineHeight: 1.4 }}>
+                  {activeDirector.data.turning_point}
+                </p>
+                {activeDirector.data.tactical_takeaway && (
+                  <div style={{ borderLeft: "2px solid #10b981", paddingLeft: 7, fontSize: 9.5, color: "#6ee7b7" }}>
+                    CALL: {activeDirector.data.tactical_takeaway}
+                  </div>
+                )}
+                {activeDirector.data.beats.length > 0 && (
+                  <div style={{ display: "grid", gap: 4, marginTop: 2 }}>
+                    {activeDirector.data.beats.map((beat, idx) => (
+                      <button
+                        className="director-beat-btn"
+                        key={`${beat.label}-${idx}`}
+                        onClick={() => changePlayhead(Math.max(0, beat.clock_seconds - 0.35))}
+                        title="Click to jump playhead to this moment"
+                        type="button"
+                      >
+                        <strong style={{ color: "#38bdf8", fontFamily: "var(--font-mono)" }}>
+                          {clockLabel(beat.clock_seconds)}
+                        </strong>
+                        <span>
+                          <strong style={{ color: "#f59e0b", marginRight: 5 }}>{beat.label}</strong>
+                          {beat.commentary}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Floating Glass Broadcast Replay Dock (Never Clipped!) */}
         {replay && (
           <div className="replay-floating-dock">
@@ -2466,6 +2574,15 @@ export default function TacticalCanvas({
               <option value={1}>1×</option>
               <option value={2}>2×</option>
             </select>
+            <button
+              className="holo-toggle-btn"
+              disabled={activeDirector?.loading}
+              onClick={() => void handleExplainRound()}
+              title="Generate grounded Director's Cut commentary with clickable beat jumps"
+              type="button"
+            >
+              {activeDirector?.loading ? "ANALYZING?" : activeDirector?.data ? "? HIDE AI" : "? EXPLAIN"}
+            </button>
             {onClearReplay && (
               <button
                 className="close-replay"
