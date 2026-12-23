@@ -21,29 +21,27 @@ ENV_SEARCH_PATHS = [
     Path(__file__).resolve().parents[3] / ".env",
 ]
 
-GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.0-flash")
+GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash")
 
 
-def _load_env_key(var_name: str) -> str | None:
-    direct = os.environ.get(var_name)
-    if direct and direct.strip():
-        return direct.strip()
-    for env_path in ENV_SEARCH_PATHS:
-        if not env_path.exists():
-            continue
-        try:
-            for raw_line in env_path.read_text(encoding="utf-8").splitlines():
-                line = raw_line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                key, val = line.split("=", 1)
-                if key.strip() == var_name:
-                    cleaned = val.strip().strip('"').strip("'")
-                    if cleaned:
-                        return cleaned
-        except OSError:
-            continue
-    return None
+def _endpoint_candidates(model: str) -> list[str]:
+    return [
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        f"https://aiplatform.googleapis.com/v1/publishers/google/models/{model}:generateContent",
+    ]
+
+
+def _strip_json_fences(raw_text: str) -> str:
+    cleaned = raw_text.strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        cleaned = "
+".join(lines).strip()
+    return cleaned
 
 
 def _call_gemini_json(
@@ -52,11 +50,11 @@ def _call_gemini_json(
     timeout: float = 22.0,
 ) -> tuple[dict[str, Any] | None, str | None]:
     api_key = _load_env_key("GEMINI_API_KEY") or _load_env_key("GOOGLE_API_KEY")
-    if not api_key:
+    if not api_key or api_key == "YOUR_KEY_HERE":
         return None, None
 
     body = {
-        "system_instruction": {"parts": [{"text": system_prompt}]},
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
         "contents": [
             {
                 "role": "user",
@@ -72,32 +70,32 @@ def _call_gemini_json(
     encoded = json.dumps(body).encode("utf-8")
 
     for model in GEMINI_MODELS:
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:generateContent?key={api_key}"
-        )
-        req = urllib.request.Request(
-            url,
-            data=encoded,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                raw = json.loads(resp.read().decode("utf-8"))
-            text = (
-                raw.get("candidates", [{}])[0]
-                .get("content", {})
-                .get("parts", [{}])[0]
-                .get("text", "")
+        for url in _endpoint_candidates(model):
+            req = urllib.request.Request(
+                url,
+                data=encoded,
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": api_key,
+                },
+                method="POST",
             )
-            if not text:
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    raw = json.loads(resp.read().decode("utf-8"))
+                out_text = (
+                    raw.get("candidates", [{}])[0]
+                    .get("content", {})
+                    .get("parts", [{}])[0]
+                    .get("text", "")
+                )
+                if not out_text:
+                    continue
+                parsed = json.loads(_strip_json_fences(out_text))
+                if isinstance(parsed, dict):
+                    return parsed, model
+            except (urllib.error.URLError, TimeoutError, ValueError, KeyError, IndexError):
                 continue
-            parsed = json.loads(text)
-            if isinstance(parsed, dict):
-                return parsed, model
-        except (urllib.error.URLError, TimeoutError, ValueError, KeyError, IndexError):
-            continue
     return None, None
 
 
