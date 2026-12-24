@@ -3,9 +3,8 @@
 
 import { useMemo, useState } from "react";
 import type { PlayerDossier, RiotAssetBundle, RoundEvidence } from "@/lib/api";
-import { findAgentAsset, findWeaponAsset } from "@/lib/assets";
+import { findAgentAsset, findMapAsset, findWeaponAsset } from "@/lib/assets";
 import { playSfx } from "@/lib/sfx";
-import RoundEvidenceChips from "@/components/RoundEvidence";
 
 interface PlayerDossierLabProps {
   players: PlayerDossier[];
@@ -89,7 +88,6 @@ function TacticalRadarChart({
         );
       })}
 
-      {/* Primary Player Polygon (Cloud9 Cyan) */}
       <polygon
         fill="rgba(0, 174, 239, 0.24)"
         points={radarPolygonPoints(primary.radar, cx, cy, maxR)}
@@ -97,7 +95,6 @@ function TacticalRadarChart({
         strokeWidth={2}
       />
 
-      {/* Optional 1v1 Challenger Polygon (VCT Crimson) */}
       {challenger && (
         <polygon
           fill="rgba(255, 70, 85, 0.2)"
@@ -171,7 +168,6 @@ export default function PlayerDossierLab({
 
   return (
     <section className="players-studio" aria-label="VCT Player Dossier Lab">
-      {/* Left Column: Searchable Pro Roster */}
       <aside className="player-roster-panel">
         <div className="panel-heading">
           <div>
@@ -264,7 +260,6 @@ export default function PlayerDossierLab({
         </div>
       </aside>
 
-      {/* Main Stage: Full-Body VCT Hero Card + 5-Axis Radar + 1v1 Showdown */}
       {primary && (
         <div className="player-stage">
           <article
@@ -392,12 +387,15 @@ export default function PlayerDossierLab({
 
             {primaryAgent?.full_portrait && (
               <div className="player-hero-art" aria-hidden="true">
-                <img alt={primaryAgent.name} src={primaryAgent.full_portrait} />
+                <img
+                  alt={primaryAgent.name}
+                  key={`${primary.player}-${primaryAgent.name}`}
+                  src={primaryAgent.full_portrait}
+                />
               </div>
             )}
           </article>
 
-          {/* Bottom Split: 5-Axis Radar + 1v1 Comparison / Highlight Proof Rounds */}
           <div className="player-analytics-split">
             <div className="radar-panel">
               <div className="section-title-row" style={{ marginBottom: 4 }}>
@@ -422,11 +420,7 @@ export default function PlayerDossierLab({
                 <>
                   <div className="section-title-row" style={{ marginBottom: 8 }}>
                     <h3>1v1 Head-to-Head Duel</h3>
-                    <button
-                      className="layer-toggle"
-                      onClick={() => setCompareName("")}
-                      type="button"
-                    >
+                    <button className="layer-toggle" onClick={() => setCompareName("")} type="button">
                       CLEAR 1V1 ✕
                     </button>
                   </div>
@@ -473,16 +467,50 @@ export default function PlayerDossierLab({
                     <span className="section-index">60FPS REPLAY</span>
                   </div>
                   <p className="muted-copy" style={{ marginBottom: 10 }}>
-                    Click any verified multi-kill or sniper highlight round below to launch straight into 60fps broadcast replay in the War Room.
+                    Click any verified multi-kill or sniper round below to launch straight into 60fps broadcast replay.
                   </p>
-                  <RoundEvidenceChips
-                    maxVisible={6}
-                    onSelect={(ev) => {
-                      playSfx("radar");
-                      onWatchHighlight(ev);
-                    }}
-                    rounds={primary.highlight_rounds}
-                  />
+                  {primary.highlight_rounds.length === 0 ? (
+                    <p className="muted-copy">No recorded elimination rounds for this player in the local corpus.</p>
+                  ) : (
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 6 }}>
+                      {primary.highlight_rounds.map((ev, idx) => {
+                        const mapAsset = findMapAsset(riotAssets, ev.map_name);
+                        const kCount = ev.kills_in_round ?? 0;
+                        const opCount = ev.sniper_kills_in_round ?? 0;
+                        return (
+                          <button
+                            className="matchup-launch-card"
+                            key={`${ev.series_id}-${ev.map_name}-${ev.round_number}-${idx}`}
+                            onClick={() => {
+                              playSfx("radar");
+                              onWatchHighlight(ev);
+                            }}
+                            style={{ minHeight: 50, padding: "6px 10px" }}
+                            type="button"
+                          >
+                            {mapAsset?.splash && (
+                              <span
+                                aria-hidden="true"
+                                className="matchup-launch-bg"
+                                style={{ backgroundImage: `url("${mapAsset.splash}")`, opacity: 0.34 }}
+                              />
+                            )}
+                            <span className="matchup-launch-content">
+                              <span style={{ display: "grid", gap: 2 }}>
+                                <strong style={{ color: "#f8fafc", fontSize: 11 }}>
+                                  {ev.map_name.toUpperCase()} · R{ev.round_number}
+                                </strong>
+                                <span style={{ fontSize: 8.5, color: "#cbd5e1" }}>
+                                  {kCount > 0 ? `${kCount}K ROUND` : "HIGHLIGHT"}{opCount > 0 ? ` · ${opCount} OP` : ""}
+                                </span>
+                              </span>
+                              <strong style={{ color: "#38bdf8", fontSize: 10 }}>▶ WATCH</strong>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </>
               )}
             </div>

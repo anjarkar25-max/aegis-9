@@ -791,3 +791,83 @@ export function getPlayersProfile(params?: {
   const suffix = query.toString() ? `?${query.toString()}` : "";
   return requestJson(`/api/analytics/players${suffix}`);
 }
+
+export interface VetoTeamMapStat {
+  rounds: number;
+  wins: number;
+  matches: number;
+  win_rate: number | null;
+  atk_win_rate: number | null;
+  def_win_rate: number | null;
+  sniper_kills: number;
+}
+
+export interface VetoMapEntry {
+  map_name: string;
+  team_a: VetoTeamMapStat;
+  team_b: VetoTeamMapStat;
+  h2h: { rounds: number; a_wins: number; b_wins: number };
+  edge_score: number;
+  recommendation_tag: string;
+  total_pool_rounds: number;
+}
+
+export interface VetoMatrixResponse {
+  team_a: string;
+  team_b: string;
+  map_count: number;
+  suggested_team_a_pick: string | null;
+  suggested_team_a_ban: string | null;
+  maps: VetoMapEntry[];
+}
+
+export type HighlightCategory = "all" | "ace_4k" | "op_lockdown" | "eco_upset" | "multi_3k";
+
+export interface HighlightReelItem {
+  id: string;
+  category: Exclude<HighlightCategory, "all">;
+  badge: string;
+  title: string;
+  subtitle: string;
+  series_id: string;
+  map_name: string;
+  round_number: number;
+  featured_player: string;
+  featured_team: string;
+  opponent_team: string;
+  agent: string | null;
+  weapon: string | null;
+  kills_in_round: number;
+  sniper_kills_in_round: number;
+  total_round_kills: number;
+  attack_economy: string;
+  defense_economy: string;
+  winner: string | null;
+  score: number;
+}
+
+export interface HighlightsVaultResponse {
+  category: string;
+  counts: Record<HighlightCategory, number>;
+  highlights: HighlightReelItem[];
+}
+
+export function getVetoMatrix(teamA: string, teamB: string): Promise<VetoMatrixResponse> {
+  const query = new URLSearchParams({ team_a: teamA, team_b: teamB });
+  return requestJson(`/api/analytics/veto?${query.toString()}`);
+}
+
+export function getHighlightsVault(params?: {
+  category?: HighlightCategory;
+  team?: string;
+  map_name?: string;
+  limit?: number;
+}): Promise<HighlightsVaultResponse> {
+  const query = new URLSearchParams();
+  if (params?.category && params.category !== "all") query.set("category", params.category);
+  if (params?.team && params.team !== "all") query.set("team", params.team);
+  if (params?.map_name && params.map_name !== "all") query.set("map_name", params.map_name);
+  if (params?.limit) query.set("limit", String(params.limit));
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  return requestJson(`/api/analytics/highlights${suffix}`);
+}

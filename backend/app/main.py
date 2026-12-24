@@ -22,6 +22,7 @@ from backend.app.analytics.utility_profiler import get_utility_profile
 from backend.app.core.minimap import MAP_TRANSFORMS
 from backend.app.analytics.ai_coach import ask_grounded_ai_coach, explain_round_replay
 from backend.app.analytics.player_profiler import get_players_profile
+from backend.app.analytics.veto_highlights import get_highlights_vault, get_veto_matrix
 from backend.app.core.riot_assets import get_riot_assets_payload
 from backend.app.core.store import get_store
 
@@ -188,6 +189,24 @@ def analytics_players(
     limit: int = Query(default=40, ge=1, le=100),
 ) -> dict[str, Any]:
     return get_players_profile(team=team, map_name=map_name, limit=limit)
+
+
+@app.get("/api/analytics/veto")
+def analytics_veto(
+    team_a: str = Query(..., min_length=1),
+    team_b: str = Query(..., min_length=1),
+) -> dict[str, Any]:
+    return get_veto_matrix(team_a=team_a, team_b=team_b)
+
+
+@app.get("/api/analytics/highlights")
+def analytics_highlights(
+    category: str = Query(default="all"),
+    team: str | None = Query(default=None),
+    map_name: str | None = Query(default=None),
+    limit: int = Query(default=36, ge=1, le=100),
+) -> dict[str, Any]:
+    return get_highlights_vault(category=category, team=team, map_name=map_name, limit=limit)
 
 
 @app.get("/api/assets")

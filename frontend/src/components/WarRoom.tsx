@@ -5,6 +5,8 @@ import CommandBar from "@/components/CommandBar";
 import IntelSidebar, { type IntelTab } from "@/components/IntelSidebar";
 import TacticalCanvas from "@/components/TacticalCanvas";
 import PlayerDossierLab from "@/components/PlayerDossierLab";
+import VetoLab from "@/components/VetoLab";
+import HighlightsVault from "@/components/HighlightsVault";
 import {
   getCoachBrief,
   getFeaturedMatchups,
@@ -105,7 +107,7 @@ export default function WarRoom() {
   const [economyTier, setEconomyTier] = useState<EconomyTier>("all");
   const [clockBucket, setClockBucket] = useState<ClockBucket>("all");
   const [activeIntelTab, setActiveIntelTab] = useState<IntelTab>("operator");
-  const [studioMode, setStudioMode] = useState<"war_room" | "players">("war_room");
+  const [studioMode, setStudioMode] = useState<"war_room" | "players" | "veto" | "highlights">("war_room");
   const [playersList, setPlayersList] = useState<PlayerDossier[]>([]);
   const [playersLoading, setPlayersLoading] = useState(false);
 
@@ -431,7 +433,7 @@ export default function WarRoom() {
         <div className="rail-logo" title="Cloud9 STRATOS">C9</div>
 
         <button
-          className={`rail-btn${activeIntelTab === "operator" ? " active" : ""}`}
+          className={`rail-btn${studioMode === "war_room" && activeIntelTab === "operator" ? " active" : ""}`}
           onClick={() => { playSfx("tick"); setStudioMode("war_room"); setActiveIntelTab("operator"); }}
           title="Operator & Sniper Profiler"
           type="button"
@@ -447,7 +449,7 @@ export default function WarRoom() {
         </button>
 
         <button
-          className={`rail-btn${activeIntelTab === "utility" ? " active" : ""}`}
+          className={`rail-btn${studioMode === "war_room" && activeIntelTab === "utility" ? " active" : ""}`}
           onClick={() => { playSfx("tick"); setStudioMode("war_room"); setActiveIntelTab("utility"); }}
           title="3D Utility Intelligence"
           type="button"
@@ -461,7 +463,7 @@ export default function WarRoom() {
         </button>
 
         <button
-          className={`rail-btn${activeIntelTab === "matchup" ? " active" : ""}${opponentTeam && activeIntelTab !== "matchup" ? " matchup-live" : ""}`}
+          className={`rail-btn${studioMode === "war_room" && activeIntelTab === "matchup" ? " active" : ""}${opponentTeam && (studioMode !== "war_room" || activeIntelTab !== "matchup") ? " matchup-live" : ""}`}
           onClick={() => { playSfx("tick"); setStudioMode("war_room"); setActiveIntelTab("matchup"); }}
           title="Head-to-Head Collision Matrix"
           type="button"
@@ -476,7 +478,7 @@ export default function WarRoom() {
         </button>
 
         <button
-          className={`rail-btn${activeIntelTab === "brief" ? " active" : ""}`}
+          className={`rail-btn${studioMode === "war_room" && activeIntelTab === "brief" ? " active" : ""}`}
           onClick={() => { playSfx("tick"); setStudioMode("war_room"); setActiveIntelTab("brief"); }}
           title="Stage Coach Brief"
           type="button"
@@ -501,6 +503,32 @@ export default function WarRoom() {
             <circle cx="12" cy="7" r="4" />
           </svg>
           <span>PLAYERS</span>
+        </button>
+
+        <button
+          className={`rail-btn${studioMode === "veto" ? " active" : ""}`}
+          onClick={() => { playSfx("radar"); setStudioMode("veto"); }}
+          title="VCT Stage Map Pick/Ban Simulator"
+          type="button"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+            <line x1="9" y1="20" x2="9" y2="10" />
+          </svg>
+          <span>VETO</span>
+        </button>
+
+        <button
+          className={`rail-btn${studioMode === "highlights" ? " active" : ""}`}
+          onClick={() => { playSfx("radar"); setStudioMode("highlights"); }}
+          title="Auto-Mined 4K / Operator / Eco Upset Cinema Vault"
+          type="button"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+            <polygon points="5 3 19 12 5 21 5 3" />
+          </svg>
+          <span>CLIPS</span>
         </button>
 
         <div className="rail-spacer" />
@@ -591,6 +619,31 @@ export default function WarRoom() {
               }}
               players={playersList}
               riotAssets={riotAssets}
+            />
+          ) : studioMode === "veto" ? (
+            <VetoLab
+              defaultTeamA={selectedTeam}
+              defaultTeamB={opponentTeam}
+              onScoutMatchup={(tA, tB, mapName) => {
+                const canonical = maps.find((m) => m.name.toLowerCase() === mapName.toLowerCase())?.name ?? mapName;
+                setSelectedTeam(tA);
+                setOpponentTeam(tB);
+                setSelectedMap(canonical);
+                setActiveIntelTab("matchup");
+                setStudioMode("war_room");
+              }}
+              riotAssets={riotAssets}
+              teams={teams}
+            />
+          ) : studioMode === "highlights" ? (
+            <HighlightsVault
+              onWatchReplay={(ev, teamHint) => {
+                if (teamHint) setSelectedTeam(teamHint);
+                setStudioMode("war_room");
+                void openEvidence(ev);
+              }}
+              riotAssets={riotAssets}
+              teams={teams}
             />
           ) : (
             <>
