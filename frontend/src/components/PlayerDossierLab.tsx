@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlayerDossier, RiotAssetBundle, RoundEvidence } from "@/lib/api";
+import AgentWalkoutStage from "@/components/AgentWalkoutStage";
 import { findAgentAsset, findMapAsset, findWeaponAsset } from "@/lib/assets";
 import { playSfx } from "@/lib/sfx";
 
@@ -561,6 +562,18 @@ export default function PlayerDossierLab({
             </div>
           </div>
         </div>
+      )}
+    
+      {primary && (
+        <AgentWalkoutStage
+          agent={primaryAgent}
+          kdRatio={primary.kd_ratio}
+          key={primary.player}
+          openingKills={primary.opening_kills}
+          playerName={primary.player}
+          primaryAgentName={primary.primary_agent}
+          teamName={primary.team}
+        />
       )}
     </section>
   );
