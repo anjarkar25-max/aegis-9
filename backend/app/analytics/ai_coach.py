@@ -1029,3 +1029,30 @@ def critique_tactical_strat(
         "recommended_utility": recommended_utility,
         "smoke_physics": strat_summary["smoke_physics"],
     }
+
+def _endpoint_candidates(*args: str):
+    import urllib.parse
+    api_key, model = (args[0], args[1]) if len(args) >= 2 else ('', args[0])
+    encoded = urllib.parse.quote(api_key, safe='')
+    ai_studio = (
+        f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+        {'Content-Type': 'application/json', 'x-goog-api-key': api_key},
+        'generativelanguage.googleapis.com',
+    )
+    vertex = (
+        f'https://aiplatform.googleapis.com/v1/publishers/google/models/{model}:generateContent?key={encoded}',
+        {'Content-Type': 'application/json'},
+        'aiplatform.googleapis.com',
+    )
+    return [vertex, ai_studio] if api_key.startswith('AQ.') else [ai_studio, vertex]
+
+def _strip_json_fences(raw_text: str) -> str:
+    cleaned = raw_text.strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        cleaned = chr(10).join(lines).strip()
+    return cleaned

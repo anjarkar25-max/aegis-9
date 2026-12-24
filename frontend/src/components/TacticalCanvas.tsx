@@ -37,7 +37,6 @@ interface TacticalCanvasProps {
   matchupData?: MatchupCollision | null;
   spotlightCallout?: string | null;
   replay: RoundReplay | null;
-  replayTrails: ReplayPlayerTrail[];
   loading: boolean;
   onEvidenceSelect: (round: RoundEvidence) => void;
   onClearReplay?: () => void;
@@ -119,6 +118,7 @@ interface CanvasState {
   spotlightCallout: string | null;
   aimDirectionIndex: Map<string, CastToAimVector>;
   replay: RoundReplay | null;
+  replayTrails: ReplayPlayerTrail[];
   view25D: boolean;
   showHeatmap: boolean;
   showOperator: boolean;

@@ -70,13 +70,17 @@ export default function VetoLab({
   riotAssets,
   onScoutMatchup,
 }: VetoLabProps) {
-  const sortedTeams = useMemo(
-    () =>
-      [...teams].sort((a, b) =>
-        a.toLowerCase() === "cloud9" ? -1 : b.toLowerCase() === "cloud9" ? 1 : a.localeCompare(b),
-      ),
-    [teams],
-  );
+  const sortedTeams = useMemo(() => {
+    const merged = [...teams];
+    for (const extra of [defaultTeamA, defaultTeamB]) {
+      if (extra && !merged.some((t) => t.toLowerCase() === extra.toLowerCase())) {
+        merged.push(extra);
+      }
+    }
+    return merged.sort((a, b) =>
+      a.toLowerCase() === "cloud9" ? -1 : b.toLowerCase() === "cloud9" ? 1 : a.localeCompare(b),
+    );
+  }, [teams, defaultTeamA, defaultTeamB]);
 
   const [teamA, setTeamA] = useState(defaultTeamA || sortedTeams[0] || "Cloud9");
   const [teamB, setTeamB] = useState(
