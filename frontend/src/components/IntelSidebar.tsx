@@ -1,4 +1,5 @@
 "use client";
+import { exportWarRoomDomBinder } from "@/lib/pdfExport";
 /* eslint-disable @next/next/no-img-element */
 
 import type {
@@ -829,7 +830,7 @@ function CoachIntel({
           <span className="control-label">SCOUT BRIEF</span>
           <strong>{data.team} · {data.map_name}</strong>
         </div>
-        <button className="print-button" onClick={() => window.print()} type="button">
+        <button className="print-button" onClick={() => exportWarRoomDomBinder()} type="button">
           EXPORT PDF
         </button>
       </section>

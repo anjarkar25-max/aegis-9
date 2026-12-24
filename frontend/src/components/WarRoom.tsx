@@ -7,6 +7,7 @@ import TacticalCanvas from "@/components/TacticalCanvas";
 import PlayerDossierLab from "@/components/PlayerDossierLab";
 import VetoLab from "@/components/VetoLab";
 import HighlightsVault from "@/components/HighlightsVault";
+import PlaybookStudio from "@/components/PlaybookStudio";
 import {
   getCoachBrief,
   getFeaturedMatchups,
@@ -107,7 +108,7 @@ export default function WarRoom() {
   const [economyTier, setEconomyTier] = useState<EconomyTier>("all");
   const [clockBucket, setClockBucket] = useState<ClockBucket>("all");
   const [activeIntelTab, setActiveIntelTab] = useState<IntelTab>("operator");
-  const [studioMode, setStudioMode] = useState<"war_room" | "players" | "veto" | "highlights">("war_room");
+  const [studioMode, setStudioMode] = useState<"war_room" | "players" | "veto" | "highlights" | "playbook">("war_room");
   const [playersList, setPlayersList] = useState<PlayerDossier[]>([]);
   const [playersLoaded, setPlayersLoaded] = useState(false);
 
@@ -531,6 +532,19 @@ export default function WarRoom() {
           <span>CLIPS</span>
         </button>
 
+        <button
+          className={`rail-btn${studioMode === "playbook" ? " active" : ""}`}
+          onClick={() => { playSfx("radar"); setStudioMode("playbook"); }}
+          title="Interactive 5v5 Playbook Strat Simulator & Stage PDF Studio"
+          type="button"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+          </svg>
+          <span>PLAYBOOK</span>
+        </button>
+
         <div className="rail-spacer" />
 
         <button
@@ -590,7 +604,7 @@ export default function WarRoom() {
               title="Toggle subtle Web Audio broadcast micro-SFX"
               type="button"
             >
-              {sfxOn ? "? SFX ON" : "? SFX OFF"}
+              {sfxOn ? "● SFX ON" : "○ SFX OFF"}
             </button>
             <button
               aria-pressed={theaterMode}
@@ -609,7 +623,7 @@ export default function WarRoom() {
               loading={playersLoading}
               onDeployToWarRoom={(teamName, mapName) => {
                 setSelectedTeam(teamName);
-                setActiveReplay(null);
+                setReplay(null);
                 setOpponentTeam("");
                 if (mapName) setSelectedMap(mapName);
                 setStudioMode("war_room");
@@ -630,7 +644,7 @@ export default function WarRoom() {
                 setSelectedTeam(tA);
                 setOpponentTeam(tB);
                 setSelectedMap(canonical);
-                setActiveReplay(null);
+                setReplay(null);
                 setActiveIntelTab("matchup");
                 setStudioMode("war_room");
               }}
@@ -645,6 +659,19 @@ export default function WarRoom() {
                 void openEvidence(ev);
               }}
               riotAssets={riotAssets}
+              teams={teams}
+            />
+          ) : studioMode === "playbook" ? (
+            <PlaybookStudio
+              maps={maps}
+              onSelectMap={(mapName) => {
+                const canonical = maps.find((m) => m.name.toLowerCase() === mapName.toLowerCase())?.name ?? mapName;
+                setSelectedMap(canonical);
+              }}
+              operatorData={operatorData}
+              riotAssets={riotAssets}
+              selectedMap={selectedMap}
+              selectedTeam={selectedTeam}
               teams={teams}
             />
           ) : (

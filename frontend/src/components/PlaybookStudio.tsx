@@ -1,0 +1,1124 @@
+"use client";
+/* eslint-disable @next/next/no-img-element */
+
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import {
+  deletePlaybook,
+  getPlaybooks,
+  savePlaybook,
+  type MapInfo,
+  type OperatorProfile,
+  type PlaybookRecord,
+  type PlaybookToken,
+  type PlaybookUtilityTrigger,
+  type RiotAssetBundle,
+} from "@/lib/api";
+import { findAgentAsset } from "@/lib/assets";
+import { exportStageBinderPdf } from "@/lib/pdfExport";
+import { playSfx } from "@/lib/sfx";
+
+interface PlaybookStudioProps {
+  maps: MapInfo[];
+  teams: string[];
+  selectedMap: string;
+  selectedTeam: string;
+  operatorData: OperatorProfile | null;
+  riotAssets: RiotAssetBundle | null;
+  onSelectMap: (mapName: string) => void;
+}
+
+type SimTool = "move" | "waypoint" | "smoke" | "flash";
+
+const AGENT_POOL = [
+  "Jett",
+  "Neon",
+  "Raze",
+  "Omen",
+  "Astra",
+  "Viper",
+  "Sova",
+  "Breach",
+  "Fade",
+  "Tejo",
+  "KAY/O",
+  "Killjoy",
+  "Cypher",
+  "Vyse",
+];
+
+const SIM_DURATION = 16.0;
+const SMOKE_RADIUS_UV = 0.052;
+const VISION_RANGE_UV = 0.21;
+
+function createDefaultTokens(): PlaybookToken[] {
+  return [
+    { id: "a1", team: "attack", agent: "Jett", label: "ENTRY", u: 0.28, v: 0.78, waypoints: [{ t: 4.0, u: 0.29, v: 0.50 }, { t: 7.8, u: 0.34, v: 0.30 }] },
+    { id: "a2", team: "attack", agent: "Omen", label: "SMOKE", u: 0.34, v: 0.82, waypoints: [{ t: 5.0, u: 0.35, v: 0.56 }, { t: 9.2, u: 0.40, v: 0.38 }] },
+    { id: "a3", team: "attack", agent: "Sova", label: "RECON", u: 0.23, v: 0.83, waypoints: [{ t: 5.5, u: 0.25, v: 0.60 }, { t: 9.8, u: 0.27, v: 0.42 }] },
+    { id: "a4", team: "attack", agent: "Breach", label: "FLASH", u: 0.44, v: 0.74, waypoints: [{ t: 4.8, u: 0.44, v: 0.48 }, { t: 8.8, u: 0.42, v: 0.33 }] },
+    { id: "a5", team: "attack", agent: "Killjoy", label: "LURK", u: 0.66, v: 0.76, waypoints: [{ t: 6.2, u: 0.58, v: 0.56 }, { t: 11.0, u: 0.50, v: 0.42 }] },
+    { id: "d1", team: "defense", agent: "Jett", label: "OP", u: 0.38, v: 0.24, waypoints: [{ t: 6.8, u: 0.46, v: 0.22 }] },
+    { id: "d2", team: "defense", agent: "Omen", label: "MID", u: 0.48, v: 0.36, waypoints: [{ t: 5.4, u: 0.44, v: 0.29 }] },
+    { id: "d3", team: "defense", agent: "Sova", label: "SITE A", u: 0.26, v: 0.30, waypoints: [{ t: 7.4, u: 0.33, v: 0.24 }] },
+    { id: "d4", team: "defense", agent: "Cypher", label: "SITE B", u: 0.74, v: 0.32, waypoints: [{ t: 9.2, u: 0.58, v: 0.26 }] },
+    { id: "d5", team: "defense", agent: "Vyse", label: "ANCHOR", u: 0.62, v: 0.40, waypoints: [{ t: 8.2, u: 0.50, v: 0.33 }] },
+  ] as PlaybookToken[];
+}
+
+function createDefaultTriggers(): PlaybookUtilityTrigger[] {
+  return [
+    { id: "u1", kind: "smoke", u: 0.40, v: 0.26, time: 2.2, label: "Heaven Smoke" },
+    { id: "u2", kind: "smoke", u: 0.44, v: 0.36, time: 2.8, label: "Connector Smoke" },
+    { id: "u3", kind: "flash", u: 0.31, v: 0.34, time: 4.5, label: "Entry Pop-Flash" },
+  ];
+}
+
+function evalTokenPosition(token: PlaybookToken, t: number): { u: number; v: number; angle: number } {
+  const pts = [{ t: 0, u: token.u, v: token.v }, ...[...token.waypoints].sort((a, b) => a.t - b.t)];
+  const defaultAngle = token.team === "attack" ? -Math.PI / 2 : Math.PI / 2;
+
+  if (pts.length === 1 || t <= 0) {
+    const next = pts[1];
+    const angle = next ? Math.atan2(next.v - pts[0].v, next.u - pts[0].u) : defaultAngle;
+    return { u: pts[0].u, v: pts[0].v, angle };
+  }
+
+  for (let i = 1; i < pts.length; i += 1) {
+    const prev = pts[i - 1];
+    const curr = pts[i];
+    if (t <= curr.t) {
+      const span = Math.max(0.05, curr.t - prev.t);
+      const frac = Math.max(0, Math.min(1, (t - prev.t) / span));
+      const u = prev.u + (curr.u - prev.u) * frac;
+      const v = prev.v + (curr.v - prev.v) * frac;
+      const angle = Math.atan2(curr.v - prev.v, curr.u - prev.u);
+      return { u, v, angle };
+    }
+  }
+
+  const last = pts[pts.length - 1];
+  const prev = pts[pts.length - 2];
+  return { u: last.u, v: last.v, angle: Math.atan2(last.v - prev.v, last.u - prev.u) };
+}
+
+function rayCircleDist(ox: number, oy: number, dx: number, dy: number, cx: number, cy: number, r: number): number | null {
+  const fx = ox - cx;
+  const fy = oy - cy;
+  const b = 2 * (fx * dx + fy * dy);
+  const c = fx * fx + fy * fy - r * r;
+  const disc = b * b - 4 * c;
+  if (disc < 0) return null;
+  const sq = Math.sqrt(disc);
+  const t1 = (-b - sq) / 2;
+  const t2 = (-b + sq) / 2;
+  if (t1 >= 0) return t1;
+  if (t2 >= 0) return 0;
+  return null;
+}
+
+export default function PlaybookStudio({
+  maps,
+  teams,
+  selectedMap,
+  selectedTeam,
+  operatorData,
+  riotAssets,
+  onSelectMap,
+}: PlaybookStudioProps) {
+  const [vaultState, setVaultState] = useState<{ loaded: boolean; items: PlaybookRecord[] }>({
+    loaded: false,
+    items: [],
+  });
+  const [activeId, setActiveId] = useState<string | undefined>(undefined);
+  const [playName, setPlayName] = useState("Custom VCT Execute");
+  const [playTeam, setPlayTeam] = useState(selectedTeam || teams[0] || "Cloud9");
+  const [playSide, setPlaySide] = useState<"attack" | "defense">("attack");
+  const [notes, setNotes] = useState(
+    "Smoke Op holds at 02.2s, pop-flash entry choke at 04.5s, double-swing site with trade spacing.",
+  );
+  const [tokens, setTokens] = useState<PlaybookToken[]>(() => createDefaultTokens());
+  const [triggers, setTriggers] = useState<PlaybookUtilityTrigger[]>(() => createDefaultTriggers());
+  const [selectedTokenId, setSelectedTokenId] = useState<string>("a1");
+  const [tool, setTool] = useState<SimTool>("move");
+  const [showDangerZones, setShowDangerZones] = useState(true);
+  const [showVisionCones, setShowVisionCones] = useState(true);
+  const [simTime, setSimTime] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const mapImgRef = useRef<HTMLImageElement | null>(null);
+  const iconCacheRef = useRef<Record<string, HTMLImageElement>>({});
+  const rectRef = useRef({ x: 16, y: 16, width: 100, height: 100 });
+  const dragTokenRef = useRef<string | null>(null);
+  const simTimeRef = useRef(0);
+
+  const activeMapInfo = useMemo(
+    () => maps.find((m) => m.name.toLowerCase() === selectedMap.toLowerCase()) ?? maps[0] ?? null,
+    [maps, selectedMap],
+  );
+
+  // Sync playbooks list from SQLite on mount
+  useEffect(() => {
+    let active = true;
+    getPlaybooks()
+      .then((res) => {
+        if (!active) return;
+        setVaultState({ loaded: true, items: res.playbooks });
+      })
+      .catch(() => {
+        if (active) setVaultState((prev) => ({ ...prev, loaded: true }));
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Load official map minimap image
+  useEffect(() => {
+    mapImgRef.current = null;
+    const url = activeMapInfo?.display_image_url;
+    if (!url) return;
+    let active = true;
+    const loadImg = (cors: boolean) => {
+      const img = new window.Image();
+      if (cors) img.crossOrigin = "anonymous";
+      img.onload = () => {
+        if (active) mapImgRef.current = img;
+      };
+      img.onerror = () => {
+        if (active && cors) loadImg(false);
+      };
+      img.src = url;
+    };
+    loadImg(true);
+    return () => {
+      active = false;
+    };
+  }, [activeMapInfo?.display_image_url]);
+
+  // 60fps simulation clock driver
+  useEffect(() => {
+    if (!playing) return;
+    let raf = 0;
+    let prevTs = 0;
+    let lastUi = 0;
+    const tick = (ts: number) => {
+      if (prevTs === 0) prevTs = ts;
+      const dt = ((ts - prevTs) / 1000) * speed;
+      prevTs = ts;
+      const next = Math.min(SIM_DURATION, simTimeRef.current + dt);
+      simTimeRef.current = next;
+      if (ts - lastUi > 40 || next >= SIM_DURATION) {
+        setSimTime(next);
+        lastUi = ts;
+      }
+      if (next >= SIM_DURATION) {
+        setPlaying(false);
+        return;
+      }
+      raf = window.requestAnimationFrame(tick);
+    };
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, [playing, speed]);
+
+  const renderStateRef = useRef({
+    tokens,
+    triggers,
+    selectedTokenId,
+    showDangerZones,
+    showVisionCones,
+    operatorData,
+    activeMapName: activeMapInfo?.name ?? "",
+    riotAssets,
+  });
+
+  useEffect(() => {
+    renderStateRef.current = {
+      tokens,
+      triggers,
+      selectedTokenId,
+      showDangerZones,
+      showVisionCones,
+      operatorData,
+      activeMapName: activeMapInfo?.name ?? "",
+      riotAssets,
+    };
+  }, [tokens, triggers, selectedTokenId, showDangerZones, showVisionCones, operatorData, activeMapInfo?.name, riotAssets]);
+
+  // 60fps Simulator Canvas Renderer (with Raycast Smoke-Occluded Vision Cones!)
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+
+    let raf = 0;
+    let w = 0;
+    let h = 0;
+    let dpr = 1;
+
+    const getAgentIcon = (url: string): HTMLImageElement | null => {
+      const existing = iconCacheRef.current[url];
+      if (existing) return existing.complete && existing.naturalWidth > 0 ? existing : null;
+      const img = new window.Image();
+      img.crossOrigin = "anonymous";
+      img.src = url;
+      iconCacheRef.current[url] = img;
+      return null;
+    };
+
+    const resize = () => {
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      dpr = Math.max(1, window.devicePixelRatio || 1);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const draw = (now: number) => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#080d17";
+      ctx.fillRect(0, 0, w, h);
+
+      const st = renderStateRef.current;
+      const t = simTimeRef.current;
+      const pad = 16;
+      const maxW = Math.max(0, w - pad * 2);
+      const maxH = Math.max(0, h - pad * 2);
+      const rect = { x: pad, y: pad, width: maxW, height: maxH };
+
+      const img = mapImgRef.current;
+      if (img && img.naturalWidth > 0) {
+        const scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
+        rect.width = img.naturalWidth * scale;
+        rect.height = img.naturalHeight * scale;
+        rect.x = (w - rect.width) / 2;
+        rect.y = (h - rect.height) / 2;
+        ctx.drawImage(img, rect.x, rect.y, rect.width, rect.height);
+        ctx.fillStyle = "rgba(7, 10, 18, 0.36)";
+        ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+      }
+      rectRef.current = rect;
+
+      // Subtle tactical grid
+      ctx.strokeStyle = "rgba(148,163,184,0.1)";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 10; i += 1) {
+        const gx = rect.x + (rect.width * i) / 10;
+        const gy = rect.y + (rect.height * i) / 10;
+        ctx.beginPath();
+        ctx.moveTo(gx, rect.y);
+        ctx.lineTo(gx, rect.y + rect.height);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(rect.x, gy);
+        ctx.lineTo(rect.x + rect.width, gy);
+        ctx.stroke();
+      }
+
+      // Optional Real SQLite Opponent Danger Zones
+      if (st.showDangerZones && st.operatorData && st.activeMapName) {
+        const mapLow = st.activeMapName.toLowerCase();
+        for (const zone of st.operatorData.danger_zones) {
+          if (zone.map_name.toLowerCase() !== mapLow) continue;
+          const zx = rect.x + zone.center.u * rect.width;
+          const zy = rect.y + zone.center.v * rect.height;
+          const zr = Math.max(20, Math.min(54, (zone.radius_uv || 0.05) * Math.min(rect.width, rect.height)));
+          const grad = ctx.createRadialGradient(zx, zy, 2, zx, zy, zr);
+          grad.addColorStop(0, "rgba(255, 70, 85, 0.38)");
+          grad.addColorStop(1, "rgba(255, 70, 85, 0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(zx, zy, zr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255, 70, 85, 0.7)";
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.arc(zx, zy, zr * 0.72, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+
+      // Active smokes & active flashes at simulation clock t
+      const activeSmokes = st.triggers.filter(
+        (tr) => tr.kind === "smoke" && (t === 0 || (t >= tr.time && t <= tr.time + 14.0)),
+      );
+      const activeFlashes = st.triggers.filter(
+        (tr) => tr.kind === "flash" && t >= tr.time && t <= tr.time + 1.8,
+      );
+
+      // Draw planned waypoint tracks
+      for (const tok of st.tokens) {
+        const isSel = tok.id === st.selectedTokenId;
+        const color = tok.team === "attack" ? "#00AEEF" : "#FF4655";
+        if (tok.waypoints.length > 0) {
+          const pts = [{ u: tok.u, v: tok.v }, ...[...tok.waypoints].sort((a, b) => a.t - b.t)];
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = isSel ? 0.92 : 0.36;
+          ctx.lineWidth = isSel ? 2.4 : 1.5;
+          ctx.setLineDash([6, 4]);
+          ctx.lineDashOffset = -(now * 0.02);
+          ctx.beginPath();
+          pts.forEach((pt, idx) => {
+            const px = rect.x + pt.u * rect.width;
+            const py = rect.y + pt.v * rect.height;
+            if (idx === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          });
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          pts.slice(1).forEach((pt, idx) => {
+            const px = rect.x + pt.u * rect.width;
+            const py = rect.y + pt.v * rect.height;
+            ctx.fillStyle = "#070b14";
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(px, py, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = "#f8fafc";
+            ctx.font = "bold 7.5px ui-monospace, monospace";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(String(idx + 1), px, py + 0.5);
+          });
+          ctx.restore();
+        }
+      }
+
+      // Draw Raycast Vision Cones (dynamically clipped by active Smoke Domes!)
+      if (st.showVisionCones) {
+        for (const tok of st.tokens) {
+          const pos = evalTokenPosition(tok, t);
+          const blinded = activeFlashes.some(
+            (fl) => Math.hypot(pos.u - fl.u, pos.v - fl.v) < 0.24 && tok.team === "defense",
+          );
+          if (blinded) continue;
+
+          const halfFov = 0.44;
+          const rays = 24;
+          const ox = rect.x + pos.u * rect.width;
+          const oy = rect.y + pos.v * rect.height;
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          for (let r = 0; r <= rays; r += 1) {
+            const ang = pos.angle - halfFov + (r / rays) * (halfFov * 2);
+            const dx = Math.cos(ang);
+            const dy = Math.sin(ang);
+            let dist = VISION_RANGE_UV;
+            for (const sm of activeSmokes) {
+              const hit = rayCircleDist(pos.u, pos.v, dx, dy, sm.u, sm.v, SMOKE_RADIUS_UV);
+              if (hit !== null && hit < dist) dist = hit;
+            }
+            const ex = rect.x + (pos.u + dx * dist) * rect.width;
+            const ey = rect.y + (pos.v + dy * dist) * rect.height;
+            ctx.lineTo(ex, ey);
+          }
+          ctx.closePath();
+          ctx.fillStyle = tok.team === "attack" ? "rgba(0, 174, 239, 0.14)" : "rgba(255, 70, 85, 0.14)";
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Draw Utility Triggers (Smokes & Flashes)
+      for (const tr of st.triggers) {
+        const ux = rect.x + tr.u * rect.width;
+        const uy = rect.y + tr.v * rect.height;
+        const isLive = t === 0 || (tr.kind === "smoke" ? t >= tr.time && t <= tr.time + 14 : t >= tr.time && t <= tr.time + 1.8);
+
+        ctx.save();
+        if (tr.kind === "smoke") {
+          const rPx = SMOKE_RADIUS_UV * Math.min(rect.width, rect.height);
+          ctx.globalAlpha = isLive ? 1 : 0.28;
+          const grad = ctx.createRadialGradient(ux, uy, 4, ux, uy, rPx);
+          grad.addColorStop(0, "rgba(16, 185, 129, 0.36)");
+          grad.addColorStop(0.7, "rgba(0, 174, 239, 0.26)");
+          grad.addColorStop(1, "rgba(0, 174, 239, 0.05)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(ux, uy, rPx, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#38BDF8";
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([5, 3]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#E0F2FE";
+          ctx.font = "bold 8px ui-monospace, monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`${tr.time.toFixed(1)}s`, ux, uy);
+        } else {
+          const flashPop = t >= tr.time && t <= tr.time + 1.2;
+          ctx.globalAlpha = isLive ? 1 : 0.32;
+          if (flashPop) {
+            const p = (t - tr.time) / 1.2;
+            ctx.strokeStyle = "#FBBF24";
+            ctx.globalAlpha = (1 - p) * 0.85;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(ux, uy, 14 + p * 68, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+          ctx.fillStyle = "rgba(251, 191, 36, 0.35)";
+          ctx.strokeStyle = "#FBBF24";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(ux, uy, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#FEF3C7";
+          ctx.font = "bold 7.5px ui-monospace, monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`${tr.time.toFixed(1)}s`, ux, uy);
+        }
+        ctx.restore();
+      }
+
+      // Draw 10 Gliding Agent Tokens
+      for (const tok of st.tokens) {
+        const pos = evalTokenPosition(tok, t);
+        const px = rect.x + pos.u * rect.width;
+        const py = rect.y + pos.v * rect.height;
+        const isSel = tok.id === st.selectedTokenId;
+        const color = tok.team === "attack" ? "#00AEEF" : "#FF4655";
+        const blinded = activeFlashes.some(
+          (fl) => Math.hypot(pos.u - fl.u, pos.v - fl.v) < 0.24 && tok.team === "defense",
+        );
+
+        const asset = st.riotAssets ? findAgentAsset(st.riotAssets, tok.agent) : null;
+        const iconImg = asset?.display_icon ? getAgentIcon(asset.display_icon) : null;
+
+        ctx.save();
+        if (isSel) {
+          ctx.strokeStyle = "#F8FAFC";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(px, py, 16, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(px, py, 12.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#070b14";
+        ctx.fill();
+        ctx.strokeStyle = blinded ? "#FBBF24" : color;
+        ctx.lineWidth = 2;
+        ctx.shadowColor = blinded ? "#FBBF24" : color;
+        ctx.shadowBlur = isSel ? 12 : 7;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        if (iconImg) {
+          ctx.beginPath();
+          ctx.arc(px, py, 11, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(iconImg, px - 11, py - 11, 22, 22);
+        } else {
+          ctx.fillStyle = "#F8FAFC";
+          ctx.font = "bold 8px ui-monospace, monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(tok.agent.slice(0, 2).toUpperCase(), px, py + 0.5);
+        }
+        ctx.restore();
+
+        // Nameplate pill under Agent token
+        ctx.save();
+        ctx.font = "bold 8px ui-monospace, monospace";
+        const tag = blinded ? "BLINDED!" : tok.label.toUpperCase();
+        const tw = ctx.measureText(tag).width;
+        ctx.fillStyle = blinded ? "rgba(180, 83, 9, 0.92)" : "rgba(7, 10, 18, 0.88)";
+        ctx.fillRect(px - tw / 2 - 4, py + 14, tw + 8, 12);
+        ctx.fillStyle = blinded ? "#FEF3C7" : "#E2E8F0";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(tag, px, py + 20.5);
+        ctx.restore();
+      }
+
+      raf = window.requestAnimationFrame(draw);
+    };
+
+    const obs = new ResizeObserver(resize);
+    obs.observe(canvas);
+    resize();
+    raf = window.requestAnimationFrame(draw);
+    return () => {
+      obs.disconnect();
+      window.cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  function pointerToUv(event: PointerEvent<HTMLCanvasElement>) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    const y = event.clientY - bounds.top;
+    const r = rectRef.current;
+    const u = Math.max(0.02, Math.min(0.98, (x - r.x) / Math.max(1, r.width)));
+    const v = Math.max(0.02, Math.min(0.98, (y - r.y) / Math.max(1, r.height)));
+    return { x, y, u, v };
+  }
+
+  function handlePointerDown(event: PointerEvent<HTMLCanvasElement>) {
+    const { x, y, u, v } = pointerToUv(event);
+    const r = rectRef.current;
+
+    if (tool === "smoke" || tool === "flash") {
+      const dropTime = simTime > 0.2 ? Number(simTime.toFixed(1)) : tool === "smoke" ? 2.5 : 4.5;
+      setTriggers((prev) => [
+        ...prev,
+        {
+          id: `u-${Date.now()}`,
+          kind: tool,
+          u,
+          v,
+          time: dropTime,
+          label: tool === "smoke" ? "Tactical Smoke" : "Pop-Flash",
+        },
+      ]);
+      playSfx(tool === "smoke" ? "smoke" : "tick");
+      return;
+    }
+
+    if (tool === "waypoint") {
+      setTokens((prev) =>
+        prev.map((tok) => {
+          if (tok.id !== selectedTokenId) return tok;
+          const lastT = tok.waypoints.length > 0 ? tok.waypoints[tok.waypoints.length - 1].t : 0;
+          const nextT = Math.min(SIM_DURATION - 0.5, Number((lastT + 3.2).toFixed(1)));
+          return { ...tok, waypoints: [...tok.waypoints, { t: nextT, u, v }] };
+        }),
+      );
+      playSfx("tick");
+      return;
+    }
+
+    // Move tool: hit-test tokens at current simTime
+    let hitId: string | null = null;
+    for (const tok of tokens) {
+      const pos = evalTokenPosition(tok, simTime);
+      const px = r.x + pos.u * r.width;
+      const py = r.y + pos.v * r.height;
+      if (Math.hypot(x - px, y - py) <= 18) {
+        hitId = tok.id;
+        break;
+      }
+    }
+    if (hitId) {
+      setSelectedTokenId(hitId);
+      setPlaying(false);
+      simTimeRef.current = 0;
+      setSimTime(0);
+      dragTokenRef.current = hitId;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      playSfx("tick");
+    }
+  }
+
+  function handlePointerMove(event: PointerEvent<HTMLCanvasElement>) {
+    const dragId = dragTokenRef.current;
+    if (!dragId) return;
+    const { u, v } = pointerToUv(event);
+    setTokens((prev) => prev.map((tok) => (tok.id === dragId ? { ...tok, u, v } : tok)));
+  }
+
+  function handlePointerUp(event: PointerEvent<HTMLCanvasElement>) {
+    if (dragTokenRef.current) {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+      dragTokenRef.current = null;
+    }
+  }
+
+  function loadRecord(rec: PlaybookRecord) {
+    setActiveId(rec.id);
+    setPlayName(rec.name);
+    setPlayTeam(rec.team);
+    setPlaySide(rec.side === "defense" ? "defense" : "attack");
+    setNotes(rec.notes || "");
+    setTokens(rec.payload.tokens?.length ? rec.payload.tokens : createDefaultTokens());
+    setTriggers(rec.payload.triggers ?? []);
+    setPlaying(false);
+    simTimeRef.current = 0;
+    setSimTime(0);
+    onSelectMap(rec.map_name);
+    playSfx("radar");
+  }
+
+  async function handleSave() {
+    try {
+      const saved = await savePlaybook({
+        id: activeId,
+        name: playName.trim() || "Untitled Strat",
+        map_name: activeMapInfo?.name || selectedMap || "Ascent",
+        team: playTeam,
+        side: playSide,
+        notes,
+        payload: { tokens, triggers },
+      });
+      setActiveId(saved.id);
+      setVaultState((prev) => ({
+        loaded: true,
+        items: [saved, ...prev.items.filter((i) => i.id !== saved.id)],
+      }));
+      playSfx("ai");
+      setStatusMsg("SAVED TO SQLITE");
+      window.setTimeout(() => setStatusMsg(null), 2200);
+    } catch {
+      setStatusMsg("SAVE FAILED");
+      window.setTimeout(() => setStatusMsg(null), 2200);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    try {
+      await deletePlaybook(id);
+      setVaultState((prev) => ({ ...prev, items: prev.items.filter((i) => i.id !== id) }));
+      if (activeId === id) setActiveId(undefined);
+      playSfx("tick");
+    } catch {
+      // ignore
+    }
+  }
+
+  function handleExportBinder() {
+    let snapshot: string | null = null;
+    try {
+      snapshot = canvasRef.current?.toDataURL("image/png") ?? null;
+    } catch {
+      snapshot = null;
+    }
+    const sortedTriggers = [...triggers].sort((a, b) => a.time - b.time);
+    const stepLines = sortedTriggers.map(
+      (tr) => `[${tr.time.toFixed(1)}s] ${tr.kind.toUpperCase()} - ${tr.label} (UV ${tr.u.toFixed(2)}, ${tr.v.toFixed(2)})`,
+    );
+    const rosterLines = tokens
+      .filter((tok) => tok.team === playSide)
+      .map((tok) => `${tok.agent.toUpperCase()} (${tok.label}): ${tok.waypoints.length} waypoint(s)`);
+
+    exportStageBinderPdf({
+      title: playName,
+      subtitle: `${playSide.toUpperCase()} PLAYBOOK EXECUTE`,
+      team: playTeam,
+      mapName: activeMapInfo?.name || selectedMap,
+      canvasDataUrl: snapshot,
+      kpis: [
+        { label: "MAP", value: (activeMapInfo?.name || selectedMap).toUpperCase() },
+        { label: "SIDE", value: playSide.toUpperCase(), accent: playSide === "attack" ? "#38bdf8" : "#ff707d" },
+        { label: "SMOKES", value: String(triggers.filter((t) => t.kind === "smoke").length), accent: "#34d399" },
+        { label: "FLASHES", value: String(triggers.filter((t) => t.kind === "flash").length), accent: "#fbbf24" },
+      ],
+      sections: [
+        { heading: "TIMED UTILITY SEQUENCE", items: stepLines.length ? stepLines : ["No utility triggers plotted."] },
+        { heading: "5-AGENT ROLE ASSIGNMENTS", items: rosterLines },
+      ],
+      coachNotes: notes,
+    });
+    playSfx("ai");
+  }
+
+  const selectedToken = tokens.find((t) => t.id === selectedTokenId) ?? tokens[0];
+
+  return (
+    <section className="playbook-studio" aria-label="Interactive 5v5 Playbook Strat Simulator">
+      {/* Left Column: Persistent SQLite Stratbook Vault */}
+      <aside className="playbook-sidebar">
+        <div className="panel-heading">
+          <div>
+            <div className="eyebrow">PERSISTENT SQLITE VAULT</div>
+            <h2>Stratbook ({vaultState.items.length})</h2>
+          </div>
+          <button
+            className="layer-toggle"
+            onClick={() => {
+              setActiveId(undefined);
+              setPlayName(`${activeMapInfo?.name ?? "Map"} Execute`);
+              setTokens(createDefaultTokens());
+              setTriggers(createDefaultTriggers());
+              setPlaying(false);
+              simTimeRef.current = 0;
+              setSimTime(0);
+              playSfx("tick");
+            }}
+            type="button"
+          >
+            + NEW
+          </button>
+        </div>
+
+        <div style={{ padding: "8px 10px", display: "grid", gap: 6, borderBottom: "1px solid var(--border)" }}>
+          <input
+            aria-label="Playbook name"
+            className="roster-search"
+            onChange={(e) => setPlayName(e.target.value)}
+            placeholder="Strat name..."
+            value={playName}
+          />
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
+            <select
+              aria-label="Playbook map"
+              className="speed-select"
+              onChange={(e) => onSelectMap(e.target.value)}
+              value={activeMapInfo?.name ?? selectedMap}
+            >
+              {maps.map((m) => (
+                <option key={m.name} value={m.name}>{m.name}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Playbook team"
+              className="speed-select"
+              onChange={(e) => setPlayTeam(e.target.value)}
+              value={playTeam}
+            >
+              {teams.map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
+          </div>
+          <div style={{ display: "flex", gap: 5 }}>
+            <button
+              className="holo-toggle-btn active"
+              onClick={() => void handleSave()}
+              style={{ flex: 1 }}
+              type="button"
+            >
+              {statusMsg ?? "SAVE TO SQLITE"}
+            </button>
+            <button
+              className="holo-toggle-btn"
+              onClick={handleExportBinder}
+              style={{ flex: 1 }}
+              title="Export dark-mode 1-Page VCT Stage Coach PDF with live map embedded"
+              type="button"
+            >
+              STAGE PDF &#8594;
+            </button>
+          </div>
+        </div>
+
+        <div className="player-roster-list">
+          {vaultState.items.map((rec) => (
+            <div
+              className={`roster-row${activeId === rec.id ? " active" : ""}`}
+              key={rec.id}
+              onClick={() => loadRecord(rec)}
+              role="button"
+              tabIndex={0}
+            >
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <strong style={{ display: "block", fontSize: 12, color: "#f8fafc" }}>{rec.name}</strong>
+                <span style={{ fontFamily: "var(--font-mono)", fontSize: 8.5, color: "#7ee0ff" }}>
+                  {rec.map_name.toUpperCase()} &middot; {rec.team.toUpperCase()} &middot; {rec.side.toUpperCase()}
+                </span>
+              </div>
+              <button
+                className="layer-toggle"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void handleDelete(rec.id);
+                }}
+                title="Delete saved play"
+                type="button"
+              >
+                X
+              </button>
+            </div>
+          ))}
+        </div>
+      </aside>
+
+      {/* Center Stage: Live 60fps 5v5 Sandbox Canvas */}
+      <section className="playbook-canvas-panel">
+        <div className="panel-heading">
+          <div>
+            <div className="eyebrow">60FPS TACTICAL SANDBOX &middot; RAYCAST SMOKE OCCLUSION</div>
+            <h2>{activeMapInfo?.name ?? selectedMap} // {playName}</h2>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <button
+              className={`layer-toggle${showVisionCones ? " selected" : ""}`}
+              onClick={() => setShowVisionCones((v) => !v)}
+              type="button"
+            >
+              VISION CONES
+            </button>
+            <button
+              className={`layer-toggle${showDangerZones ? " selected" : ""}`}
+              onClick={() => setShowDangerZones((v) => !v)}
+              type="button"
+            >
+              SQLITE DANGER ZONES
+            </button>
+          </div>
+        </div>
+
+        <div className="canvas-toolbar">
+          <span className="layer-caption">SIM TOOLS</span>
+          {(
+            [
+              ["move", "DRAG AGENTS"],
+              ["waypoint", "+ WAYPOINT"],
+              ["smoke", "+ SMOKE DOME"],
+              ["flash", "+ POP-FLASH"],
+            ] as Array<[SimTool, string]>
+          ).map(([id, label]) => (
+            <button
+              aria-pressed={tool === id}
+              className={`layer-toggle${tool === id ? " selected" : ""}`}
+              key={id}
+              onClick={() => {
+                playSfx("tick");
+                setTool(id);
+              }}
+              type="button"
+            >
+              {label}
+            </button>
+          ))}
+          <span className="canvas-scale">
+            SELECTED: {selectedToken?.agent.toUpperCase()} ({selectedToken?.label})
+          </span>
+        </div>
+
+        <div className="canvas-wrap">
+          <canvas
+            aria-label="5v5 Playbook tactical simulator"
+            className="tactical-canvas"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            ref={canvasRef}
+            style={{ cursor: tool === "move" ? "grab" : "crosshair", touchAction: "none" }}
+          />
+
+          <div className="replay-floating-dock">
+            <button
+              className="play-button"
+              onClick={() => {
+                if (!playing && simTime >= SIM_DURATION) {
+                  simTimeRef.current = 0;
+                  setSimTime(0);
+                }
+                playSfx("radar");
+                setPlaying((p) => !p);
+              }}
+              type="button"
+            >
+              {playing ? "||" : ">"}
+            </button>
+            <button
+              className="layer-toggle"
+              onClick={() => {
+                setPlaying(false);
+                simTimeRef.current = 0;
+                setSimTime(0);
+              }}
+              type="button"
+            >
+              00:00
+            </button>
+            <input
+              aria-label="Simulation timeline"
+              className="replay-scrubber"
+              max={SIM_DURATION}
+              min={0}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setPlaying(false);
+                simTimeRef.current = v;
+                setSimTime(v);
+              }}
+              step={0.1}
+              style={{ flex: 1 }}
+              type="range"
+              value={simTime}
+            />
+            <span className="clock-readout">{simTime.toFixed(1)}s / {SIM_DURATION.toFixed(0)}s</span>
+            <select
+              aria-label="Simulation speed"
+              className="speed-select"
+              onChange={(e) => setSpeed(Number(e.target.value))}
+              value={speed}
+            >
+              <option value={0.5}>0.5x</option>
+              <option value={1}>1x</option>
+              <option value={1.5}>1.5x</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      {/* Right Column: Selected Agent + Utility Timings + Stage Notes */}
+      <aside className="playbook-inspector">
+        <div className="panel-heading">
+          <div>
+            <div className="eyebrow">EXECUTE INSPECTOR</div>
+            <h2>Agents &amp; Utility</h2>
+          </div>
+        </div>
+
+        <div style={{ padding: 10, display: "grid", gap: 10, overflowY: "auto", flex: 1 }}>
+          <div>
+            <span className="control-label">SELECT AGENT TOKEN</span>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, marginTop: 5 }}>
+              {tokens.map((tok) => {
+                const ag = findAgentAsset(riotAssets, tok.agent);
+                return (
+                  <button
+                    className={`pb-agent-chip${tok.id === selectedTokenId ? " active" : ""} ${tok.team}`}
+                    key={tok.id}
+                    onClick={() => {
+                      setSelectedTokenId(tok.id);
+                      playSfx("tick");
+                    }}
+                    type="button"
+                  >
+                    {ag?.display_icon && (
+                      <img alt={tok.agent} src={ag.display_icon} style={{ width: 16, height: 16, borderRadius: 2 }} />
+                    )}
+                    <span>{tok.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {selectedToken && (
+            <div className="radar-panel" style={{ padding: 9, gap: 6 }}>
+              <span className="control-label">ACTIVE TOKEN: {selectedToken.label}</span>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
+                <select
+                  aria-label="Swap Agent"
+                  className="speed-select"
+                  onChange={(e) =>
+                    setTokens((prev) =>
+                      prev.map((t) => (t.id === selectedToken.id ? { ...t, agent: e.target.value } : t)),
+                    )
+                  }
+                  value={selectedToken.agent}
+                >
+                  {AGENT_POOL.map((ag) => (
+                    <option key={ag} value={ag}>{ag}</option>
+                  ))}
+                </select>
+                <input
+                  aria-label="Role label"
+                  className="roster-search"
+                  onChange={(e) =>
+                    setTokens((prev) =>
+                      prev.map((t) => (t.id === selectedToken.id ? { ...t, label: e.target.value } : t)),
+                    )
+                  }
+                  value={selectedToken.label}
+                />
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontFamily: "var(--font-mono)", fontSize: 9, color: "#94a3b8" }}>
+                <span>{selectedToken.waypoints.length} WAYPOINT(S)</span>
+                {selectedToken.waypoints.length > 0 && (
+                  <button
+                    className="layer-toggle"
+                    onClick={() =>
+                      setTokens((prev) =>
+                        prev.map((t) => (t.id === selectedToken.id ? { ...t, waypoints: [] } : t)),
+                      )
+                    }
+                    type="button"
+                  >
+                    CLEAR PATH
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 5 }}>
+              <span className="control-label">UTILITY TRIGGERS ({triggers.length})</span>
+              {triggers.length > 0 && (
+                <button className="layer-toggle" onClick={() => setTriggers([])} type="button">
+                  CLEAR
+                </button>
+              )}
+            </div>
+            <div style={{ display: "grid", gap: 5 }}>
+              {triggers.map((tr) => (
+                <div
+                  key={tr.id}
+                  style={{
+                    border: "1px solid var(--border)",
+                    background: "rgba(7,10,18,0.8)",
+                    padding: "5px 7px",
+                    display: "grid",
+                    gap: 4,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontFamily: "var(--font-mono)", fontSize: 9 }}>
+                    <strong style={{ color: tr.kind === "smoke" ? "#38bdf8" : "#fbbf24" }}>
+                      {tr.kind.toUpperCase()} &middot; {tr.time.toFixed(1)}s
+                    </strong>
+                    <button
+                      className="layer-toggle"
+                      onClick={() => setTriggers((prev) => prev.filter((item) => item.id !== tr.id))}
+                      type="button"
+                    >
+                      X
+                    </button>
+                  </div>
+                  <input
+                    aria-label="Trigger time"
+                    max={14}
+                    min={0.5}
+                    onChange={(e) => {
+                      const nextT = Number(e.target.value);
+                      setTriggers((prev) =>
+                        prev.map((item) => (item.id === tr.id ? { ...item, time: nextT } : item)),
+                      );
+                    }}
+                    step={0.2}
+                    type="range"
+                    value={tr.time}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <span className="control-label">STAGE TIMEOUT SCRIPT / COACH NOTES</span>
+            <textarea
+              aria-label="Stage coach notes"
+              onChange={(e) => setNotes(e.target.value)}
+              rows={4}
+              style={{
+                width: "100%",
+                marginTop: 5,
+                border: "1px solid var(--border-bright)",
+                background: "#070b14",
+                color: "#e2e8f0",
+                padding: 8,
+                fontFamily: "var(--font-mono)",
+                fontSize: 10,
+                resize: "vertical",
+              }}
+              value={notes}
+            />
+          </div>
+        </div>
+      </aside>
+    </section>
+  );
+}

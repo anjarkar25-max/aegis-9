@@ -24,6 +24,7 @@ from backend.app.analytics.ai_coach import ask_grounded_ai_coach, critique_tacti
 from backend.app.analytics.strat_critic import critique_drawn_strat
 from backend.app.analytics.player_profiler import get_players_profile
 from backend.app.analytics.veto_highlights import get_highlights_vault, get_veto_matrix
+from backend.app.analytics.playbooks import delete_playbook, list_playbooks, save_playbook
 from backend.app.core.riot_assets import get_riot_assets_payload
 from backend.app.core.store import get_store
 
@@ -208,6 +209,31 @@ def analytics_highlights(
     limit: int = Query(default=36, ge=1, le=100),
 ) -> dict[str, Any]:
     return get_highlights_vault(category=category, team=team, map_name=map_name, limit=limit)
+
+
+class PlaybookSaveRequest(BaseModel):
+    id: str | None = Field(default=None)
+    name: str = Field(..., min_length=1, max_length=120)
+    map_name: str = Field(..., min_length=1, max_length=80)
+    team: str = Field(default="Cloud9", max_length=120)
+    side: str = Field(default="attack")
+    notes: str = Field(default="", max_length=1000)
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+
+@app.get("/api/playbooks")
+def get_playbooks_route(map_name: str | None = Query(default=None)) -> dict[str, Any]:
+    return list_playbooks(map_name=map_name)
+
+
+@app.post("/api/playbooks")
+def post_playbook_route(payload: PlaybookSaveRequest) -> dict[str, Any]:
+    return save_playbook(payload.model_dump())
+
+
+@app.delete("/api/playbooks/{playbook_id}")
+def delete_playbook_route(playbook_id: str) -> dict[str, Any]:
+    return delete_playbook(playbook_id)
 
 
 @app.get("/api/assets")

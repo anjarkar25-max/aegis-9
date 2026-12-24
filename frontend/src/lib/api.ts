@@ -915,3 +915,77 @@ export function postCritiqueStrat(payload: {
     body: JSON.stringify(payload),
   });
 }
+
+export interface PlaybookWaypoint {
+  t: number;
+  u: number;
+  v: number;
+}
+
+export interface PlaybookToken {
+  id: string;
+  team: "attack" | "defense";
+  agent: string;
+  label: string;
+  u: number;
+  v: number;
+  waypoints: PlaybookWaypoint[];
+}
+
+export interface PlaybookUtilityTrigger {
+  id: string;
+  kind: "smoke" | "flash";
+  u: number;
+  v: number;
+  time: number;
+  label: string;
+}
+
+export interface PlaybookPayload {
+  tokens: PlaybookToken[];
+  triggers: PlaybookUtilityTrigger[];
+}
+
+export interface PlaybookRecord {
+  id: string;
+  name: string;
+  map_name: string;
+  team: string;
+  side: string;
+  notes: string;
+  payload: PlaybookPayload;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PlaybooksListResponse {
+  count: number;
+  playbooks: PlaybookRecord[];
+}
+
+export function getPlaybooks(mapName?: string): Promise<PlaybooksListResponse> {
+  const suffix = mapName && mapName !== "all" ? `?map_name=${encodeURIComponent(mapName)}` : "";
+  return requestJson(`/api/playbooks${suffix}`);
+}
+
+export function savePlaybook(payload: {
+  id?: string;
+  name: string;
+  map_name: string;
+  team: string;
+  side: string;
+  notes: string;
+  payload: PlaybookPayload;
+}): Promise<PlaybookRecord> {
+  return requestJson("/api/playbooks", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deletePlaybook(playbookId: string): Promise<{ deleted: boolean; id: string }> {
+  return requestJson(`/api/playbooks/${encodeURIComponent(playbookId)}`, {
+    method: "DELETE",
+  });
+}
