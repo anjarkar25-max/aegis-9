@@ -875,7 +875,7 @@ export function getHighlightsVault(params?: {
 }
 
 export interface StratUtilityRecommendation {
-  kind: "smoke" | "flash";
+  kind: "smoke" | "flash" | "recon";
   u: number;
   v: number;
   label: string;

@@ -1886,6 +1886,85 @@ export default function TacticalCanvas({
         }
       }
 
+      // Signature Replay VFX: Sniper Tracer Beams, Impact Shockwaves & Ability Cast Shaders (Sprint I)
+      if (state.replay) {
+        const curT = playheadRef.current;
+        for (const ev of state.replay.timeline) {
+          const evT = eventClock(ev);
+          const age = curT - evT;
+          if (age < 0 || age > 2.0) continue;
+
+          if (ev.type === "kill" && age <= 1.0) {
+            const s = ev.sightline;
+            if (s.killer_u != null && s.killer_v != null && s.victim_u != null && s.victim_v != null) {
+              const kx = rect.x + s.killer_u * rect.width;
+              const ky = rect.y + s.killer_v * rect.height;
+              const vx = rect.x + s.victim_u * rect.width;
+              const vy = rect.y + s.victim_v * rect.height;
+              const fade = 1 - age;
+              const isSniper = Boolean(ev.is_sniper || /operator|marshal|outlaw/i.test(ev.weapon_name || ""));
+
+              context.save();
+              // Glowing laser tracer beam
+              context.strokeStyle = isSniper ? `rgba(255, 70, 85, ${fade})` : `rgba(56, 189, 248, ${fade * 0.9})`;
+              context.lineWidth = isSniper ? 3.2 : 1.8;
+              context.shadowColor = isSniper ? "#FF4655" : "#38BDF8";
+              context.shadowBlur = isSniper ? 16 : 8;
+              context.beginPath();
+              context.moveTo(kx, ky);
+              context.lineTo(vx, vy);
+              context.stroke();
+              context.shadowBlur = 0;
+
+              // Expanding kill impact shockwave ring at victim position
+              context.strokeStyle = isSniper ? `rgba(251, 191, 36, ${fade})` : `rgba(255, 70, 85, ${fade * 0.85})`;
+              context.lineWidth = 2.2;
+              context.beginPath();
+              context.arc(vx, vy, 6 + age * (isSniper ? 48 : 30), 0, Math.PI * 2);
+              context.stroke();
+
+              // Muzzle flash star at killer
+              if (age < 0.25) {
+                context.fillStyle = `rgba(254, 240, 138, ${1 - age * 4})`;
+                context.beginPath();
+                context.arc(kx, ky, isSniper ? 9 : 5, 0, Math.PI * 2);
+                context.fill();
+              }
+              context.restore();
+            }
+          } else if (ev.type === "ability_cast" && ev.position.u != null && ev.position.v != null && age <= 1.8) {
+            const ax = rect.x + ev.position.u * rect.width;
+            const ay = rect.y + ev.position.v * rect.height;
+            const ab = (ev.ability_name || "").toLowerCase();
+            const p = age / 1.8;
+            context.save();
+            if (/recon|haunt|drone|dart|eye|prowler|seeker/.test(ab)) {
+              context.strokeStyle = `rgba(56, 189, 248, ${(1 - p) * 0.9})`;
+              context.lineWidth = 2;
+              context.beginPath();
+              context.arc(ax, ay, 8 + p * 64, 0, Math.PI * 2);
+              context.stroke();
+            } else if (/smoke|cover|ruse|nebula|cloud|orb|screen|cascade|wall/.test(ab)) {
+              const r = 14 + p * 22;
+              const g = context.createRadialGradient(ax, ay, 2, ax, ay, r);
+              g.addColorStop(0, `rgba(168, 85, 247, ${(1 - p) * 0.45})`);
+              g.addColorStop(1, "rgba(56, 189, 248, 0)");
+              context.fillStyle = g;
+              context.beginPath();
+              context.arc(ax, ay, r, 0, Math.PI * 2);
+              context.fill();
+            } else if (/flash|blind|paranoia|curveball|dizzy|fault|stun/.test(ab)) {
+              context.strokeStyle = `rgba(253, 224, 71, ${(1 - p) * 0.95})`;
+              context.lineWidth = 2;
+              context.beginPath();
+              context.arc(ax, ay, 6 + p * 34, 0, Math.PI * 2);
+              context.stroke();
+            }
+            context.restore();
+          }
+        }
+      }
+
       // Animated Broadcast Agent Motion Trails & Gliding Tokens (Sprint F1)
       if (state.replay && state.replayTrails && state.replayTrails.length > 0) {
         const currentT = playheadRef.current;

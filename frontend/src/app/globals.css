@@ -2973,3 +2973,69 @@ select:focus-visible {
   opacity: 0.65;
   cursor: wait;
 }
+
+/* === SPRINT I: KINETIC VFX, STAGE SLAM VETO & REPLAY DOCK POLISH === */
+@keyframes stampSlam {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-18deg) scale(1.9);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-11deg) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-12deg) scale(1);
+  }
+}
+
+@keyframes agentReveal {
+  0% {
+    opacity: 0;
+    transform: translateX(18px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.veto-stamp {
+  animation: stampSlam 260ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+}
+
+.veto-map-card.state-ban::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    -35deg,
+    transparent 48.8%,
+    rgba(255, 70, 85, 0.72) 49.6%,
+    rgba(255, 190, 195, 0.95) 50%,
+    rgba(255, 70, 85, 0.72) 50.4%,
+    transparent 51.2%
+  );
+  z-index: 3;
+  pointer-events: none;
+}
+
+.veto-map-card.state-pick::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 100%, rgba(16, 185, 129, 0.28), transparent 65%);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.agent-parallax-img {
+  animation: agentReveal 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.65));
+}
+
+.replay-floating-dock {
+  flex-wrap: wrap !important;
+  row-gap: 5px !important;
+}

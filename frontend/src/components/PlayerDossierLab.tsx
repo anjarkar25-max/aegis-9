@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlayerDossier, RiotAssetBundle, RoundEvidence } from "@/lib/api";
 import { findAgentAsset, findMapAsset, findWeaponAsset } from "@/lib/assets";
 import { playSfx } from "@/lib/sfx";
@@ -43,6 +43,34 @@ function TacticalRadarChart({
   const cy = 124;
   const maxR = 84;
   const rings = [0.25, 0.5, 0.75, 1];
+  const [morphRadar, setMorphRadar] = useState<PlayerDossier["radar"]>(primary.radar);
+  const currentRef = useRef<PlayerDossier["radar"]>(primary.radar);
+
+  useEffect(() => {
+    const from = { ...currentRef.current };
+    const to = primary.radar;
+    const start = performance.now();
+    const duration = 300;
+    let raf = 0;
+
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      const next: PlayerDossier["radar"] = {
+        fragging: from.fragging + (to.fragging - from.fragging) * ease,
+        sniper: from.sniper + (to.sniper - from.sniper) * ease,
+        opening: from.opening + (to.opening - from.opening) * ease,
+        utility: from.utility + (to.utility - from.utility) * ease,
+        survival: from.survival + (to.survival - from.survival) * ease,
+      };
+      currentRef.current = next;
+      setMorphRadar(next);
+      if (t < 1) raf = window.requestAnimationFrame(step);
+    };
+
+    raf = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(raf);
+  }, [primary.player, primary.radar]);
 
   return (
     <svg viewBox="0 0 270 248" style={{ width: "100%", maxWidth: 270, height: "auto", display: "block", margin: "0 auto" }}>
@@ -90,7 +118,7 @@ function TacticalRadarChart({
 
       <polygon
         fill="rgba(0, 174, 239, 0.24)"
-        points={radarPolygonPoints(primary.radar, cx, cy, maxR)}
+        points={radarPolygonPoints(morphRadar, cx, cy, maxR)}
         stroke="#00AEEF"
         strokeWidth={2}
       />
@@ -119,6 +147,7 @@ export default function PlayerDossierLab({
   const [teamFilter, setTeamFilter] = useState("ALL");
   const [selectedName, setSelectedName] = useState<string>("");
   const [compareName, setCompareName] = useState<string>("");
+  const [parallax, setParallax] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
   const teams = useMemo(() => {
     const uniq = Array.from(new Set(players.map((p) => p.team))).sort((a, b) =>
@@ -264,6 +293,13 @@ export default function PlayerDossierLab({
         <div className="player-stage">
           <article
             className="player-hero-card"
+            onMouseLeave={() => setParallax({ x: 0, y: 0 })}
+            onMouseMove={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              const nx = (e.clientX - r.left) / Math.max(1, r.width) - 0.5;
+              const ny = (e.clientY - r.top) / Math.max(1, r.height) - 0.5;
+              setParallax({ x: nx * 16, y: ny * 10 });
+            }}
             style={{
               background: `radial-gradient(circle at 82% 28%, ${primaryAgent?.accent_color ?? "#00aeef"}33, transparent 54%), rgba(10, 15, 26, 0.92)`,
               borderTop: `2px solid ${primaryAgent?.accent_color ?? "#00aeef"}`,
@@ -386,9 +422,17 @@ export default function PlayerDossierLab({
             </div>
 
             {primaryAgent?.full_portrait && (
-              <div className="player-hero-art" aria-hidden="true">
+              <div
+                className="player-hero-art"
+                aria-hidden="true"
+                style={{
+                  transform: `translate3d(${(-parallax.x).toFixed(1)}px, ${(-parallax.y).toFixed(1)}px, 0)`,
+                  transition: "transform 160ms ease-out",
+                }}
+              >
                 <img
                   alt={primaryAgent.name}
+                  className="agent-parallax-img"
                   key={`${primary.player}-${primaryAgent.name}`}
                   src={primaryAgent.full_portrait}
                 />

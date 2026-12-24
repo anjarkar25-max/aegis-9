@@ -29,7 +29,7 @@ interface PlaybookStudioProps {
   onSelectMap: (mapName: string) => void;
 }
 
-type SimTool = "move" | "waypoint" | "smoke" | "flash";
+type SimTool = "move" | "waypoint" | "smoke" | "flash" | "recon";
 
 const AGENT_POOL = [
   "Jett",
@@ -147,6 +147,7 @@ export default function PlaybookStudio({
   const [tool, setTool] = useState<SimTool>("move");
   const [showDangerZones, setShowDangerZones] = useState(true);
   const [showVisionCones, setShowVisionCones] = useState(true);
+  const [wallFogEnabled, setWallFogEnabled] = useState(true);
   const [simTime, setSimTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -154,6 +155,7 @@ export default function PlaybookStudio({
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mapImgRef = useRef<HTMLImageElement | null>(null);
+  const wallMaskRef = useRef<Uint8Array | null>(null);
   const iconCacheRef = useRef<Record<string, HTMLImageElement>>({});
   const rectRef = useRef({ x: 16, y: 16, width: 100, height: 100 });
   const dragTokenRef = useRef<string | null>(null);
@@ -190,7 +192,32 @@ export default function PlaybookStudio({
       const img = new window.Image();
       if (cors) img.crossOrigin = "anonymous";
       img.onload = () => {
-        if (active) mapImgRef.current = img;
+        if (!active) return;
+        mapImgRef.current = img;
+        try {
+          const size = 160;
+          const off = document.createElement("canvas");
+          off.width = size;
+          off.height = size;
+          const octx = off.getContext("2d");
+          if (octx) {
+            octx.drawImage(img, 0, 0, size, size);
+            const data = octx.getImageData(0, 0, size, size).data;
+            const mask = new Uint8Array(size * size);
+            for (let i = 0; i < size * size; i += 1) {
+              const r = data[i * 4];
+              const g = data[i * 4 + 1];
+              const b = data[i * 4 + 2];
+              const a = data[i * 4 + 3];
+              const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+              // Transparent void or high-contrast white wall border lines occlude vision rays
+              mask[i] = a < 45 || lum > 192 ? 1 : 0;
+            }
+            wallMaskRef.current = mask;
+          }
+        } catch {
+          wallMaskRef.current = null;
+        }
       };
       img.onerror = () => {
         if (active && cors) loadImg(false);
@@ -235,6 +262,7 @@ export default function PlaybookStudio({
     selectedTokenId,
     showDangerZones,
     showVisionCones,
+    wallFogEnabled,
     operatorData,
     activeMapName: activeMapInfo?.name ?? "",
     riotAssets,
@@ -251,7 +279,7 @@ export default function PlaybookStudio({
       activeMapName: activeMapInfo?.name ?? "",
       riotAssets,
     };
-  }, [tokens, triggers, selectedTokenId, showDangerZones, showVisionCones, operatorData, activeMapInfo?.name, riotAssets]);
+  }, [tokens, triggers, selectedTokenId, showDangerZones, showVisionCones, wallFogEnabled, operatorData, activeMapInfo?.name, riotAssets]);
 
   // 60fps Simulator Canvas Renderer (with Raycast Smoke-Occluded Vision Cones!)
   useEffect(() => {
@@ -349,12 +377,15 @@ export default function PlaybookStudio({
         }
       }
 
-      // Active smokes & active flashes at simulation clock t
+      // Active smokes, flashes & recon sonar scans at simulation clock t
       const activeSmokes = st.triggers.filter(
         (tr) => tr.kind === "smoke" && (t === 0 || (t >= tr.time && t <= tr.time + 14.0)),
       );
       const activeFlashes = st.triggers.filter(
         (tr) => tr.kind === "flash" && t >= tr.time && t <= tr.time + 1.8,
+      );
+      const activeRecons = st.triggers.filter(
+        (tr) => tr.kind === "recon" && (t === 0 || (t >= tr.time && t <= tr.time + 3.4)),
       );
 
       // Draw planned waypoint tracks
@@ -399,8 +430,10 @@ export default function PlaybookStudio({
         }
       }
 
-      // Draw Raycast Vision Cones (dynamically clipped by active Smoke Domes!)
+      // Real Map-Wall Shadowcasting + Smoke-Occluded Vision Cones (Sprint I)
       if (st.showVisionCones) {
+        const mask = st.wallFogEnabled ? wallMaskRef.current : null;
+        const maskSize = 160;
         for (const tok of st.tokens) {
           const pos = evalTokenPosition(tok, t);
           const blinded = activeFlashes.some(
@@ -408,8 +441,8 @@ export default function PlaybookStudio({
           );
           if (blinded) continue;
 
-          const halfFov = 0.44;
-          const rays = 24;
+          const halfFov = 0.46;
+          const rays = 36;
           const ox = rect.x + pos.u * rect.width;
           const oy = rect.y + pos.v * rect.height;
           ctx.save();
@@ -419,43 +452,95 @@ export default function PlaybookStudio({
             const ang = pos.angle - halfFov + (r / rays) * (halfFov * 2);
             const dx = Math.cos(ang);
             const dy = Math.sin(ang);
-            let dist = VISION_RANGE_UV;
+            let maxDist = VISION_RANGE_UV;
+
             for (const sm of activeSmokes) {
               const hit = rayCircleDist(pos.u, pos.v, dx, dy, sm.u, sm.v, SMOKE_RADIUS_UV);
-              if (hit !== null && hit < dist) dist = hit;
+              if (hit !== null && hit < maxDist) maxDist = hit;
             }
-            const ex = rect.x + (pos.u + dx * dist) * rect.width;
-            const ey = rect.y + (pos.v + dy * dist) * rect.height;
+
+            if (mask) {
+              const step = 0.0045;
+              let seenFloor = false;
+              for (let d = 0.018; d < maxDist; d += step) {
+                const su = pos.u + dx * d;
+                const sv = pos.v + dy * d;
+                if (su <= 0.01 || su >= 0.99 || sv <= 0.01 || sv >= 0.99) {
+                  maxDist = d;
+                  break;
+                }
+                const gx = Math.min(maskSize - 1, Math.max(0, Math.floor(su * maskSize)));
+                const gy = Math.min(maskSize - 1, Math.max(0, Math.floor(sv * maskSize)));
+                const isWall = mask[gy * maskSize + gx] === 1;
+                if (!isWall) {
+                  seenFloor = true;
+                } else if (seenFloor && d > 0.032) {
+                  maxDist = d;
+                  break;
+                }
+              }
+            }
+
+            const ex = rect.x + (pos.u + dx * maxDist) * rect.width;
+            const ey = rect.y + (pos.v + dy * maxDist) * rect.height;
             ctx.lineTo(ex, ey);
           }
           ctx.closePath();
-          ctx.fillStyle = tok.team === "attack" ? "rgba(0, 174, 239, 0.14)" : "rgba(255, 70, 85, 0.14)";
+          const coneGrad = ctx.createRadialGradient(ox, oy, 4, ox, oy, VISION_RANGE_UV * Math.min(rect.width, rect.height));
+          if (tok.team === "attack") {
+            coneGrad.addColorStop(0, "rgba(0, 174, 239, 0.28)");
+            coneGrad.addColorStop(1, "rgba(0, 174, 239, 0.03)");
+          } else {
+            coneGrad.addColorStop(0, "rgba(255, 70, 85, 0.26)");
+            coneGrad.addColorStop(1, "rgba(255, 70, 85, 0.03)");
+          }
+          ctx.fillStyle = coneGrad;
           ctx.fill();
           ctx.restore();
         }
       }
 
-      // Draw Utility Triggers (Smokes & Flashes)
+      // Signature VALORANT Ability VFX (Swirling Void Smokes, Starburst Flashes, Sonar Recon Waves)
       for (const tr of st.triggers) {
         const ux = rect.x + tr.u * rect.width;
         const uy = rect.y + tr.v * rect.height;
-        const isLive = t === 0 || (tr.kind === "smoke" ? t >= tr.time && t <= tr.time + 14 : t >= tr.time && t <= tr.time + 1.8);
+        const isLive =
+          t === 0 ||
+          (tr.kind === "smoke"
+            ? t >= tr.time && t <= tr.time + 14
+            : tr.kind === "recon"
+              ? t >= tr.time && t <= tr.time + 3.4
+              : t >= tr.time && t <= tr.time + 1.8);
 
         ctx.save();
         if (tr.kind === "smoke") {
           const rPx = SMOKE_RADIUS_UV * Math.min(rect.width, rect.height);
-          ctx.globalAlpha = isLive ? 1 : 0.28;
-          const grad = ctx.createRadialGradient(ux, uy, 4, ux, uy, rPx);
-          grad.addColorStop(0, "rgba(16, 185, 129, 0.36)");
-          grad.addColorStop(0.7, "rgba(0, 174, 239, 0.26)");
-          grad.addColorStop(1, "rgba(0, 174, 239, 0.05)");
+          const spin = now * 0.0016;
+          ctx.globalAlpha = isLive ? 1 : 0.24;
+          const grad = ctx.createRadialGradient(ux, uy, 3, ux, uy, rPx);
+          grad.addColorStop(0, "rgba(88, 28, 135, 0.52)");
+          grad.addColorStop(0.55, "rgba(15, 23, 42, 0.72)");
+          grad.addColorStop(0.88, "rgba(56, 189, 248, 0.34)");
+          grad.addColorStop(1, "rgba(56, 189, 248, 0.02)");
           ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.arc(ux, uy, rPx, 0, Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = "#38BDF8";
+
+          // Orbiting void vortex arcs
+          ctx.strokeStyle = "rgba(192, 132, 252, 0.72)";
           ctx.lineWidth = 1.6;
+          for (let k = 0; k < 3; k += 1) {
+            const a0 = spin + (k * Math.PI * 2) / 3;
+            ctx.beginPath();
+            ctx.arc(ux, uy, rPx * 0.72, a0, a0 + 1.15);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = "#38BDF8";
+          ctx.lineWidth = 1.4;
           ctx.setLineDash([5, 3]);
+          ctx.beginPath();
+          ctx.arc(ux, uy, rPx, 0, Math.PI * 2);
           ctx.stroke();
           ctx.setLineDash([]);
           ctx.fillStyle = "#E0F2FE";
@@ -463,20 +548,53 @@ export default function PlaybookStudio({
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillText(`${tr.time.toFixed(1)}s`, ux, uy);
+        } else if (tr.kind === "recon") {
+          ctx.globalAlpha = isLive ? 1 : 0.26;
+          const pulse = t === 0 ? ((now * 0.00055) % 1) : ((t - tr.time) % 1.1) / 1.1;
+          const maxR = 0.22 * Math.min(rect.width, rect.height);
+          ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - pulse) * 0.9})`;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(ux, uy, 8 + pulse * maxR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = "rgba(14, 165, 233, 0.25)";
+          ctx.beginPath();
+          ctx.arc(ux, uy, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#7EE0FF";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = "#E0F2FE";
+          ctx.font = "bold 7px ui-monospace, monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("SCAN", ux, uy);
         } else {
-          const flashPop = t >= tr.time && t <= tr.time + 1.2;
-          ctx.globalAlpha = isLive ? 1 : 0.32;
+          const flashPop = t >= tr.time && t <= tr.time + 1.3;
+          ctx.globalAlpha = isLive ? 1 : 0.28;
           if (flashPop) {
-            const p = (t - tr.time) / 1.2;
-            ctx.strokeStyle = "#FBBF24";
-            ctx.globalAlpha = (1 - p) * 0.85;
-            ctx.lineWidth = 2.5;
+            const p = (t - tr.time) / 1.3;
+            const rays = 8;
+            ctx.save();
+            ctx.translate(ux, uy);
+            ctx.rotate(now * 0.004);
+            ctx.strokeStyle = `rgba(253, 224, 71, ${(1 - p) * 0.95})`;
+            ctx.lineWidth = 2.2;
+            for (let i = 0; i < rays; i += 1) {
+              const a = (i * Math.PI * 2) / rays;
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(a) * 6, Math.sin(a) * 6);
+              ctx.lineTo(Math.cos(a) * (16 + p * 54), Math.sin(a) * (16 + p * 54));
+              ctx.stroke();
+            }
+            ctx.restore();
+            ctx.strokeStyle = `rgba(251, 191, 36, ${(1 - p) * 0.8})`;
+            ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.arc(ux, uy, 14 + p * 68, 0, Math.PI * 2);
+            ctx.arc(ux, uy, 12 + p * 68, 0, Math.PI * 2);
             ctx.stroke();
-            ctx.globalAlpha = 1;
           }
-          ctx.fillStyle = "rgba(251, 191, 36, 0.35)";
+          ctx.fillStyle = "rgba(251, 191, 36, 0.38)";
           ctx.strokeStyle = "#FBBF24";
           ctx.lineWidth = 1.6;
           ctx.beginPath();
@@ -490,6 +608,25 @@ export default function PlaybookStudio({
           ctx.fillText(`${tr.time.toFixed(1)}s`, ux, uy);
         }
         ctx.restore();
+      }
+
+      // Highlight Defenders caught inside active Recon Sonar Scan radius
+      if (activeRecons.length > 0 && t > 0) {
+        for (const tok of st.tokens) {
+          if (tok.team !== "defense") continue;
+          const pos = evalTokenPosition(tok, t);
+          const pinged = activeRecons.some((rc) => Math.hypot(pos.u - rc.u, pos.v - rc.v) < 0.22);
+          if (!pinged) continue;
+          const px = rect.x + pos.u * rect.width;
+          const py = rect.y + pos.v * rect.height;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(Math.PI / 4);
+          ctx.strokeStyle = "#38BDF8";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(-14, -14, 28, 28);
+          ctx.restore();
+        }
       }
 
       // Draw 10 Gliding Agent Tokens
@@ -580,8 +717,8 @@ export default function PlaybookStudio({
     const { x, y, u, v } = pointerToUv(event);
     const r = rectRef.current;
 
-    if (tool === "smoke" || tool === "flash") {
-      const dropTime = simTime > 0.2 ? Number(simTime.toFixed(1)) : tool === "smoke" ? 2.5 : 4.5;
+    if (tool === "smoke" || tool === "flash" || tool === "recon") {
+      const dropTime = simTime > 0.2 ? Number(simTime.toFixed(1)) : tool === "recon" ? 1.6 : tool === "smoke" ? 2.5 : 4.5;
       setTriggers((prev) => [
         ...prev,
         {
@@ -590,10 +727,10 @@ export default function PlaybookStudio({
           u,
           v,
           time: dropTime,
-          label: tool === "smoke" ? "Tactical Smoke" : "Pop-Flash",
+          label: tool === "smoke" ? "Tactical Smoke" : tool === "recon" ? "Recon Sonar" : "Pop-Flash",
         },
       ]);
-      playSfx(tool === "smoke" ? "smoke" : "tick");
+      playSfx(tool === "smoke" ? "smoke" : tool === "recon" ? "sonar" : "tick");
       return;
     }
 
@@ -914,6 +1051,14 @@ export default function PlaybookStudio({
               VISION CONES
             </button>
             <button
+              className={`layer-toggle${wallFogEnabled ? " selected" : ""}`}
+              onClick={() => { playSfx("tick"); setWallFogEnabled((v) => !v); }}
+              title="Raycast vision cones against real Riot minimap walls"
+              type="button"
+            >
+              WALL FOG
+            </button>
+            <button
               className={`layer-toggle${showDangerZones ? " selected" : ""}`}
               onClick={() => setShowDangerZones((v) => !v)}
               type="button"
@@ -931,6 +1076,7 @@ export default function PlaybookStudio({
               ["waypoint", "+ WAYPOINT"],
               ["smoke", "+ SMOKE DOME"],
               ["flash", "+ POP-FLASH"],
+              ["recon", "+ RECON SONAR"],
             ] as Array<[SimTool, string]>
           ).map(([id, label]) => (
             <button

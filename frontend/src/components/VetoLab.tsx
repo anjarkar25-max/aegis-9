@@ -148,7 +148,7 @@ export default function VetoLab({
 
   function applyMapDecision(mapEntry: VetoMapEntry) {
     if (!activeStep || decidedNames.has(mapEntry.map_name) || activeStep.actor === "SYS") return;
-    playSfx(activeStep.kind === "BAN" ? "kill" : "radar");
+    playSfx(activeStep.kind === "BAN" ? "ban" : "radar");
     const next: VetoDecision[] = [
       ...decisions,
       {

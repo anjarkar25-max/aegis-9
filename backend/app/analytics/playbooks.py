@@ -344,6 +344,14 @@ def auto_build_counter_strat(
         flash_label = f"Displace Op Flash ({dz0.get('callout') or 'Hold'})"
 
     triggers.append({
+        "id": "auto-rc-1",
+        "kind": "recon",
+        "u": _clamp_uv(target_u),
+        "v": _clamp_uv(target_v - 0.04),
+        "time": 1.6,
+        "label": "Info Recon Sonar",
+    })
+    triggers.append({
         "id": "auto-fl-1",
         "kind": "flash",
         "u": flash_u,
@@ -362,19 +370,24 @@ def auto_build_counter_strat(
         ("ANCHOR-B", "Vyse"),
     ]
 
-    spawn_v = 0.78 if target_v < 0.5 else 0.22
+    # Spread Attackers across real execute lanes (Main Entry, Trade, Support, Mid Split, Opposite Lurk)
+    spawn_v = 0.80 if target_v < 0.52 else 0.20
     mid_v = (spawn_v + target_v) / 2.0
-    atk_offsets = [(-0.04, 0.0), (0.02, 0.04), (-0.08, 0.05), (0.11, -0.04), (0.28 if target_u < 0.5 else -0.28, -0.02)]
+    lurk_dir = 1.0 if target_u < 0.5 else -1.0
+    lane_specs = [
+        (target_u - 0.05 * lurk_dir, spawn_v - 0.04, target_u - 0.03 * lurk_dir, mid_v, target_u, target_v),
+        (target_u + 0.03 * lurk_dir, spawn_v + 0.01, target_u + 0.04 * lurk_dir, mid_v + 0.03, target_u + 0.07 * lurk_dir, target_v + 0.04),
+        (target_u - 0.11 * lurk_dir, spawn_v + 0.04, target_u - 0.09 * lurk_dir, mid_v + 0.05, target_u - 0.08 * lurk_dir, target_v + 0.06),
+        (0.50, spawn_v - 0.02, 0.50, 0.50, target_u + 0.14 * lurk_dir, target_v + 0.02),
+        (0.50 + 0.28 * lurk_dir, spawn_v - 0.03, 0.50 + 0.24 * lurk_dir, 0.52, 0.50 + 0.19 * lurk_dir, 0.36 if target_v < 0.5 else 0.64),
+    ]
 
     tokens: list[dict[str, Any]] = []
     for idx, (label, agent) in enumerate(atk_roster):
-        du, dv = atk_offsets[idx]
-        su = _clamp_uv(target_u + du)
-        sv = _clamp_uv(spawn_v + dv)
-        wp1_u = _clamp_uv(target_u + du * 0.55)
-        wp1_v = _clamp_uv(mid_v + dv * 0.4)
-        wp2_u = _clamp_uv(target_u + (idx - 2) * 0.035)
-        wp2_v = _clamp_uv(target_v + (0.02 if idx % 2 else -0.02))
+        raw_su, raw_sv, raw_w1u, raw_w1v, raw_w2u, raw_w2v = lane_specs[idx]
+        su, sv = _clamp_uv(raw_su), _clamp_uv(raw_sv)
+        wp1_u, wp1_v = _clamp_uv(raw_w1u), _clamp_uv(raw_w1v)
+        wp2_u, wp2_v = _clamp_uv(raw_w2u), _clamp_uv(raw_w2v)
         t1 = round(3.8 + idx * 0.55, 1)
         t2 = round(7.2 + idx * 0.75, 1)
         tokens.append({
@@ -398,14 +411,18 @@ def auto_build_counter_strat(
         (_clamp_uv(1.0 - target_u), _clamp_uv(target_v)),
         (_clamp_uv(1.0 - target_u * 0.8), _clamp_uv(target_v + 0.10)),
     ]
+    placed_defs: list[tuple[float, float]] = []
     for idx, (label, agent) in enumerate(def_roster):
         if idx < len(danger_zones):
             du = _clamp_uv(danger_zones[idx]["center"]["u"])
             dv = _clamp_uv(danger_zones[idx]["center"]["v"])
         else:
             du, dv = default_def_slots[idx]
-        rot_u = _clamp_uv((du + target_u) / 2.0)
-        rot_v = _clamp_uv((dv + target_v) / 2.0)
+        if any(((du - px) ** 2 + (dv - py) ** 2) ** 0.5 < 0.11 for px, py in placed_defs):
+            du, dv = default_def_slots[idx]
+        placed_defs.append((du, dv))
+        rot_u = _clamp_uv(du * 0.62 + target_u * 0.38)
+        rot_v = _clamp_uv(dv * 0.62 + target_v * 0.38)
         tokens.append({
             "id": f"d{idx + 1}",
             "team": "defense",
