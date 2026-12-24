@@ -3,7 +3,10 @@
 
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import {
+  postCritiqueStrat,
   postExplainRound,
+  type SideFilter,
+  type StratCritiqueResponse,
   type CastToAimVector,
   type MapInfo,
   type MatchupCollision,
@@ -34,9 +37,13 @@ interface TacticalCanvasProps {
   matchupData?: MatchupCollision | null;
   spotlightCallout?: string | null;
   replay: RoundReplay | null;
+  replayTrails: ReplayPlayerTrail[];
   loading: boolean;
   onEvidenceSelect: (round: RoundEvidence) => void;
   onClearReplay?: () => void;
+  selectedTeam?: string;
+  opponentTeam?: string;
+  side?: SideFilter;
   theaterMode?: boolean;
   onToggleTheater?: () => void;
   view25D?: boolean;
@@ -86,6 +93,21 @@ interface TacticalStamp {
   u: number;
   v: number;
   color: string;
+}
+
+interface ReplayWaypoint {
+  t: number;
+  u: number;
+  v: number;
+}
+
+interface ReplayPlayerTrail {
+  player: string;
+  team: string;
+  isAttack: boolean;
+  agent: string | null;
+  deathTime: number | null;
+  waypoints: ReplayWaypoint[];
 }
 
 interface CanvasState {
@@ -729,6 +751,9 @@ export default function TacticalCanvas({
   loading,
   onEvidenceSelect,
   onClearReplay,
+  selectedTeam = "",
+  opponentTeam = "",
+  side = "all",
   theaterMode = false,
   onToggleTheater,
   view25D: controlled25D,
@@ -782,6 +807,11 @@ export default function TacticalCanvas({
 
   const [holoAngles, setHoloAngles] = useState({ rx: 43, rz: -6 });
   const [isOrbiting, setIsOrbiting] = useState(false);
+  const [critiqueState, setCritiqueState] = useState<{
+    data: StratCritiqueResponse | null;
+    loading: boolean;
+    error: string | null;
+  }>({ data: null, loading: false, error: null });
   const [directorState, setDirectorState] = useState<{
     key: string;
     data: RoundExplanation | null;
@@ -816,6 +846,58 @@ export default function TacticalCanvas({
   const imageFailed = !mapInfo?.display_image_url ||
     (imageStatus.url === mapInfo.display_image_url && imageStatus.failed);
 
+  const replayTrails = useMemo<ReplayPlayerTrail[]>(() => {
+    if (!replay) return [];
+    const setup = replay.timeline.find((e) => e.type === "economy_setup");
+    const atkLow = (setup?.type === "economy_setup" ? setup.attacking_team ?? "" : "").toLowerCase();
+    const map = new Map<string, ReplayPlayerTrail>();
+
+    const ensurePlayer = (name: string, team: string, agent?: string | null) => {
+      const key = name.toLowerCase();
+      let entry = map.get(key);
+      if (!entry) {
+        const resolvedAgent = agent || replay.player_agents?.[key] || null;
+        entry = {
+          player: name,
+          team,
+          isAttack: Boolean(atkLow && team.toLowerCase() === atkLow),
+          agent: resolvedAgent,
+          deathTime: null,
+          waypoints: [],
+        };
+        map.set(key, entry);
+      } else if (!entry.agent && agent) {
+        entry.agent = agent;
+      }
+      return entry;
+    };
+
+    for (const ev of replay.timeline) {
+      const t = eventClock(ev);
+      if (ev.type === "ability_cast" && ev.position.u != null && ev.position.v != null) {
+        const p = ensurePlayer(ev.player, ev.team ?? "", ev.agent);
+        p.waypoints.push({ t, u: ev.position.u, v: ev.position.v });
+      } else if (ev.type === "kill") {
+        if (ev.sightline.killer_u != null && ev.sightline.killer_v != null) {
+          const k = ensurePlayer(ev.killer, ev.killer_team ?? "");
+          k.waypoints.push({ t, u: ev.sightline.killer_u, v: ev.sightline.killer_v });
+        }
+        if (ev.sightline.victim_u != null && ev.sightline.victim_v != null) {
+          const v = ensurePlayer(ev.victim, ev.victim_team ?? "");
+          v.waypoints.push({ t, u: ev.sightline.victim_u, v: ev.sightline.victim_v });
+          v.deathTime = t;
+        }
+      }
+    }
+
+    return Array.from(map.values())
+      .map((entry) => ({
+        ...entry,
+        waypoints: entry.waypoints.sort((a, b) => a.t - b.t),
+      }))
+      .filter((entry) => entry.waypoints.length > 0);
+  }, [replay]);
+
   const stateRef = useRef<CanvasState>({
     mapInfo,
     operatorData,
@@ -825,6 +907,7 @@ export default function TacticalCanvas({
     spotlightCallout,
     aimDirectionIndex: new Map(),
     replay,
+    replayTrails,
     view25D,
     showHeatmap,
     showOperator,
@@ -886,6 +969,7 @@ export default function TacticalCanvas({
     matchupData,
     spotlightCallout,
     replay,
+    replayTrails,
     view25D,
     showHeatmap,
     showOperator,
@@ -1801,6 +1885,105 @@ export default function TacticalCanvas({
         }
       }
 
+      // Animated Broadcast Agent Motion Trails & Gliding Tokens (Sprint F1)
+      if (state.replay && state.replayTrails.length > 0) {
+        const currentT = playheadRef.current;
+        for (const trail of state.replayTrails) {
+          const pts = trail.waypoints;
+          if (pts.length === 0) continue;
+          const firstT = pts[0].t;
+          if (currentT < Math.max(0, firstT - 4.0)) continue;
+          if (trail.deathTime !== null && currentT > trail.deathTime + 1.2) continue;
+
+          let curU = pts[0].u;
+          let curV = pts[0].v;
+          const visited: Array<{ u: number; v: number }> = [];
+
+          if (currentT <= firstT) {
+            curU = pts[0].u;
+            curV = pts[0].v;
+            visited.push({ u: curU, v: curV });
+          } else {
+            let found = false;
+            for (let i = 0; i < pts.length; i += 1) {
+              if (pts[i].t <= currentT) {
+                visited.push({ u: pts[i].u, v: pts[i].v });
+                curU = pts[i].u;
+                curV = pts[i].v;
+              } else {
+                const prev = pts[Math.max(0, i - 1)];
+                const span = Math.max(0.05, pts[i].t - prev.t);
+                const frac = Math.max(0, Math.min(1, (currentT - prev.t) / span));
+                curU = prev.u + (pts[i].u - prev.u) * frac;
+                curV = prev.v + (pts[i].v - prev.v) * frac;
+                visited.push({ u: curU, v: curV });
+                found = true;
+                break;
+              }
+            }
+            if (!found) {
+              curU = pts[pts.length - 1].u;
+              curV = pts[pts.length - 1].v;
+            }
+          }
+
+          const teamColor = trail.isAttack ? "#00AEEF" : "#FF4655";
+          const isDying = trail.deathTime !== null && currentT >= trail.deathTime;
+
+          // Draw subtle glowing motion ribbon
+          if (visited.length >= 2) {
+            context.save();
+            context.strokeStyle = teamColor;
+            context.globalAlpha = isDying ? 0.22 : 0.42;
+            context.lineWidth = 2;
+            context.setLineDash([4, 4]);
+            context.beginPath();
+            const recent = visited.slice(-4);
+            recent.forEach((pt, idx) => {
+              const px = rect.x + pt.u * rect.width;
+              const py = rect.y + pt.v * rect.height;
+              if (idx === 0) context.moveTo(px, py);
+              else context.lineTo(px, py);
+            });
+            context.stroke();
+            context.restore();
+          }
+
+          // Draw gliding circular Agent token
+          const tx = rect.x + curU * rect.width;
+          const ty = rect.y + curV * rect.height;
+          const agentAsset = state.riotAssets ? findAgentAsset(state.riotAssets, trail.agent) : null;
+          const agentImg = agentAsset?.display_icon ? getAbilityIconImage(agentAsset.display_icon) : null;
+
+          context.save();
+          context.globalAlpha = isDying ? 0.35 : 0.96;
+          context.beginPath();
+          context.arc(tx, ty, 10.5, 0, Math.PI * 2);
+          context.fillStyle = "rgba(7, 10, 18, 0.92)";
+          context.fill();
+          context.strokeStyle = teamColor;
+          context.lineWidth = 1.8;
+          context.shadowColor = teamColor;
+          context.shadowBlur = 8;
+          context.stroke();
+          context.shadowBlur = 0;
+
+          if (agentImg) {
+            context.beginPath();
+            context.arc(tx, ty, 9, 0, Math.PI * 2);
+            context.clip();
+            context.drawImage(agentImg, tx - 9, ty - 9, 18, 18);
+          } else {
+            context.fillStyle = "#F8FAFC";
+            context.font = "bold 7.5px ui-monospace, monospace";
+            context.textAlign = "center";
+            context.textBaseline = "middle";
+            context.fillText(trail.player.slice(0, 2).toUpperCase(), tx, ty + 0.5);
+          }
+          context.restore();
+        }
+      }
+
       for (const stamp of state.stamps) {
         drawTacticalStamp(context, stamp, rect, now);
       }
@@ -1980,6 +2163,55 @@ export default function TacticalCanvas({
     }
   }
 
+  async function handleCritiqueStrat() {
+    if (!mapInfo) return;
+    if (critiqueState.data && !critiqueState.loading) {
+      setCritiqueState({ data: null, loading: false, error: null });
+      return;
+    }
+    let snapshot: string | null = null;
+    try {
+      snapshot = canvasRef.current?.toDataURL("image/png") ?? null;
+    } catch {
+      snapshot = null;
+    }
+    setCritiqueState({ data: null, loading: true, error: null });
+    try {
+      const data = await postCritiqueStrat({
+        team: selectedTeam || "Cloud9",
+        opponent_team: opponentTeam || null,
+        map_name: mapInfo.name,
+        side,
+        stamps,
+        strokes,
+        image_base64: snapshot,
+      });
+      setCritiqueState({ data, loading: false, error: null });
+      playSfx("ai");
+    } catch (err) {
+      setCritiqueState({
+        data: null,
+        loading: false,
+        error: err instanceof Error ? err.message : "Strat critique failed.",
+      });
+    }
+  }
+
+  function handlePlotRecommendedUtility() {
+    const recs = critiqueState.data?.recommended_utility ?? [];
+    if (recs.length === 0) return;
+    setStamps((prev) => [
+      ...prev,
+      ...recs.map((r) => ({
+        kind: r.kind,
+        u: r.u,
+        v: r.v,
+        color: r.kind === "smoke" ? "#00AEEF" : "#F59E0B",
+      })),
+    ]);
+    playSfx("smoke");
+  }
+
   function handleAutoOptimalSmoke() {
     const existingSmokes = stamps.filter((s) => s.kind === "smoke");
     const best = computeOptimalCounterSmoke(mapSniperVectors, existingSmokes);
@@ -2122,6 +2354,11 @@ export default function TacticalCanvas({
     visibleReplayEvents.filter((e) => e.type === "kill").map((e) => e.victim.toLowerCase()),
   );
   const firstBloodEvent = replay?.timeline.find((e) => e.type === "kill");
+  const activeKillBanner = replay
+    ? [...replay.timeline]
+        .reverse()
+        .find((e) => e.type === "kill" && playhead >= eventClock(e) && playhead - eventClock(e) <= 2.6)
+    : undefined;
   const midRoundTime = maxTime > 4 ? maxTime * 0.5 : 0;
 
   const timelineMarkers = replay
@@ -2379,6 +2616,23 @@ export default function TacticalCanvas({
             type="button"
           >
             BG HEAT
+          </button>
+        )}
+        {!replay && (
+          <button
+            className="holo-toggle-btn"
+            disabled={critiqueState.loading || !mapInfo}
+            onClick={() => void handleCritiqueStrat()}
+            style={{
+              marginLeft: 4,
+              borderColor: "rgba(168,85,247,0.6)",
+              color: "#e9d5ff",
+              background: "linear-gradient(90deg, rgba(168,85,247,0.22), rgba(0,174,239,0.2))",
+            }}
+            title="Grade your drawn tactical execute using Gemini Vision + verified SQLite geometry"
+            type="button"
+          >
+            {critiqueState.loading ? "AUDITING?" : critiqueState.data ? "? HIDE CRITIQUE" : "? CRITIQUE STRAT"}
           </button>
         )}
         <button
@@ -2726,6 +2980,100 @@ export default function TacticalCanvas({
                 })()}
               </div>
             ))}
+          </div>
+        )}
+
+        {/* VCT Broadcast Live Kill Banner (Sprint F1) */}
+        {replay && activeKillBanner?.type === "kill" && (() => {
+          const wAsset = findWeaponAsset(riotAssets, activeKillBanner.weapon_name);
+          const wIcon = wAsset?.kill_stream_icon || wAsset?.display_icon;
+          const isFb = Boolean(activeKillBanner.is_opening_duel || activeKillBanner.kill_index === 1);
+          return (
+            <div className={`vct-kill-banner${isFb ? " first-blood" : ""}`}>
+              <strong style={{ color: isFb ? "#fbbf24" : "#ff707d", letterSpacing: "0.1em" }}>
+                {isFb ? "? FIRST BLOOD" : `ELIMINATION #${activeKillBanner.kill_index ?? ""}`}
+              </strong>
+              <strong style={{ color: "#38bdf8" }}>{activeKillBanner.killer}</strong>
+              {wIcon ? (
+                <img alt={activeKillBanner.weapon_name ?? "weapon"} src={wIcon} style={{ height: 14, width: "auto", maxWidth: 46, objectFit: "contain" }} />
+              ) : (
+                <span style={{ color: "#94a3b8" }}>[{activeKillBanner.weapon_name ?? "RIFLE"}]</span>
+              )}
+              <span style={{ color: "#f8fafc" }}>{activeKillBanner.victim}</span>
+              {activeKillBanner.callout && (
+                <span style={{ color: "#94a3b8", fontSize: 9 }}>@ {activeKillBanner.callout.toUpperCase()}</span>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* Multimodal Gemini Vision + Geometric Strat Critique Card (Sprint F1) */}
+        {!replay && (critiqueState.data || critiqueState.error) && (
+          <div className="critique-card">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 7 }}>
+              <span className={`ai-engine-pill${critiqueState.data?.engine.startsWith("gemini") ? " gemini" : ""}`}>
+                {critiqueState.data?.engine.startsWith("gemini")
+                  ? `? ${critiqueState.data.engine.toUpperCase()}${critiqueState.data.vision_used ? " ? VISION" : ""}`
+                  : "? GEOMETRIC STRAT AUDITOR"}
+              </span>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                {critiqueState.data && (
+                  <span className="critique-score-badge">
+                    {critiqueState.data.grade} ? {critiqueState.data.score}/100
+                  </span>
+                )}
+                <button
+                  className="layer-toggle"
+                  onClick={() => setCritiqueState({ data: null, loading: false, error: null })}
+                  style={{ padding: "0 5px" }}
+                  type="button"
+                >
+                  ?
+                </button>
+              </div>
+            </div>
+            {critiqueState.error ? (
+              <p className="muted-copy" style={{ color: "#fca5a5" }}>{critiqueState.error}</p>
+            ) : critiqueState.data && (
+              <div style={{ display: "grid", gap: 7 }}>
+                <strong style={{ fontFamily: "var(--font-display)", fontSize: 17, letterSpacing: "0.03em", color: "#f8fafc" }}>
+                  {critiqueState.data.headline}
+                </strong>
+                <p style={{ margin: 0, fontSize: 10.5, color: "#cbd5e1", lineHeight: 1.4 }}>
+                  {critiqueState.data.verdict}
+                </p>
+                {critiqueState.data.strengths.length > 0 && (
+                  <div style={{ display: "grid", gap: 3 }}>
+                    <span className="control-label" style={{ color: "#34d399" }}>STRENGTHS</span>
+                    {critiqueState.data.strengths.map((s, i) => (
+                      <div key={`str-${i}`} style={{ fontSize: 9.5, color: "#a7f3d0", borderLeft: "2px solid #10b981", paddingLeft: 7 }}>
+                        {s}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {critiqueState.data.vulnerabilities.length > 0 && (
+                  <div style={{ display: "grid", gap: 3 }}>
+                    <span className="control-label" style={{ color: "#ff707d" }}>EXPOSED RISKS</span>
+                    {critiqueState.data.vulnerabilities.map((v, i) => (
+                      <div key={`vul-${i}`} style={{ fontSize: 9.5, color: "#fecdd3", borderLeft: "2px solid #ff4655", paddingLeft: 7 }}>
+                        {v}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {critiqueState.data.recommended_utility.length > 0 && (
+                  <button
+                    className="holo-toggle-btn active"
+                    onClick={handlePlotRecommendedUtility}
+                    style={{ width: "100%", marginTop: 2 }}
+                    type="button"
+                  >
+                    ? AUTO-PLOT {critiqueState.data.recommended_utility.length} AI COUNTER-UTILITY STAMPS ?
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
 

@@ -609,6 +609,7 @@ export default function WarRoom() {
               loading={playersLoading}
               onDeployToWarRoom={(teamName, mapName) => {
                 setSelectedTeam(teamName);
+                setActiveReplay(null);
                 setOpponentTeam("");
                 if (mapName) setSelectedMap(mapName);
                 setStudioMode("war_room");
@@ -629,6 +630,7 @@ export default function WarRoom() {
                 setSelectedTeam(tA);
                 setOpponentTeam(tB);
                 setSelectedMap(canonical);
+                setActiveReplay(null);
                 setActiveIntelTab("matchup");
                 setStudioMode("war_room");
               }}
@@ -743,6 +745,9 @@ export default function WarRoom() {
                 onToggleHeatmap={() => setShowHeatmap((v) => !v)}
                 view25D={view25D}
                 onToggle25D={() => setView25D((v) => !v)}
+                selectedTeam={selectedTeam}
+                opponentTeam={opponentTeam}
+                side={side}
                 theaterMode={theaterMode}
                 utilityData={utilityData}
               />

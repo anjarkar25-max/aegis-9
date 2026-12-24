@@ -664,3 +664,368 @@ def explain_round_replay(
         "tactical_takeaway": takeaway,
         "beats": beats,
     }
+
+
+def _segment_circle_hit(
+    u1: float,
+    v1: float,
+    u2: float,
+    v2: float,
+    cx: float,
+    cy: float,
+    radius: float = 0.048,
+) -> bool:
+    dx = u2 - u1
+    dy = v2 - v1
+    fx = u1 - cx
+    fy = v1 - cy
+    a = dx * dx + dy * dy
+    if a < 1e-8:
+        return (fx * fx + fy * fy) <= radius * radius
+    b = 2.0 * (fx * dx + fy * dy)
+    c = fx * fx + fy * fy - radius * radius
+    disc = b * b - 4.0 * a * c
+    if disc < 0.0:
+        return False
+    sqrt_d = disc ** 0.5
+    t1 = (-b - sqrt_d) / (2.0 * a)
+    t2 = (-b + sqrt_d) / (2.0 * a)
+    return not (t2 < 0.0 or t1 > 1.0)
+
+
+def _call_gemini_multimodal_json(
+    system_prompt: str,
+    user_payload: dict[str, Any],
+    image_base64: str | None = None,
+    timeout: float = 24.0,
+) -> tuple[dict[str, Any] | None, str | None, bool]:
+    api_key = _load_env_key("GEMINI_API_KEY") or _load_env_key("GOOGLE_API_KEY")
+    if not api_key or api_key == "YOUR_KEY_HERE":
+        return None, None, False
+
+    parts: list[dict[str, Any]] = [
+        {"text": json.dumps(user_payload, ensure_ascii=False)}
+    ]
+    vision_attached = False
+    if image_base64 and isinstance(image_base64, str):
+        cleaned_b64 = image_base64.strip()
+        if "," in cleaned_b64 and cleaned_b64.startswith("data:image"):
+            cleaned_b64 = cleaned_b64.split(",", 1)[1]
+        if len(cleaned_b64) > 200 and len(cleaned_b64) < 6_000_000:
+            parts.append(
+                {
+                    "inlineData": {
+                        "mimeType": "image/png",
+                        "data": cleaned_b64,
+                    }
+                }
+            )
+            vision_attached = True
+
+    body = {
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
+        "contents": [{"role": "user", "parts": parts}],
+        "generationConfig": {
+            "temperature": 0.25,
+            "responseMimeType": "application/json",
+            "maxOutputTokens": 950,
+        },
+    }
+    encoded = json.dumps(body).encode("utf-8")
+
+    for model in GEMINI_MODELS:
+        for url, headers, _host in _endpoint_candidates(api_key, model):
+            req = urllib.request.Request(
+                url,
+                data=encoded,
+                headers=headers,
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    raw = json.loads(resp.read().decode("utf-8"))
+                out_text = (
+                    raw.get("candidates", [{}])[0]
+                    .get("content", {})
+                    .get("parts", [{}])[0]
+                    .get("text", "")
+                )
+                if not out_text:
+                    continue
+                parsed = json.loads(_strip_json_fences(out_text))
+                if isinstance(parsed, dict):
+                    return parsed, model, vision_attached
+            except (urllib.error.URLError, TimeoutError, ValueError, KeyError, IndexError):
+                continue
+    return None, None, False
+
+
+def critique_tactical_strat(
+    team: str,
+    map_name: str,
+    side: str = "all",
+    opponent_team: str | None = None,
+    stamps: list[dict[str, Any]] | None = None,
+    strokes: list[dict[str, Any]] | None = None,
+    image_base64: str | None = None,
+    store: Store | None = None,
+) -> dict[str, Any]:
+    store = store or get_store()
+    stamps = stamps or []
+    strokes = strokes or []
+
+    dossier, _evidence = _build_verified_dossier(
+        team=team,
+        map_name=map_name,
+        side=side,
+        opponent_team=opponent_team,
+        store=store,
+    )
+    operator = get_operator_profile(team, map_name=map_name, side=side, store=store)
+    matchup = (
+        get_matchup_collision(team, opponent_team.strip(), map_name=map_name, store=store)
+        if opponent_team and opponent_team.strip() and opponent_team.casefold() != team.casefold()
+        else None
+    )
+
+    sniper_vectors = [
+        v for v in operator.get("sightline_vectors", [])
+        if str(v.get("map_name", "")).casefold() == map_name.casefold()
+        and (
+            v.get("is_sniper")
+            or str(v.get("weapon_name") or "").casefold() in {"operator", "marshal", "outlaw"}
+        )
+    ]
+
+    smokes = [s for s in stamps if s.get("kind") == "smoke"]
+    flashes = [s for s in stamps if s.get("kind") == "flash"]
+    spikes = [s for s in stamps if s.get("kind") == "spike"]
+    arrows = [st for st in strokes if st.get("tool") == "arrow"]
+
+    blocked_vectors = []
+    unblocked_vectors = []
+    for vec in sniper_vectors:
+        hit = any(
+            _segment_circle_hit(
+                float(vec["killer_u"]),
+                float(vec["killer_v"]),
+                float(vec["victim_u"]),
+                float(vec["victim_v"]),
+                float(s["u"]),
+                float(s["v"]),
+            )
+            for s in smokes
+        )
+        if hit:
+            blocked_vectors.append(vec)
+        else:
+            unblocked_vectors.append(vec)
+
+    total_snipers = len(sniper_vectors)
+    blocked_n = len(blocked_vectors)
+    block_pct = round((blocked_n / total_snipers) * 100) if total_snipers > 0 else 0
+
+    # Compute deterministic optimal counter-utility recommendations in UV space
+    recommended_utility: list[dict[str, Any]] = []
+    if unblocked_vectors:
+        best_cand: tuple[float, float, int, str] | None = None
+        for v in unblocked_vectors:
+            u_mid = (float(v["killer_u"]) * 0.62 + float(v["victim_u"]) * 0.38)
+            v_mid = (float(v["killer_v"]) * 0.62 + float(v["victim_v"]) * 0.38)
+            hits = sum(
+                1
+                for other in unblocked_vectors
+                if _segment_circle_hit(
+                    float(other["killer_u"]),
+                    float(other["killer_v"]),
+                    float(other["victim_u"]),
+                    float(other["victim_v"]),
+                    u_mid,
+                    v_mid,
+                )
+            )
+            callout = str(v.get("callout") or "Primary Sniper Lane")
+            if best_cand is None or hits > best_cand[2]:
+                best_cand = (u_mid, v_mid, hits, callout)
+        if best_cand:
+            recommended_utility.append({
+                "kind": "smoke",
+                "u": round(max(0.05, min(0.95, best_cand[0])), 4),
+                "v": round(max(0.05, min(0.95, best_cand[1])), 4),
+                "label": f"Counter-Smoke ? {best_cand[3]}",
+                "reason": f"Severs {best_cand[2]} open sniper sightline(s) around {best_cand[3]}.",
+            })
+
+    # Recommend a pop-flash over the highest-risk collision zone or top danger zone
+    flash_target = None
+    if matchup and matchup.get("collision_zones"):
+        top_c = matchup["collision_zones"][0]
+        flash_target = (
+            float(top_c["center"]["u"]),
+            float(top_c["center"]["v"]),
+            str(top_c.get("callout") or "Collision Zone"),
+            f"Breaks {opponent_team}'s Red Collision (Risk {top_c['risk_score']}) before entry.",
+        )
+    elif operator.get("danger_zones"):
+        top_z = operator["danger_zones"][0]
+        flash_target = (
+            float(top_z["center"]["u"]),
+            float(top_z["center"]["v"]),
+            str(top_z.get("callout") or "Danger Zone"),
+            f"Displaces {top_z['sample_count']}K sniper hold before dry contact.",
+        )
+    if flash_target:
+        already_flashed = any(
+            ((float(f["u"]) - flash_target[0]) ** 2 + (float(f["v"]) - flash_target[1]) ** 2) ** 0.5 < 0.08
+            for f in flashes
+        )
+        if not already_flashed:
+            recommended_utility.append({
+                "kind": "flash",
+                "u": round(max(0.05, min(0.95, flash_target[0])), 4),
+                "v": round(max(0.05, min(0.95, flash_target[1])), 4),
+                "label": f"Entry Flash ? {flash_target[2]}",
+                "reason": flash_target[3],
+            })
+
+    # Check if drawn arrows aim near a Green Exploit lane or into an unsmoked Red Collision zone
+    hits_exploit = False
+    hits_collision = False
+    top_exploit_label = None
+    top_collision_label = None
+    if matchup:
+        if matchup.get("exploit_lanes"):
+            top_exploit_label = matchup["exploit_lanes"][0]["label"]
+        if matchup.get("collision_zones"):
+            top_collision_label = matchup["collision_zones"][0]["callout"]
+        for arr in arrows:
+            pts = arr.get("points") or []
+            if len(pts) < 2:
+                continue
+            eu, ev = float(pts[-1]["u"]), float(pts[-1]["v"])
+            for lane in matchup.get("exploit_lanes", [])[:2]:
+                lu, lv = float(lane["center"]["u"]), float(lane["center"]["v"])
+                if ((eu - lu) ** 2 + (ev - lv) ** 2) ** 0.5 < 0.14:
+                    hits_exploit = True
+            for col in matchup.get("collision_zones", [])[:2]:
+                cu, cv = float(col["center"]["u"]), float(col["center"]["v"])
+                if ((eu - cu) ** 2 + (ev - cv) ** 2) ** 0.5 < 0.12:
+                    hits_collision = True
+
+    strat_summary = {
+        "stamps_count": {"smokes": len(smokes), "flashes": len(flashes), "spikes": len(spikes)},
+        "strokes_count": {"arrows": len(arrows), "pen": len(strokes) - len(arrows)},
+        "smoke_physics": {
+            "total_sniper_lanes": total_snipers,
+            "blocked_sniper_lanes": blocked_n,
+            "threat_reduction_pct": block_pct,
+        },
+        "arrow_alignment": {
+            "targets_green_exploit": hits_exploit,
+            "enters_red_collision": hits_collision,
+        },
+        "computed_counter_utility": recommended_utility,
+    }
+
+    system_prompt = (
+        "You are STRATOS, Cloud9's VCT VALORANT Chief Strategist evaluating a coach's hand-drawn tactical playbook on the minimap. "
+        "Inspect BOTH the attached tactical map screenshot (if provided) and the verified SQLite telemetry + geometry JSON. "
+        "NEVER invent stats not in the JSON. Return valid JSON with keys: "
+        '{"score": integer 0-100, "grade": "S"|"A"|"B"|"C", '
+        '"headline": "punchy 6-9 word broadcast verdict", '
+        '"verdict": "2 crisp coaching sentences grading the execute against real danger zones", '
+        '"strengths": ["2 short verified strengths"], '
+        '"vulnerabilities": ["2 short verified holes or missing utility"]}.'
+    )
+
+    gemini_out, model_used, vision_used = _call_gemini_multimodal_json(
+        system_prompt,
+        {"drawn_strat": strat_summary, "verified_telemetry": dossier},
+        image_base64=image_base64,
+    )
+
+    if gemini_out and isinstance(gemini_out.get("verdict"), str):
+        score = max(10, min(100, int(gemini_out.get("score") or 74)))
+        grade = str(gemini_out.get("grade") or ("S" if score >= 90 else "A" if score >= 78 else "B" if score >= 62 else "C"))
+        strengths = gemini_out.get("strengths") if isinstance(gemini_out.get("strengths"), list) else []
+        vulns = gemini_out.get("vulnerabilities") if isinstance(gemini_out.get("vulnerabilities"), list) else []
+        return {
+            "engine": f"gemini:{model_used}",
+            "vision_used": vision_used,
+            "grounded": True,
+            "score": score,
+            "grade": grade,
+            "headline": str(gemini_out.get("headline") or f"{map_name} Execute Critique"),
+            "verdict": str(gemini_out["verdict"]),
+            "strengths": [str(s) for s in strengths[:3]],
+            "vulnerabilities": [str(v) for v in vulns[:3]],
+            "recommended_utility": recommended_utility,
+            "smoke_physics": strat_summary["smoke_physics"],
+        }
+
+    # Deterministic geometric tactical critique engine
+    score = 52
+    strengths: list[str] = []
+    vulnerabilities: list[str] = []
+
+    if total_snipers > 0:
+        if blocked_n > 0:
+            score += min(28, round(block_pct * 0.34))
+            strengths.append(f"Smoke discipline severs {blocked_n}/{total_snipers} verified sniper lanes (-{block_pct}% Op lethality).")
+        else:
+            score -= 10
+            vulnerabilities.append(f"0/{total_snipers} verified sniper sightlines are smoked ? dry swinging into long holds is fatal.")
+    else:
+        score += 10
+        strengths.append(f"Clean rifle geometry: 0 verified sniper lanes logged on {map_name} in this filter.")
+
+    if flashes:
+        score += 10
+        strengths.append(f"{len(flashes)} flash timing stamp(s) layered to break defensive crossfires.")
+    else:
+        vulnerabilities.append("No entry flash plotted ? defenders can hold first-contact angles uncontested.")
+
+    if arrows:
+        score += 6
+        if hits_exploit and top_exploit_label:
+            score += 12
+            strengths.append(f"Execute pathing attacks Green Exploit lane ({top_exploit_label}) with minimal defensive utility.")
+        elif hits_collision and top_collision_label:
+            score -= 8
+            vulnerabilities.append(f"Flow arrow funnels directly into Red Collision zone ({top_collision_label}) ? add pre-flash or split.")
+    else:
+        vulnerabilities.append("Add a ? FLOW ARROW path to map trade spacing and entry timing onto site.")
+
+    if spikes:
+        score += 4
+        strengths.append("Spike plant zone locked for post-plant crossfire spacing.")
+
+    score = max(18, min(98, score))
+    grade = "S" if score >= 88 else "A" if score >= 76 else "B" if score >= 62 else "C"
+
+    if len(stamps) == 0 and len(strokes) == 0:
+        headline = f"{map_name} Baseline Execute Audit Ready"
+        verdict = (
+            f"No Telestrator utility plotted yet on {map_name}. "
+            f"Click 'Plot AI Counter-Utility' below to auto-deploy optimal counter-smoke and entry flash coordinates from {operator['sample_rounds']} verified GRID rounds."
+        )
+    else:
+        headline = f"Grade {grade} ({score}/100) ? {map_name} Tactical Critique"
+        verdict = (
+            f"Your drawn execute ({len(smokes)} smoke, {len(flashes)} flash, {len(arrows)} flow arrow) blocks "
+            f"{blocked_n}/{total_snipers} verified sniper lines (-{block_pct}% threat) across {operator['sample_rounds']} sampled rounds."
+        )
+
+    return {
+        "engine": "deterministic_geometry",
+        "vision_used": False,
+        "grounded": True,
+        "score": score,
+        "grade": grade,
+        "headline": headline,
+        "verdict": verdict,
+        "strengths": strengths[:3] or ["Calibrated to live GRID telemetry coordinates."],
+        "vulnerabilities": vulnerabilities[:3] or ["No critical geometric leaks detected ? verify post-plant spacing."],
+        "recommended_utility": recommended_utility,
+        "smoke_physics": strat_summary["smoke_physics"],
+    }

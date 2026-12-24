@@ -20,7 +20,8 @@ from backend.app.analytics.matchup_engine import (
 from backend.app.analytics.operator_profiler import get_operator_profile
 from backend.app.analytics.utility_profiler import get_utility_profile
 from backend.app.core.minimap import MAP_TRANSFORMS
-from backend.app.analytics.ai_coach import ask_grounded_ai_coach, explain_round_replay
+from backend.app.analytics.ai_coach import ask_grounded_ai_coach, critique_tactical_strat, explain_round_replay
+from backend.app.analytics.strat_critic import critique_drawn_strat
 from backend.app.analytics.player_profiler import get_players_profile
 from backend.app.analytics.veto_highlights import get_highlights_vault, get_veto_matrix
 from backend.app.core.riot_assets import get_riot_assets_payload
@@ -244,6 +245,38 @@ def ai_coach(payload: AICoachRequest) -> dict[str, Any]:
         raise HTTPException(status_code=500, detail=f"AI Coach error: {exc}") from exc
 
 
+class StratCritiqueRequest(BaseModel):
+    team: str = Field(..., min_length=1, max_length=120)
+    map_name: str = Field(..., min_length=1, max_length=80)
+    side: str = Field(default="all")
+    economy_tier: str = Field(default="all")
+    opponent_team: str | None = Field(default=None)
+    image_data_url: str | None = Field(default=None)
+    strokes: list[dict[str, Any]] = Field(default_factory=list)
+    stamps: list[dict[str, Any]] = Field(default_factory=list)
+    smoke_blocked_count: int = Field(default=0, ge=0)
+    total_sniper_lanes: int = Field(default=0, ge=0)
+
+
+@app.post("/api/ai/critique-strat")
+def ai_critique_strat(payload: StratCritiqueRequest) -> dict[str, Any]:
+    try:
+        return critique_drawn_strat(
+            team=payload.team,
+            map_name=payload.map_name,
+            side=payload.side,
+            economy_tier=payload.economy_tier,
+            opponent_team=payload.opponent_team,
+            image_data_url=payload.image_data_url,
+            strokes=payload.strokes,
+            stamps=payload.stamps,
+            smoke_blocked_count=payload.smoke_blocked_count,
+            total_sniper_lanes=payload.total_sniper_lanes,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Strat Critic error: {exc}") from exc
+
+
 @app.post("/api/ai/explain-round")
 def ai_explain_round(payload: ExplainRoundRequest) -> dict[str, Any]:
     try:
@@ -254,6 +287,32 @@ def ai_explain_round(payload: ExplainRoundRequest) -> dict[str, Any]:
         )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+class CritiqueStratRequest(BaseModel):
+    team: str = Field(..., min_length=1, max_length=120)
+    map_name: str = Field(..., min_length=1, max_length=80)
+    side: str = Field(default="all")
+    opponent_team: str | None = Field(default=None)
+    stamps: list[dict[str, Any]] = Field(default_factory=list)
+    strokes: list[dict[str, Any]] = Field(default_factory=list)
+    image_base64: str | None = Field(default=None)
+
+
+@app.post("/api/ai/critique-strat")
+def ai_critique_strat(payload: CritiqueStratRequest) -> dict[str, Any]:
+    try:
+        return critique_tactical_strat(
+            team=payload.team,
+            map_name=payload.map_name,
+            side=payload.side,
+            opponent_team=payload.opponent_team,
+            stamps=payload.stamps,
+            strokes=payload.strokes,
+            image_base64=payload.image_base64,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Strat critique error: {exc}") from exc
 
 
 @app.post("/api/copilot/query")

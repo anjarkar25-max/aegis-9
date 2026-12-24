@@ -873,3 +873,45 @@ export function getHighlightsVault(params?: {
   const suffix = query.toString() ? `?${query.toString()}` : "";
   return requestJson(`/api/analytics/highlights${suffix}`);
 }
+
+export interface StratUtilityRecommendation {
+  kind: "smoke" | "flash";
+  u: number;
+  v: number;
+  label: string;
+  reason: string;
+}
+
+export interface StratCritiqueResponse {
+  engine: string;
+  vision_used: boolean;
+  grounded: boolean;
+  score: number;
+  grade: "S" | "A" | "B" | "C";
+  headline: string;
+  verdict: string;
+  strengths: string[];
+  vulnerabilities: string[];
+  recommended_utility: StratUtilityRecommendation[];
+  smoke_physics: {
+    total_sniper_lanes: number;
+    blocked_sniper_lanes: number;
+    threat_reduction_pct: number;
+  };
+}
+
+export function postCritiqueStrat(payload: {
+  team: string;
+  map_name: string;
+  side?: SideFilter;
+  opponent_team?: string | null;
+  stamps: Array<{ kind: string; u: number; v: number; color: string }>;
+  strokes: Array<{ tool: string; color: string; points: Array<{ u: number; v: number }> }>;
+  image_base64?: string | null;
+}): Promise<StratCritiqueResponse> {
+  return requestJson("/api/ai/critique-strat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
