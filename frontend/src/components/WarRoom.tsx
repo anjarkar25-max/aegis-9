@@ -38,6 +38,7 @@ import {
 } from "@/lib/api";
 import { findMapAsset } from "@/lib/assets";
 import { playSfx, setSfxEnabled } from "@/lib/sfx";
+import { applyTeamAtmosphere } from "@/lib/teamTheme";
 
 const MAP_ACCENTS: Record<string, string> = {
   ascent: "#00aeef",
