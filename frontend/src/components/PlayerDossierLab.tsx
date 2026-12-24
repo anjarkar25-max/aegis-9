@@ -305,6 +305,7 @@ export default function PlayerDossierLab({
               borderTop: `2px solid ${primaryAgent?.accent_color ?? "#00aeef"}`,
             }}
           >
+            <div aria-hidden="true" className="walkout-embers" />
             <div className="player-hero-copy">
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <span className="ai-engine-pill gemini">{primary.team.toUpperCase()}</span>

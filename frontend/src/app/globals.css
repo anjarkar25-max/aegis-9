@@ -3039,3 +3039,203 @@ select:focus-visible {
   flex-wrap: wrap !important;
   row-gap: 5px !important;
 }
+
+/* === DROP 1: FULL-BLEED CINEMA & WALKOUT STAGE === */
+.canvas-wrap:has(.holo3d-canvas),
+.canvas-wrap:has(.holo3d-canvas) * {
+  perspective: none !important;
+}
+
+.canvas-wrap:has(.holo3d-canvas) {
+  transform: none !important;
+  overflow: hidden !important;
+}
+
+.masthead {
+  padding: 5px 14px !important;
+  min-height: 42px !important;
+}
+
+.command-bar {
+  padding: 5px 10px !important;
+  gap: 6px !important;
+}
+
+.kpi-strip {
+  gap: 6px !important;
+}
+
+.kpi-card {
+  padding: 5px 10px !important;
+}
+
+.kpi-value {
+  font-size: 20px !important;
+}
+
+.war-room.replay-cinema .kpi-strip,
+.replay-hidden-bar {
+  display: none !important;
+}
+
+.tactical-panel .panel-heading {
+  padding: 6px 12px !important;
+}
+
+.canvas-toolbar {
+  padding: 4px 10px !important;
+}
+
+.canvas-wrap {
+  min-height: 480px !important;
+}
+
+/* Win-Probability Momentum Scrubber Bar */
+.winprob-bar {
+  position: relative;
+  flex: 1 0 100%;
+  height: 26px;
+  border: 1px solid rgba(0, 216, 255, 0.38);
+  background: rgba(4, 8, 17, 0.94);
+  margin-bottom: 4px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.winprob-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.kill-diamond {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid #f8fafc;
+  background: #ff4655;
+  padding: 0;
+  cursor: pointer;
+  z-index: 3;
+  transition: transform 140ms ease;
+}
+
+.kill-diamond.fb {
+  background: #fbbf24;
+  width: 11px;
+  height: 11px;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.95);
+}
+
+.kill-diamond:hover {
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.38);
+}
+
+.winprob-pill {
+  position: relative;
+  z-index: 2;
+  margin-left: 8px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #7ee0ff;
+  pointer-events: none;
+  text-shadow: 0 1px 4px #000;
+}
+
+.winprob-jump,
+.winprob-rec {
+  position: relative;
+  z-index: 4;
+  margin-left: auto;
+  margin-right: 5px;
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  background: rgba(251, 191, 36, 0.16);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.winprob-rec {
+  margin-left: 0;
+  border-color: rgba(255, 70, 85, 0.65);
+  background: rgba(255, 70, 85, 0.16);
+  color: #fecdd3;
+}
+
+.winprob-rec.live {
+  background: #ff4655;
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(255, 70, 85, 0.9);
+}
+
+/* VCT Champions Walkout PLAYERS Hero Stage */
+.player-hero-card {
+  position: relative !important;
+  min-height: 315px !important;
+  padding: 18px 22px !important;
+  overflow: hidden !important;
+}
+
+.player-hero-name {
+  font-size: clamp(46px, 4.8vw, 64px) !important;
+  line-height: 0.94 !important;
+  letter-spacing: 0.04em !important;
+  text-shadow: 0 12px 34px rgba(0, 0, 0, 0.72) !important;
+}
+
+.player-hero-art {
+  position: absolute !important;
+  right: -18px !important;
+  top: -24px !important;
+  bottom: -24px !important;
+  width: 54% !important;
+  max-width: 500px !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: flex-end !important;
+  pointer-events: none !important;
+  z-index: 1 !important;
+}
+
+.player-hero-art img {
+  height: 138% !important;
+  width: auto !important;
+  max-width: none !important;
+  object-fit: contain !important;
+  filter: drop-shadow(-16px 20px 36px rgba(0, 0, 0, 0.85)) !important;
+}
+
+.player-hero-copy {
+  position: relative !important;
+  z-index: 2 !important;
+  max-width: 64% !important;
+}
+
+.walkout-embers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    radial-gradient(2px 2px at 70% 24%, rgba(56, 189, 248, 0.85), transparent),
+    radial-gradient(2px 2px at 84% 48%, rgba(255, 70, 85, 0.8), transparent),
+    radial-gradient(3px 3px at 66% 72%, rgba(251, 191, 36, 0.65), transparent),
+    radial-gradient(2px 2px at 90% 18%, rgba(255, 255, 255, 0.75), transparent),
+    radial-gradient(2px 2px at 78% 82%, rgba(56, 189, 248, 0.7), transparent);
+  animation: emberDrift 6.5s ease-in-out infinite alternate;
+}
+
+@keyframes emberDrift {
+  0% { transform: translateY(8px) scale(1); opacity: 0.55; }
+  100% { transform: translateY(-10px) scale(1.06); opacity: 0.98; }
+}

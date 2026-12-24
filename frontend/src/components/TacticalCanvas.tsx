@@ -22,6 +22,7 @@ import {
 } from "@/lib/api";
 import { findAbilityAsset, findAgentAsset, findWeaponAsset } from "@/lib/assets";
 import { playSfx } from "@/lib/sfx";
+import HoloArena3D from "@/components/HoloArena3D";
 
 interface EmptyMapHint {
   currentMap: string;
@@ -764,6 +765,13 @@ export default function TacticalCanvas({
   onSelectMap,
 }: TacticalCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const holoCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [voiceCast, setVoiceCast] = useState(false);
+  const lastSpokenKillRef = useRef<string>("");
+  const [bulletTime, setBulletTime] = useState(true);
+  const [autoCam, setAutoCam] = useState(true);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const heatmapRef = useRef<HTMLCanvasElement | null>(null);
   const abilityImgCacheRef = useRef<Record<string, HTMLImageElement>>({});
@@ -2076,7 +2084,7 @@ export default function TacticalCanvas({
 
       const cursor = cursorUvRef.current;
       if (cursor.active && !state.replay) {
-        const hudText = `UV ${cursor.u.toFixed(3)} · ${cursor.v.toFixed(3)}${state.view25D ? " · 2.5D HOLO" : ""}${spotlight ? ` · LOCK ${spotlight.toUpperCase()}` : ""}`;
+        const hudText = `UV ${cursor.u.toFixed(3)} · ${cursor.v.toFixed(3)}${state.view25D ? " · 3D HOLO ARENA" : ""}${spotlight ? ` · LOCK ${spotlight.toUpperCase()}` : ""}`;
         context.save();
         context.font = "bold 9px ui-monospace, monospace";
         const tw = context.measureText(hudText).width;
@@ -2434,6 +2442,163 @@ export default function TacticalCanvas({
     visibleReplayEvents.filter((e) => e.type === "kill").map((e) => e.victim.toLowerCase()),
   );
   const firstBloodEvent = replay?.timeline.find((e) => e.type === "kill");
+  const firstBloodClock = firstBloodEvent ? eventClock(firstBloodEvent) : 0;
+
+  const winProbTrack = useMemo(() => {
+    if (!replay) return { points: "", atkPct: 50, killMarkers: [] as Array<{ t: number; pct: number; isFb: boolean; killer: string }> };
+    const setup = replay.timeline.find((e) => e.type === "economy_setup");
+    const atkTeam = (setup?.type === "economy_setup" ? setup.attacking_team ?? "" : "").toLowerCase();
+    const dur = Math.max(1, replayDuration);
+
+    let atkAlive = 5;
+    let defAlive = 5;
+    const samples: Array<{ t: number; prob: number }> = [{ t: 0, prob: 50 }];
+    const killMarkers: Array<{ t: number; pct: number; isFb: boolean; killer: string }> = [];
+
+    for (const ev of replay.timeline) {
+      if (ev.type !== "kill") continue;
+      const t = eventClock(ev);
+      const vicLow = (ev.victim_team ?? "").toLowerCase();
+      if (atkTeam && vicLow === atkTeam) atkAlive = Math.max(0, atkAlive - 1);
+      else defAlive = Math.max(0, defAlive - 1);
+
+      const diff = atkAlive - defAlive;
+      const prob = Math.max(4, Math.min(96, Math.round(50 + diff * 14)));
+      samples.push({ t, prob });
+      killMarkers.push({
+        t,
+        pct: Math.max(2, Math.min(98, (t / dur) * 100)),
+        isFb: Boolean(ev.is_opening_duel || ev.kill_index === 1),
+        killer: ev.killer,
+      });
+    }
+    samples.push({ t: dur, prob: samples[samples.length - 1].prob });
+
+    const points = samples
+      .map((s) => `${((s.t / dur) * 100).toFixed(1)},${(100 - s.prob).toFixed(1)}`)
+      .join(" ");
+
+    let curProb = 50;
+    for (const s of samples) {
+      if (s.t <= playhead) curProb = s.prob;
+    }
+    return { points, atkPct: curProb, killMarkers };
+  }, [replay, replayDuration, playhead]);
+
+  const activeKillFocus = useMemo(() => {
+    if (!replay) return null;
+    const liveKill = [...replay.timeline]
+      .reverse()
+      .find((e) => e.type === "kill" && playhead >= eventClock(e) && playhead - eventClock(e) <= 2.6);
+    if (!liveKill || liveKill.type !== "kill") return null;
+    const s = liveKill.sightline;
+    const ku = s.killer_u ?? s.victim_u;
+    const kv = s.killer_v ?? s.victim_v;
+    const vu = s.victim_u ?? ku;
+    const vv = s.victim_v ?? kv;
+    if (ku == null || kv == null || vu == null || vv == null) return null;
+    return {
+      u: (ku + vu) / 2,
+      v: (kv + vv) / 2,
+      isSniper: Boolean(liveKill.is_sniper || /operator|marshal|outlaw/i.test(liveKill.weapon_name || "")),
+    };
+  }, [replay, playhead]);
+
+  const drop1AutoCamStyle = useMemo(() => {
+    if (!replay || !autoCam || !activeKillFocus) {
+      return { transform: "scale(1) translate(0%, 0%)" };
+    }
+    const tx = Math.max(-15, Math.min(15, (0.5 - activeKillFocus.u) * 38));
+    const ty = Math.max(-15, Math.min(15, (0.5 - activeKillFocus.v) * 38));
+    return {
+      transform: `scale(1.38) translate(${tx.toFixed(2)}%, ${ty.toFixed(2)}%)`,
+    };
+  }, [replay, autoCam, activeKillFocus]);
+
+  // Instant First-Blood Auto-Cue (start 3s before First Blood - zero dead air)
+  useEffect(() => {
+    if (!replay) return;
+    const fb = replay.timeline.find((e) => e.type === "kill");
+    if (!fb) return;
+    const fbT = eventClock(fb);
+    if (fbT <= 5.5) return;
+    const cue = Math.max(0, Number((fbT - 3.0).toFixed(1)));
+    playheadRef.current = cue;
+    const id = window.requestAnimationFrame(() => setPlayhead(cue));
+    return () => window.cancelAnimationFrame(id);
+  }, [replay]);
+
+  // Live Web Speech VOICE CAST synced to replay kills
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    if (!voiceCast || !replay) {
+      window.speechSynthesis.cancel();
+      lastSpokenKillRef.current = "";
+      return;
+    }
+    const liveKill = [...replay.timeline]
+      .reverse()
+      .find((e) => e.type === "kill" && playhead >= eventClock(e) && playhead - eventClock(e) <= 2.4);
+    if (!liveKill || liveKill.type !== "kill") return;
+    const killKey = `${replay.series_id}-${replay.round_number}-${liveKill.kill_index ?? ""}-${liveKill.killer}-${liveKill.victim}`;
+    if (lastSpokenKillRef.current === killKey) return;
+    lastSpokenKillRef.current = killKey;
+
+    const isFb = Boolean(liveKill.is_opening_duel || liveKill.kill_index === 1);
+    const weapon = liveKill.weapon_name || "rifle";
+    const callout = liveKill.callout ? ` at ${liveKill.callout}` : "";
+    const line = isFb
+      ? `First blood! ${liveKill.killer} shuts down ${liveKill.victim} with the ${weapon}${callout}.`
+      : `${liveKill.killer} eliminates ${liveKill.victim} with ${weapon}${callout}.`;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(line);
+    utter.rate = 1.08;
+    utter.pitch = 0.94;
+    const voices = window.speechSynthesis.getVoices();
+    const pref =
+      voices.find((v) => /en/i.test(v.lang) && /(david|mark|george|daniel|guy|male)/i.test(v.name)) ||
+      voices.find((v) => /en/i.test(v.lang));
+    if (pref) utter.voice = pref;
+    window.speechSynthesis.speak(utter);
+  }, [voiceCast, replay, playhead]);
+
+  function handleToggleRecordClip() {
+    if (recording && recorderRef.current) {
+      recorderRef.current.stop();
+      setRecording(false);
+      playSfx("tick");
+      return;
+    }
+    const targetCanvas = view25D ? holoCanvasRef.current : canvasRef.current;
+    if (!targetCanvas || typeof MediaRecorder === "undefined") return;
+    try {
+      const stream = targetCanvas.captureStream(60);
+      const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+        ? "video/webm;codecs=vp9"
+        : "video/webm";
+      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+      const chunks: BlobPart[] = [];
+      rec.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunks.push(ev.data);
+      };
+      rec.onstop = () => {
+        const blob = new Blob(chunks, { type: "video/webm" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `stratos-${(mapInfo?.name || "clip").toLowerCase()}-${Date.now()}.webm`;
+        a.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+        setRecording(false);
+      };
+      recorderRef.current = rec;
+      rec.start();
+      setRecording(true);
+      playSfx("radar");
+    } catch {
+      setRecording(false);
+    }
+  }
   const activeKillBanner = replay
     ? [...replay.timeline]
         .reverse()
@@ -2488,7 +2653,7 @@ export default function TacticalCanvas({
             title="Toggle Interactive Drag-Orbit 2.5D Broadcast Hologram & Vertical Threat Pillars"
             type="button"
           >
-            {view25D ? "◆ 2.5D HOLO ON" : "◇ 2.5D HOLO"}
+            {view25D ? "◆ 3D HOLO ARENA ON" : "◇ 3D HOLO ARENA"}
           </button>
           {replay ? (
             <span className="replay-live-tag"><i /> ROUND {replay.round_number} REPLAY</span>
@@ -2736,6 +2901,21 @@ export default function TacticalCanvas({
               : undefined
           }
         >
+          {view25D && (
+          <HoloArena3D
+            activeKillFocus={activeKillFocus}
+            autoCam={autoCam}
+            mapInfo={mapInfo}
+            matchupData={matchupData}
+            onCanvasReady={(c) => { holoCanvasRef.current = c; }}
+            operatorData={operatorData}
+            playhead={playhead}
+            replay={replay}
+            replayTrails={replayTrails}
+            stamps={stamps}
+          />
+        )}
+        <div className="auto-cam-stage" style={{ ...drop1AutoCamStyle, opacity: view25D ? 0 : 1, pointerEvents: view25D ? "none" : "auto" }}>
           <canvas
             aria-label={`Interactive ${mapInfo?.name ?? "VALORANT"} tactical map.`}
             className="tactical-canvas"
@@ -2761,6 +2941,7 @@ export default function TacticalCanvas({
               touchAction: telestratorTool !== "off" || view25D ? "none" : "auto",
             }}
           />
+        </div>
         </div>
 
         {/* Interactive 2.5D Orbit HUD */}
@@ -3219,6 +3400,55 @@ export default function TacticalCanvas({
         {/* Floating Glass Broadcast Replay Dock */}
         {replay && (
           <div className="replay-floating-dock">
+            {replay && (
+              <div className="winprob-bar" title="Round Win-Probability Momentum (Click any diamond to jump to kill)">
+                <svg preserveAspectRatio="none" viewBox="0 0 100 100" className="winprob-svg">
+                  <line x1="0" y1="50" x2="100" y2="50" stroke="rgba(148,163,184,0.22)" strokeDasharray="2 2" strokeWidth="1.2" />
+                  <polyline fill="none" stroke="#00D8FF" strokeWidth="2.5" points={winProbTrack.points} />
+                </svg>
+                {winProbTrack.killMarkers.map((km, idx) => (
+                  <button
+                    className={`kill-diamond${km.isFb ? " fb" : ""}`}
+                    key={`kd-${idx}`}
+                    onClick={() => {
+                      const jumpT = Math.max(0, km.t - 1.2);
+                      playheadRef.current = jumpT;
+                      setPlayhead(jumpT);
+                      playSfx("tick");
+                    }}
+                    style={{ left: `${km.pct}%` }}
+                    title={`${km.isFb ? "First Blood" : "Kill"}: ${km.killer} @ ${km.t.toFixed(1)}s`}
+                    type="button"
+                  />
+                ))}
+                <span className="winprob-pill">
+                  ATK WIN PROB {winProbTrack.atkPct}%
+                </span>
+                {firstBloodClock > 4 && (
+                  <button
+                    className="winprob-jump"
+                    onClick={() => {
+                      const cue = Math.max(0, firstBloodClock - 2.5);
+                      playheadRef.current = cue;
+                      setPlayhead(cue);
+                      setPlaying(true);
+                      playSfx("radar");
+                    }}
+                    type="button"
+                  >
+                    ⚡ FIRST BLOOD ({firstBloodClock.toFixed(0)}s)
+                  </button>
+                )}
+                <button
+                  className={`winprob-rec${recording ? " live" : ""}`}
+                  onClick={handleToggleRecordClip}
+                  title="Record 60fps .webm highlight video clip"
+                  type="button"
+                >
+                  {recording ? "■ STOP REC" : "● REC 60FPS"}
+                </button>
+              </div>
+            )}
             <div className="replay-title">
               <span className="replay-dot" />
               <div>
@@ -3339,6 +3569,33 @@ export default function TacticalCanvas({
             </button>
             {onClearReplay && (
               <button
+              aria-pressed={autoCam}
+              className={`layer-toggle${autoCam ? " selected" : ""}`}
+              onClick={() => { playSfx("tick"); setAutoCam((v) => !v); }}
+              title="Auto-zoom 2D/3D camera onto active kills"
+              type="button"
+            >
+              AUTO-CAM
+            </button>
+            <button
+              aria-pressed={bulletTime}
+              className={`layer-toggle${bulletTime ? " selected" : ""}`}
+              onClick={() => { playSfx("tick"); setBulletTime((v) => !v); }}
+              title="0.25x bullet-time slow-mo on First Blood & Sniper kills"
+              type="button"
+            >
+              KILL-CAM
+            </button>
+            <button
+              aria-pressed={voiceCast}
+              className={`layer-toggle${voiceCast ? " selected" : ""}`}
+              onClick={() => { playSfx("tick"); setVoiceCast((v) => !v); }}
+              title="Live broadcast voice play-by-play synced to kills"
+              type="button"
+            >
+              {voiceCast ? "VOICE ON" : "VOICE CAST"}
+            </button>
+            <button
                 className="close-replay"
                 onClick={onClearReplay}
                 title="Exit round replay"
@@ -3353,7 +3610,7 @@ export default function TacticalCanvas({
 
       {!replay && (
         <div className="canvas-footer">
-          <span>DROP ☁ SMOKE OR CLICK ✦ AUTO-SMOKE TO SEVER SNIPER LANES · DRAG MAP IN 2.5D HOLO TO ORBIT</span>
+          <span>DROP ☁ SMOKE OR CLICK ✦ AUTO-SMOKE TO SEVER SNIPER LANES · DRAG MAP IN 3D HOLO ARENA TO ORBIT</span>
           <span>{operatorData?.sample_rounds ?? 0} ROUNDS IN SAMPLE</span>
         </div>
       )}
