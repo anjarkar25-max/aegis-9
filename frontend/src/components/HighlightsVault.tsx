@@ -41,24 +41,28 @@ export default function HighlightsVault({
 }: HighlightsVaultProps) {
   const [category, setCategory] = useState<HighlightCategory>("all");
   const [teamFilter, setTeamFilter] = useState("all");
-  const [vault, setVault] = useState<HighlightsVaultResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [vaultState, setVaultState] = useState<{ key: string; data: HighlightsVaultResponse | null }>({
+    key: "",
+    data: null,
+  });
+
+  const fetchKey = `${category}|${teamFilter}`;
+  const vault = vaultState.data;
+  const loading = vaultState.key !== fetchKey;
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
     getHighlightsVault({ category, team: teamFilter, limit: 36 })
       .then((res) => {
-        if (active) setVault(res);
+        if (active) setVaultState({ key: fetchKey, data: res });
       })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
+      .catch(() => {
+        if (active) setVaultState((prev) => ({ key: fetchKey, data: prev.data }));
       });
     return () => {
       active = false;
     };
-  }, [category, teamFilter]);
+  }, [category, teamFilter, fetchKey]);
 
   const sortedTeams = [...teams].sort((a, b) =>
     a.toLowerCase() === "cloud9" ? -1 : b.toLowerCase() === "cloud9" ? 1 : a.localeCompare(b),

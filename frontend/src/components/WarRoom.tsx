@@ -109,7 +109,7 @@ export default function WarRoom() {
   const [activeIntelTab, setActiveIntelTab] = useState<IntelTab>("operator");
   const [studioMode, setStudioMode] = useState<"war_room" | "players" | "veto" | "highlights">("war_room");
   const [playersList, setPlayersList] = useState<PlayerDossier[]>([]);
-  const [playersLoading, setPlayersLoading] = useState(false);
+  const [playersLoaded, setPlayersLoaded] = useState(false);
 
   const [operatorData, setOperatorData] = useState<OperatorProfile | null>(null);
   const [utilityData, setUtilityData] = useState<UtilityProfile | null>(null);
@@ -127,6 +127,7 @@ export default function WarRoom() {
   const [analyticsLoadedKey, setAnalyticsLoadedKey] = useState("");
   const [matchupLoadedKey, setMatchupLoadedKey] = useState("");
   const [apiConnected, setApiConnected] = useState(false);
+  const playersLoading = studioMode === "players" && apiConnected && !playersLoaded;
   const [apiError, setApiError] = useState<string | null>(null);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [matchupError, setMatchupError] = useState<string | null>(null);
@@ -199,21 +200,20 @@ export default function WarRoom() {
   }, []);
 
   useEffect(() => {
-    if (studioMode !== "players" || !apiConnected || playersList.length > 0) return;
+    if (studioMode !== "players" || !apiConnected || playersLoaded) return;
     let active = true;
-    setPlayersLoading(true);
     getPlayersProfile({ limit: 50 })
       .then((res) => {
         if (active) setPlayersList(res.players);
       })
       .catch(() => {})
       .finally(() => {
-        if (active) setPlayersLoading(false);
+        if (active) setPlayersLoaded(true);
       });
     return () => {
       active = false;
     };
-  }, [studioMode, apiConnected, playersList.length]);
+  }, [studioMode, apiConnected, playersLoaded]);
 
   useEffect(() => {
     if (!selectedTeam || !apiConnected) return;

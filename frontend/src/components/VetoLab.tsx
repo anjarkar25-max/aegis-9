@@ -83,35 +83,38 @@ export default function VetoLab({
     defaultTeamB || sortedTeams.find((t) => t !== (defaultTeamA || "Cloud9")) || "G2 Esports",
   );
   const [format, setFormat] = useState<VetoFormat>("bo3");
-  const [data, setData] = useState<VetoMatrixResponse | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [vetoState, setVetoState] = useState<{ key: string; data: VetoMatrixResponse | null }>({
+    key: "",
+    data: null,
+  });
   const [decisions, setDecisions] = useState<VetoDecision[]>([]);
 
+  const pairValid = Boolean(teamA && teamB && teamA.toLowerCase() !== teamB.toLowerCase());
+  const pairKey = `${teamA}|${teamB}`;
+  const data = vetoState.key === pairKey ? vetoState.data : null;
+  const loading = pairValid && vetoState.key !== pairKey;
+
   useEffect(() => {
-    if (!teamA || !teamB || teamA.toLowerCase() === teamB.toLowerCase()) return;
+    if (!pairValid) return;
     let active = true;
-    setLoading(true);
-    setDecisions([]);
     getVetoMatrix(teamA, teamB)
       .then((res) => {
-        if (active) setData(res);
+        if (active) setVetoState({ key: pairKey, data: res });
       })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
+      .catch(() => {
+        if (active) setVetoState({ key: pairKey, data: null });
       });
     return () => {
       active = false;
     };
-  }, [teamA, teamB]);
+  }, [pairValid, pairKey, teamA, teamB]);
 
-  // Use the top 7 maps in the pool (standard VCT map pool size)
   const poolMaps = useMemo(() => (data?.maps ?? []).slice(0, 7), [data]);
   const steps = useMemo(() => buildSteps(format, poolMaps.length), [format, poolMaps.length]);
 
   const decidedNames = useMemo(() => new Set(decisions.map((d) => d.mapName)), [decisions]);
   const remainingMaps = useMemo(
-    () => poolMaps.filter((m) => !decidedNames.has(m.mapName)),
+    () => poolMaps.filter((m) => !decidedNames.has(m.map_name)),
     [poolMaps, decidedNames],
   );
 
@@ -119,7 +122,6 @@ export default function VetoLab({
   const activeStep = currentStepIndex < steps.length ? steps[currentStepIndex] : null;
   const draftComplete = !activeStep || remainingMaps.length === 0;
 
-  // Compute live Optimal Next Move for the team on the clock
   const optimalAdvisor = useMemo(() => {
     if (!activeStep || activeStep.actor === "SYS" || remainingMaps.length === 0) return null;
     const isTeamA = activeStep.actor === "A";
@@ -141,23 +143,23 @@ export default function VetoLab({
   }, [activeStep, remainingMaps, teamA, teamB]);
 
   function applyMapDecision(mapEntry: VetoMapEntry) {
-    if (!activeStep || decidedNames.has(mapEntry.mapName) || activeStep.actor === "SYS") return;
+    if (!activeStep || decidedNames.has(mapEntry.map_name) || activeStep.actor === "SYS") return;
     playSfx(activeStep.kind === "BAN" ? "kill" : "radar");
     const next: VetoDecision[] = [
       ...decisions,
       {
-        mapName: mapEntry.mapName,
+        mapName: mapEntry.map_name,
         actor: activeStep.actor,
         kind: activeStep.kind,
         order: decisions.length + 1,
       },
     ];
     const nextUsed = new Set(next.map((d) => d.mapName));
-    const left = poolMaps.filter((m) => !nextUsed.has(m.mapName));
+    const left = poolMaps.filter((m) => !nextUsed.has(m.map_name));
     const nextStep = steps[next.length];
     if (nextStep && nextStep.kind === "DECIDER" && left.length === 1) {
       next.push({
-        mapName: left[0].mapName,
+        mapName: left[0].map_name,
         actor: "SYS",
         kind: "DECIDER",
         order: next.length + 1,
@@ -174,7 +176,6 @@ export default function VetoLab({
 
   return (
     <section className="veto-studio" aria-label="VCT Stage Map Veto Simulator">
-      {/* Top Broadcast Stage Header */}
       <div className="veto-header-bar">
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <div>
@@ -191,6 +192,7 @@ export default function VetoLab({
               onChange={(e) => {
                 const next = e.target.value;
                 setTeamA(next);
+                setDecisions([]);
                 if (next === teamB) {
                   setTeamB(sortedTeams.find((t) => t !== next) ?? teamB);
                 }
@@ -208,6 +210,7 @@ export default function VetoLab({
                 playSfx("tick");
                 setTeamA(teamB);
                 setTeamB(teamA);
+                setDecisions([]);
               }}
               title="Swap Draft Order"
               type="button"
@@ -220,6 +223,7 @@ export default function VetoLab({
               onChange={(e) => {
                 const next = e.target.value;
                 setTeamB(next);
+                setDecisions([]);
                 if (next === teamA) {
                   setTeamA(sortedTeams.find((t) => t !== next) ?? teamA);
                 }
@@ -273,7 +277,6 @@ export default function VetoLab({
         </div>
       </div>
 
-      {/* Stage Draft Step Timeline */}
       <div className="veto-steps-strip">
         {steps.map((step, idx) => {
           const done = decisions[idx];
@@ -293,7 +296,6 @@ export default function VetoLab({
         })}
       </div>
 
-      {/* Optimal Advisor Strip */}
       <div className="veto-advisor-bar">
         {loading ? (
           <span className="loading-pulse">COMPUTING SQLITE MAP POOL EDGES...</span>
@@ -325,12 +327,11 @@ export default function VetoLab({
         )}
       </div>
 
-      {/* Interactive Map Splash Veto Grid */}
       <div className="veto-grid">
         {poolMaps.map((entry) => {
-          const decision = decisions.find((d) => d.mapName === entry.mapName);
+          const decision = decisions.find((d) => d.mapName === entry.map_name);
           const splash = findMapAsset(riotAssets, entry.map_name)?.splash;
-          const isSuggested = optimalAdvisor?.map.mapName === entry.map_name;
+          const isSuggested = optimalAdvisor?.map.map_name === entry.map_name;
           const aWr = entry.team_a.win_rate != null ? Math.round(entry.team_a.win_rate * 100) : 0;
           const bWr = entry.team_b.win_rate != null ? Math.round(entry.team_b.win_rate * 100) : 0;
           const actorName = decision?.actor === "A" ? teamA : decision?.actor === "B" ? teamB : "STAGE";

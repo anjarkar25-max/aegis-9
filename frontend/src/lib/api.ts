@@ -53,6 +53,8 @@ export interface RoundEvidence {
   series_id: string;
   map_name: string;
   round_number: number;
+  kills_in_round?: number;
+  sniper_kills_in_round?: number;
 }
 
 export interface SampleSize {
