@@ -1,12 +1,27 @@
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import Counter
 from typing import Any
 
+from backend.app.core.riot_assets import load_riot_assets, slugify_asset
 from backend.app.core.store import Store, get_store
 
 
 SNIPER_WEAPONS = {"operator", "marshal", "outlaw"}
+
+
+def _canonical_map(name: str | None) -> str:
+    cleaned = (name or "").strip()
+    return cleaned[:1].upper() + cleaned[1:].lower() if cleaned else "Unknown"
+
+
+def _ability_agent_lookup() -> dict[str, str]:
+    bundle = load_riot_assets()
+    mapping: dict[str, str] = {}
+    for slug, entry in (bundle.get("abilities") or {}).items():
+        if ":" not in slug and entry.get("agent"):
+            mapping[slug] = str(entry["agent"])
+    return mapping
 
 
 def get_players_profile(
@@ -16,6 +31,7 @@ def get_players_profile(
     store: Store | None = None,
 ) -> dict[str, Any]:
     store = store or get_store()
+    ab_to_agent = _ability_agent_lookup()
 
     kill_clauses: list[str] = []
     kill_params: list[Any] = []
@@ -38,7 +54,7 @@ def get_players_profile(
         tuple(kill_params),
     )
     cast_rows = store.fetch_all(
-        f"""SELECT series_id, map_name, round_number, player, team, agent
+        f"""SELECT series_id, map_name, round_number, player, team, agent, ability_name
             FROM ability_casts {cast_where}""",
         tuple(cast_params),
     )
@@ -69,7 +85,7 @@ def get_players_profile(
 
     for row in kill_rows:
         sid = str(row["series_id"])
-        mname = str(row["map_name"])
+        mname = _canonical_map(row.get("map_name"))
         rnum = int(row["round_number"])
         rkey = (sid, mname, rnum)
         weapon = str(row.get("weapon_name") or "").strip()
@@ -115,9 +131,12 @@ def get_players_profile(
         p_entry["utility_casts"] += 1
         if row.get("team"):
             p_entry["teams"][str(row["team"])] += 1
-        if row.get("agent"):
-            p_entry["agents"][str(row["agent"])] += 1
-        rkey = (str(row["series_id"]), str(row["map_name"]), int(row["round_number"]))
+        agent_val = str(row.get("agent") or "").strip()
+        if not agent_val and row.get("ability_name"):
+            agent_val = ab_to_agent.get(slugify_asset(str(row["ability_name"])), "")
+        if agent_val:
+            p_entry["agents"][agent_val] += 1
+        rkey = (str(row["series_id"]), _canonical_map(row.get("map_name")), int(row["round_number"]))
         p_entry["rounds"].add(rkey)
         p_entry["matches"].add(str(row["series_id"]))
 
@@ -137,13 +156,20 @@ def get_players_profile(
         opr = entry["opening_kills"] / rounds_n
         upr = entry["utility_casts"] / rounds_n
 
-        # Highlight rounds: prioritize multi-kill + sniper rounds
         scored_rounds = sorted(
             entry["round_kill_counts"].items(),
             key=lambda item: (item[1], entry["round_sniper_counts"][item[0]], item[0][2]),
             reverse=True,
         )
-        highlights = [entry["round_evidence"][rkey] for rkey, _cnt in scored_rounds[:6] if rkey in entry["round_evidence"]]
+        highlights = []
+        for rkey, cnt in scored_rounds[:6]:
+            base_ev = entry["round_evidence"].get(rkey)
+            if base_ev:
+                highlights.append({
+                    **base_ev,
+                    "kills_in_round": int(cnt),
+                    "sniper_kills_in_round": int(entry["round_sniper_counts"][rkey]),
+                })
 
         records.append({
             "player": entry["player"],
@@ -170,7 +196,6 @@ def get_players_profile(
             "_upr": upr,
         })
 
-    # Normalize 5-axis radar ratings cleanly across the returned cohort
     max_kpr = max((r["_kpr"] for r in records), default=1.0) or 1.0
     max_sniper = max((r["sniper_kills"] for r in records), default=1) or 1
     max_opr = max((r["_opr"] for r in records), default=0.25) or 0.25
