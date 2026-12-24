@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import {
   deletePlaybook,
   getPlaybooks,
+  postAutoBuildPlaybook,
   savePlaybook,
   type MapInfo,
   type OperatorProfile,
@@ -22,6 +23,7 @@ interface PlaybookStudioProps {
   teams: string[];
   selectedMap: string;
   selectedTeam: string;
+  opponentTeam?: string;
   operatorData: OperatorProfile | null;
   riotAssets: RiotAssetBundle | null;
   onSelectMap: (mapName: string) => void;
@@ -121,6 +123,7 @@ export default function PlaybookStudio({
   teams,
   selectedMap,
   selectedTeam,
+  opponentTeam = "",
   operatorData,
   riotAssets,
   onSelectMap,
@@ -132,6 +135,8 @@ export default function PlaybookStudio({
   const [activeId, setActiveId] = useState<string | undefined>(undefined);
   const [playName, setPlayName] = useState("Custom VCT Execute");
   const [playTeam, setPlayTeam] = useState(selectedTeam || teams[0] || "Cloud9");
+  const [playOpp, setPlayOpp] = useState(opponentTeam || "");
+  const [autoBuilding, setAutoBuilding] = useState(false);
   const [playSide, setPlaySide] = useState<"attack" | "defense">("attack");
   const [notes, setNotes] = useState(
     "Smoke Op holds at 02.2s, pop-flash entry choke at 04.5s, double-swing site with trade spacing.",
@@ -658,6 +663,35 @@ export default function PlaybookStudio({
     playSfx("radar");
   }
 
+  async function handleAutoBuildCounterStrat() {
+    setAutoBuilding(true);
+    try {
+      const built = await postAutoBuildPlaybook({
+        team: playTeam,
+        opponent_team: playOpp || null,
+        map_name: activeMapInfo?.name || selectedMap || "Ascent",
+        side: playSide,
+      });
+      setActiveId(undefined);
+      setPlayName(built.name);
+      setNotes(built.notes);
+      setTokens(built.payload.tokens);
+      setTriggers(built.payload.triggers);
+      if (built.payload.tokens[0]) setSelectedTokenId(built.payload.tokens[0].id);
+      simTimeRef.current = 0;
+      setSimTime(0);
+      setPlaying(true);
+      playSfx("ai");
+      setStatusMsg(`BUILT FROM ${built.telemetry_summary.sample_rounds}R`);
+      window.setTimeout(() => setStatusMsg(null), 2800);
+    } catch {
+      setStatusMsg("AUTO-BUILD FAILED");
+      window.setTimeout(() => setStatusMsg(null), 2200);
+    } finally {
+      setAutoBuilding(false);
+    }
+  }
+
   async function handleSave() {
     try {
       const saved = await savePlaybook({
@@ -789,6 +823,29 @@ export default function PlaybookStudio({
               ))}
             </select>
           </div>
+          <select
+            aria-label="Counter opponent team"
+            className="speed-select"
+            onChange={(e) => setPlayOpp(e.target.value)}
+            style={{ borderColor: "rgba(255,70,85,0.45)", color: playOpp ? "#ff99a2" : "#94a3b8" }}
+            value={playOpp}
+          >
+            <option value="">COUNTER: ANY OPPONENT (SOLO)</option>
+            {teams
+              .filter((t) => t.toLowerCase() !== playTeam.toLowerCase())
+              .map((t) => (
+                <option key={`opp-${t}`} value={t}>COUNTER VS {t.toUpperCase()}</option>
+              ))}
+          </select>
+          <button
+            className="auto-build-btn"
+            disabled={autoBuilding}
+            onClick={() => void handleAutoBuildCounterStrat()}
+            title="Generate a 5v5 counter-execute from live SQLite sniper lanes, collisions, and real pro rosters"
+            type="button"
+          >
+            {autoBuilding ? "SYNTHESIZING 5V5 COUNTER..." : "✦ AUTO-BUILD COUNTER-STRAT"}
+          </button>
           <div style={{ display: "flex", gap: 5 }}>
             <button
               className="holo-toggle-btn active"
@@ -834,7 +891,7 @@ export default function PlaybookStudio({
                 title="Delete saved play"
                 type="button"
               >
-                X
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
           ))}
@@ -918,7 +975,7 @@ export default function PlaybookStudio({
               }}
               type="button"
             >
-              {playing ? "||" : ">"}
+              {playing ? (<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>) : (<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>)}
             </button>
             <button
               className="layer-toggle"
@@ -1075,7 +1132,7 @@ export default function PlaybookStudio({
                       onClick={() => setTriggers((prev) => prev.filter((item) => item.id !== tr.id))}
                       type="button"
                     >
-                      X
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                     </button>
                   </div>
                   <input

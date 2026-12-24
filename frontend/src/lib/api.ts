@@ -989,3 +989,32 @@ export function deletePlaybook(playbookId: string): Promise<{ deleted: boolean; 
     method: "DELETE",
   });
 }
+
+export interface AutoBuildPlaybookResponse {
+  name: string;
+  map_name: string;
+  team: string;
+  opponent_team: string | null;
+  side: string;
+  notes: string;
+  payload: PlaybookPayload;
+  telemetry_summary: {
+    sample_rounds: number;
+    smokes_plotted: number;
+    sniper_lanes_indexed: number;
+    target_label: string;
+  };
+}
+
+export function postAutoBuildPlaybook(payload: {
+  team: string;
+  opponent_team?: string | null;
+  map_name: string;
+  side?: "attack" | "defense";
+}): Promise<AutoBuildPlaybookResponse> {
+  return requestJson("/api/playbooks/auto-build", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}

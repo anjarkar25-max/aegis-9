@@ -217,6 +217,10 @@ export default function WarRoom() {
   }, [studioMode, apiConnected, playersLoaded]);
 
   useEffect(() => {
+    applyTeamAtmosphere(selectedTeam);
+  }, [selectedTeam]);
+
+  useEffect(() => {
     if (!selectedTeam || !apiConnected) return;
     let active = true;
     getSeries(selectedTeam)
@@ -671,6 +675,7 @@ export default function WarRoom() {
               operatorData={operatorData}
               riotAssets={riotAssets}
               selectedMap={selectedMap}
+              opponentTeam={opponentTeam}
               selectedTeam={selectedTeam}
               teams={teams}
             />

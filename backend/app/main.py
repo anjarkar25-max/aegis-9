@@ -24,7 +24,7 @@ from backend.app.analytics.ai_coach import ask_grounded_ai_coach, critique_tacti
 from backend.app.analytics.strat_critic import critique_drawn_strat
 from backend.app.analytics.player_profiler import get_players_profile
 from backend.app.analytics.veto_highlights import get_highlights_vault, get_veto_matrix
-from backend.app.analytics.playbooks import delete_playbook, list_playbooks, save_playbook
+from backend.app.analytics.playbooks import auto_build_counter_strat, delete_playbook, list_playbooks, save_playbook
 from backend.app.core.riot_assets import get_riot_assets_payload
 from backend.app.core.store import get_store
 
@@ -229,6 +229,23 @@ def get_playbooks_route(map_name: str | None = Query(default=None)) -> dict[str,
 @app.post("/api/playbooks")
 def post_playbook_route(payload: PlaybookSaveRequest) -> dict[str, Any]:
     return save_playbook(payload.model_dump())
+
+
+class PlaybookAutoBuildRequest(BaseModel):
+    team: str = Field(default="Cloud9", min_length=1, max_length=120)
+    opponent_team: str | None = Field(default=None, max_length=120)
+    map_name: str = Field(..., min_length=1, max_length=80)
+    side: str = Field(default="attack")
+
+
+@app.post("/api/playbooks/auto-build")
+def post_auto_build_playbook(payload: PlaybookAutoBuildRequest) -> dict[str, Any]:
+    return auto_build_counter_strat(
+        team=payload.team,
+        opponent_team=payload.opponent_team,
+        map_name=payload.map_name,
+        side=payload.side,
+    )
 
 
 @app.delete("/api/playbooks/{playbook_id}")

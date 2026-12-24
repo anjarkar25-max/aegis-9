@@ -27,6 +27,8 @@ const CATEGORIES: Array<{ id: HighlightCategory; label: string }> = [
   { id: "multi_3k", label: "3K MULTI-KILLS" },
 ];
 
+const VAULT_CACHE = new Map<string, HighlightsVaultResponse>();
+
 const BADGE_COLORS: Record<HighlightReelItem["category"], string> = {
   ace_4k: "#f59e0b",
   op_lockdown: "#ff4655",
@@ -41,19 +43,22 @@ export default function HighlightsVault({
 }: HighlightsVaultProps) {
   const [category, setCategory] = useState<HighlightCategory>("all");
   const [teamFilter, setTeamFilter] = useState("all");
-  const [vaultState, setVaultState] = useState<{ key: string; data: HighlightsVaultResponse | null }>({
-    key: "",
-    data: null,
-  });
-
   const fetchKey = `${category}|${teamFilter}`;
-  const vault = vaultState.data;
-  const loading = vaultState.key !== fetchKey;
+  const [vaultState, setVaultState] = useState<{ key: string; data: HighlightsVaultResponse | null }>(() => ({
+    key: VAULT_CACHE.has("all|all") ? "all|all" : "",
+    data: VAULT_CACHE.get("all|all") ?? null,
+  }));
+
+  const cached = VAULT_CACHE.get(fetchKey) ?? null;
+  const vault = cached ?? vaultState.data;
+  const loading = !cached && vaultState.key !== fetchKey;
 
   useEffect(() => {
+    if (VAULT_CACHE.has(fetchKey)) return;
     let active = true;
     getHighlightsVault({ category, team: teamFilter, limit: 36 })
       .then((res) => {
+        VAULT_CACHE.set(fetchKey, res);
         if (active) setVaultState({ key: fetchKey, data: res });
       })
       .catch(() => {

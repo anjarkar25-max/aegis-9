@@ -208,3 +208,237 @@ def delete_playbook(playbook_id: str, store: Store | None = None) -> dict[str, A
         return {"deleted": cur.rowcount > 0, "id": playbook_id}
     finally:
         con.close()
+
+
+DEFAULT_ATTACK_AGENTS = ["Jett", "Omen", "Sova", "Breach", "Killjoy"]
+DEFAULT_DEFENSE_AGENTS = ["Jett", "Omen", "Fade", "Cypher", "Viper"]
+SNIPER_SET = {"operator", "marshal", "outlaw"}
+
+
+def _clamp_uv(val: float) -> float:
+    return round(max(0.08, min(0.92, float(val))), 4)
+
+
+def _pick_roster(team_name: str, map_name: str, fallback_agents: list[str], store: Store) -> list[tuple[str, str]]:
+    from backend.app.analytics.player_profiler import get_players_profile
+
+    res = get_players_profile(team=team_name, map_name=map_name, limit=5, store=store)
+    players = res.get("players", [])
+    if len(players) < 5:
+        all_res = get_players_profile(team=team_name, map_name=None, limit=5, store=store)
+        seen = {p["player"].casefold() for p in players}
+        for p in all_res.get("players", []):
+            if p["player"].casefold() not in seen:
+                players.append(p)
+                seen.add(p["player"].casefold())
+            if len(players) >= 5:
+                break
+
+    roster: list[tuple[str, str]] = []
+    for idx in range(5):
+        if idx < len(players):
+            p = players[idx]
+            label = str(p.get("player") or f"P{idx + 1}")[:10]
+            agent = str(p.get("primary_agent") or fallback_agents[idx])
+            roster.append((label, agent))
+        else:
+            roster.append((f"P{idx + 1}", fallback_agents[idx]))
+    return roster
+
+
+def auto_build_counter_strat(
+    team: str,
+    map_name: str,
+    opponent_team: str | None = None,
+    side: str = "attack",
+    store: Store | None = None,
+) -> dict[str, Any]:
+    from backend.app.analytics.ai_coach import get_matchup_collision, get_operator_profile
+
+    store = store or get_store()
+    clean_team = team.strip() or "Cloud9"
+    clean_opp = opponent_team.strip() if opponent_team and opponent_team.strip() else None
+    if clean_opp and clean_opp.casefold() == clean_team.casefold():
+        clean_opp = None
+
+    target_scout_team = clean_opp or clean_team
+    operator = get_operator_profile(target_scout_team, map_name=map_name, side="all", store=store)
+    matchup = (
+        get_matchup_collision(clean_team, clean_opp, map_name=map_name, store=store)
+        if clean_opp
+        else None
+    )
+
+    map_low = map_name.strip().casefold()
+    danger_zones = [
+        z for z in operator.get("danger_zones", [])
+        if str(z.get("map_name", "")).casefold() == map_low
+    ]
+    sightlines = [
+        v for v in operator.get("sightline_vectors", [])
+        if str(v.get("map_name", "")).casefold() == map_low
+    ]
+    sniper_lines = [
+        v for v in sightlines
+        if v.get("is_sniper") or str(v.get("weapon_name") or "").casefold() in SNIPER_SET
+    ]
+    priority_lines = sniper_lines if sniper_lines else sightlines
+
+    # 1. Choose primary execute target: Green Exploit lane if available, else weak flank away from #1 Danger Zone
+    target_u, target_v = 0.34, 0.30
+    target_label = "Primary Site"
+    if matchup and matchup.get("exploit_lanes"):
+        top_ex = matchup["exploit_lanes"][0]
+        target_u = _clamp_uv(top_ex["center"]["u"])
+        target_v = _clamp_uv(top_ex["center"]["v"])
+        target_label = str(top_ex.get("label") or "Green Exploit Lane")
+    elif danger_zones:
+        dz0 = danger_zones[0]["center"]
+        target_u = _clamp_uv(0.76 if float(dz0["u"]) < 0.5 else 0.26)
+        target_v = _clamp_uv(min(0.36, max(0.22, float(dz0["v"]))))
+        target_label = f"Weak-Side Split vs {danger_zones[0].get('callout') or 'Op Hold'}"
+
+    # 2. Place up to 2 Counter-Smokes directly over verified sniper sightlines
+    triggers: list[dict[str, Any]] = []
+    smoke_positions: list[tuple[float, float]] = []
+    for idx, line in enumerate(priority_lines):
+        if len(smoke_positions) >= 2:
+            break
+        su = _clamp_uv(float(line["killer_u"]) * 0.62 + float(line["victim_u"]) * 0.38)
+        sv = _clamp_uv(float(line["killer_v"]) * 0.62 + float(line["victim_v"]) * 0.38)
+        if any(((su - ox) ** 2 + (sv - oy) ** 2) ** 0.5 < 0.11 for ox, oy in smoke_positions):
+            continue
+        smoke_positions.append((su, sv))
+        callout = str(line.get("callout") or f"Lane {idx + 1}")
+        triggers.append({
+            "id": f"auto-sm-{idx + 1}",
+            "kind": "smoke",
+            "u": su,
+            "v": sv,
+            "time": round(2.2 + idx * 0.6, 1),
+            "label": f"Counter-Smoke ({callout})",
+        })
+
+    if not triggers:
+        triggers.append({
+            "id": "auto-sm-1",
+            "kind": "smoke",
+            "u": _clamp_uv(target_u + (0.09 if target_u < 0.5 else -0.09)),
+            "v": _clamp_uv(target_v - 0.05),
+            "time": 2.4,
+            "label": "CT Chokepoint Smoke",
+        })
+
+    # 3. Drop Entry Pop-Flash over top Red Collision or top Danger Zone
+    flash_u, flash_v = _clamp_uv(target_u), _clamp_uv(target_v + 0.08)
+    flash_label = "Site Entry Pop-Flash"
+    if matchup and matchup.get("collision_zones"):
+        top_c = matchup["collision_zones"][0]
+        flash_u = _clamp_uv(top_c["center"]["u"])
+        flash_v = _clamp_uv(top_c["center"]["v"])
+        flash_label = f"Anti-Collision Flash ({top_c.get('callout') or 'Choke'})"
+    elif danger_zones:
+        dz0 = danger_zones[0]
+        flash_u = _clamp_uv(dz0["center"]["u"])
+        flash_v = _clamp_uv(dz0["center"]["v"])
+        flash_label = f"Displace Op Flash ({dz0.get('callout') or 'Hold'})"
+
+    triggers.append({
+        "id": "auto-fl-1",
+        "kind": "flash",
+        "u": flash_u,
+        "v": flash_v,
+        "time": 4.4,
+        "label": flash_label,
+    })
+
+    # 4. Build 5 Attackers & 5 Defenders using real SQLite rosters & Agents
+    atk_roster = _pick_roster(clean_team, map_name, DEFAULT_ATTACK_AGENTS, store)
+    def_roster = _pick_roster(clean_opp or "Opponent", map_name, DEFAULT_DEFENSE_AGENTS, store) if clean_opp else [
+        ("OP-HOLD", "Jett"),
+        ("MID-CTRL", "Omen"),
+        ("ANCHOR-A", "Cypher"),
+        ("ROTATOR", "Fade"),
+        ("ANCHOR-B", "Vyse"),
+    ]
+
+    spawn_v = 0.78 if target_v < 0.5 else 0.22
+    mid_v = (spawn_v + target_v) / 2.0
+    atk_offsets = [(-0.04, 0.0), (0.02, 0.04), (-0.08, 0.05), (0.11, -0.04), (0.28 if target_u < 0.5 else -0.28, -0.02)]
+
+    tokens: list[dict[str, Any]] = []
+    for idx, (label, agent) in enumerate(atk_roster):
+        du, dv = atk_offsets[idx]
+        su = _clamp_uv(target_u + du)
+        sv = _clamp_uv(spawn_v + dv)
+        wp1_u = _clamp_uv(target_u + du * 0.55)
+        wp1_v = _clamp_uv(mid_v + dv * 0.4)
+        wp2_u = _clamp_uv(target_u + (idx - 2) * 0.035)
+        wp2_v = _clamp_uv(target_v + (0.02 if idx % 2 else -0.02))
+        t1 = round(3.8 + idx * 0.55, 1)
+        t2 = round(7.2 + idx * 0.75, 1)
+        tokens.append({
+            "id": f"a{idx + 1}",
+            "team": "attack",
+            "agent": agent,
+            "label": label,
+            "u": su,
+            "v": sv,
+            "waypoints": [
+                {"t": t1, "u": wp1_u, "v": wp1_v},
+                {"t": t2, "u": wp2_u, "v": wp2_v},
+            ],
+        })
+
+    # Place Defenders on real Danger Zones first, then spread anchor rotates
+    default_def_slots = [
+        (target_u, _clamp_uv(target_v - 0.05)),
+        (_clamp_uv(target_u + 0.14), _clamp_uv(target_v + 0.06)),
+        (0.50, 0.36),
+        (_clamp_uv(1.0 - target_u), _clamp_uv(target_v)),
+        (_clamp_uv(1.0 - target_u * 0.8), _clamp_uv(target_v + 0.10)),
+    ]
+    for idx, (label, agent) in enumerate(def_roster):
+        if idx < len(danger_zones):
+            du = _clamp_uv(danger_zones[idx]["center"]["u"])
+            dv = _clamp_uv(danger_zones[idx]["center"]["v"])
+        else:
+            du, dv = default_def_slots[idx]
+        rot_u = _clamp_uv((du + target_u) / 2.0)
+        rot_v = _clamp_uv((dv + target_v) / 2.0)
+        tokens.append({
+            "id": f"d{idx + 1}",
+            "team": "defense",
+            "agent": agent,
+            "label": label,
+            "u": du,
+            "v": dv,
+            "waypoints": [{"t": round(6.2 + idx * 0.8, 1), "u": rot_u, "v": rot_v}],
+        })
+
+    opp_tag = f"Anti-{clean_opp}" if clean_opp else "SQLite Counter"
+    name = f"{clean_team} {map_name} {opp_tag} Execute"
+    notes = (
+        f"Auto-built from {operator.get('sample_rounds', 0)} verified GRID rounds on {map_name}. "
+        f"Smokes drop at 02.2s to sever {len(smoke_positions)} high-lethality sniper lane(s), "
+        f"{flash_label} pops at 04.4s, and {atk_roster[0][0]} ({atk_roster[0][1]}) leads the hit into {target_label}."
+    )
+
+    return {
+        "name": name,
+        "map_name": map_name,
+        "team": clean_team,
+        "opponent_team": clean_opp,
+        "side": side,
+        "notes": notes,
+        "payload": {
+            "tokens": tokens,
+            "triggers": triggers,
+        },
+        "telemetry_summary": {
+            "sample_rounds": operator.get("sample_rounds", 0),
+            "smokes_plotted": len([t for t in triggers if t["kind"] == "smoke"]),
+            "sniper_lanes_indexed": len(sniper_lines),
+            "target_label": target_label,
+        },
+    }

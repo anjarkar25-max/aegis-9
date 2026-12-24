@@ -948,6 +948,7 @@ export default function TacticalCanvas({
       spotlightCallout,
       aimDirectionIndex,
       replay,
+    replayTrails,
       view25D,
       showHeatmap,
       showOperator,
@@ -1886,7 +1887,7 @@ export default function TacticalCanvas({
       }
 
       // Animated Broadcast Agent Motion Trails & Gliding Tokens (Sprint F1)
-      if (state.replay && state.replayTrails.length > 0) {
+      if (state.replay && state.replayTrails && state.replayTrails.length > 0) {
         const currentT = playheadRef.current;
         for (const trail of state.replayTrails) {
           const pts = trail.waypoints;
@@ -2632,7 +2633,7 @@ export default function TacticalCanvas({
             title="Grade your drawn tactical execute using Gemini Vision + verified SQLite geometry"
             type="button"
           >
-            {critiqueState.loading ? "AUDITING?" : critiqueState.data ? "? HIDE CRITIQUE" : "? CRITIQUE STRAT"}
+            {critiqueState.loading ? "AUDITING?" : critiqueState.data ? "✦ HIDE CRITIQUE" : "✦ CRITIQUE STRAT"}
           </button>
         )}
         <button
@@ -2991,7 +2992,7 @@ export default function TacticalCanvas({
           return (
             <div className={`vct-kill-banner${isFb ? " first-blood" : ""}`}>
               <strong style={{ color: isFb ? "#fbbf24" : "#ff707d", letterSpacing: "0.1em" }}>
-                {isFb ? "? FIRST BLOOD" : `ELIMINATION #${activeKillBanner.kill_index ?? ""}`}
+                {isFb ? "★ FIRST BLOOD" : `ELIMINATION #${activeKillBanner.kill_index ?? ""}`}
               </strong>
               <strong style={{ color: "#38bdf8" }}>{activeKillBanner.killer}</strong>
               {wIcon ? (
@@ -3069,7 +3070,7 @@ export default function TacticalCanvas({
                     style={{ width: "100%", marginTop: 2 }}
                     type="button"
                   >
-                    ? AUTO-PLOT {critiqueState.data.recommended_utility.length} AI COUNTER-UTILITY STAMPS ?
+                    ✦ AUTO-PLOT {critiqueState.data.recommended_utility.length} AI COUNTER-UTILITY STAMPS ?
                   </button>
                 )}
               </div>
