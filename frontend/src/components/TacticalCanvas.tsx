@@ -2448,7 +2448,7 @@ export default function TacticalCanvas({
     if (!replay) return { points: "", atkPct: 50, killMarkers: [] as Array<{ t: number; pct: number; isFb: boolean; killer: string }> };
     const setup = replay.timeline.find((e) => e.type === "economy_setup");
     const atkTeam = (setup?.type === "economy_setup" ? setup.attacking_team ?? "" : "").toLowerCase();
-    const dur = Math.max(1, replayDuration);
+    const dur = Math.max(1, ...replay.timeline.map((e) => eventClock(e)));
 
     let atkAlive = 5;
     let defAlive = 5;
@@ -2483,7 +2483,7 @@ export default function TacticalCanvas({
       if (s.t <= playhead) curProb = s.prob;
     }
     return { points, atkPct: curProb, killMarkers };
-  }, [replay, replayDuration, playhead]);
+  }, [replay, playhead]);
 
   const activeKillFocus = useMemo(() => {
     if (!replay) return null;
@@ -2524,7 +2524,7 @@ export default function TacticalCanvas({
     if (fbT <= 5.5) return;
     const cue = Math.max(0, Number((fbT - 3.0).toFixed(1)));
     playheadRef.current = cue;
-    const id = window.requestAnimationFrame(() => setPlayhead(cue));
+    const id = window.requestAnimationFrame(() => setPlayback((prev) => ({ ...prev, key: replayKey, seconds: cue })));
     return () => window.cancelAnimationFrame(id);
   }, [replay]);
 
@@ -3413,7 +3413,7 @@ export default function TacticalCanvas({
                     onClick={() => {
                       const jumpT = Math.max(0, km.t - 1.2);
                       playheadRef.current = jumpT;
-                      setPlayhead(jumpT);
+                      setPlayback((prev) => ({ ...prev, key: replayKey, seconds: jumpT }));
                       playSfx("tick");
                     }}
                     style={{ left: `${km.pct}%` }}
@@ -3430,8 +3430,8 @@ export default function TacticalCanvas({
                     onClick={() => {
                       const cue = Math.max(0, firstBloodClock - 2.5);
                       playheadRef.current = cue;
-                      setPlayhead(cue);
-                      setPlaying(true);
+                      setPlayback((prev) => ({ ...prev, key: replayKey, seconds: cue }));
+                      setPlayback((prev) => ({ ...prev, key: replayKey, playing: true }));
                       playSfx("radar");
                     }}
                     type="button"

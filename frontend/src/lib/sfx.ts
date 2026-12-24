@@ -1,4 +1,4 @@
-export type SfxKind = "tick" | "radar" | "smoke" | "kill" | "ai";
+export type SfxKind = "tick" | "radar" | "smoke" | "kill" | "ai" | "ban" | "sonar" | "sniper";
 
 let sfxEnabled = true;
 let sharedCtx: AudioContext | null = null;

@@ -875,7 +875,7 @@ export function getHighlightsVault(params?: {
 }
 
 export interface StratUtilityRecommendation {
-  kind: "smoke" | "flash" | "recon";
+  kind: "smoke" | "flash";
   u: number;
   v: number;
   label: string;
@@ -934,7 +934,7 @@ export interface PlaybookToken {
 
 export interface PlaybookUtilityTrigger {
   id: string;
-  kind: "smoke" | "flash";
+  kind: "smoke" | "flash" | "recon";
   u: number;
   v: number;
   time: number;
