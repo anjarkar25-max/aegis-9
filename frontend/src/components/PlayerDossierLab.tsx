@@ -567,7 +567,7 @@ export default function PlayerDossierLab({
       {primary && (
         <AgentWalkoutStage
           agent={primaryAgent}
-          kdRatio={primary.kd_ratio}
+          kdRatio={primary.kd}
           key={primary.player}
           openingKills={primary.opening_kills}
           playerName={primary.player}

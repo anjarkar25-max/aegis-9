@@ -10,8 +10,8 @@ interface AgentWalkoutStageProps {
   teamName: string;
   agent: AgentAsset | null;
   primaryAgentName: string;
-  kdRatio: number;
-  openingKills: number;
+  kdRatio?: number | null;
+  openingKills?: number | null;
 }
 
 type ShowcaseAction = "entrance" | "idle" | "jump" | "showoff" | "spin";
@@ -270,7 +270,7 @@ export default function AgentWalkoutStage({
           <h3 className="walkout-agent-title">{agentLabel.toUpperCase()}</h3>
         </div>
         <span className="walkout-kd-pill">
-          {kdRatio.toFixed(2)} K/D &middot; {openingKills} FK
+          {(typeof kdRatio === "number" && Number.isFinite(kdRatio) ? kdRatio : 0).toFixed(2)} K/D &middot; {typeof openingKills === "number" ? openingKills : 0} FK
         </span>
       </div>
 
