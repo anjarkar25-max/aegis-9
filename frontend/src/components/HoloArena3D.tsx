@@ -36,7 +36,7 @@ interface HoloArena3DProps {
   onCanvasReady?: (canvas: HTMLCanvasElement | null) => void;
 }
 
-const ARENA_SIZE = 10;
+const ARENA_SIZE = 10.6;
 
 function uvToWorld(u: number, v: number): { x: number; z: number } {
   return {
@@ -53,7 +53,7 @@ function createFallbackBlueprintTexture(mapName: string): THREE.CanvasTexture {
   if (ctx) {
     ctx.fillStyle = "#06101e";
     ctx.fillRect(0, 0, 512, 512);
-    ctx.strokeStyle = "rgba(0, 174, 239, 0.24)";
+    ctx.strokeStyle = "rgba(0, 174, 239, 0.22)";
     ctx.lineWidth = 1;
     for (let i = 0; i <= 16; i += 1) {
       const p = (i / 16) * 512;
@@ -69,14 +69,33 @@ function createFallbackBlueprintTexture(mapName: string): THREE.CanvasTexture {
     ctx.strokeStyle = "rgba(0, 174, 239, 0.65)";
     ctx.lineWidth = 3;
     ctx.strokeRect(10, 10, 492, 492);
-    ctx.fillStyle = "rgba(126, 224, 255, 0.42)";
-    ctx.font = "bold 38px ui-monospace, monospace";
+    ctx.fillStyle = "rgba(126, 224, 255, 0.35)";
+    ctx.font = "bold 36px ui-monospace, monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(mapName.toUpperCase() || "STRATOS 3D", 256, 256);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createDarkenedMapTexture(image: HTMLImageElement | HTMLCanvasElement): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 1024;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "#060b16";
+    ctx.fillRect(0, 0, 1024, 1024);
+    ctx.drawImage(image, 0, 0, 1024, 1024);
+    // Apply sleek dark-tactical tint so neon bloom arcs & extruded wall rims pop with razor contrast
+    ctx.fillStyle = "rgba(5, 11, 24, 0.44)";
+    ctx.fillRect(0, 0, 1024, 1024);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -123,9 +142,13 @@ function disposeGroup(group: THREE.Group) {
   }
 }
 
-function buildExtrudedWallsFromImage(image: HTMLImageElement | HTMLCanvasElement): THREE.Group | null {
+/**
+ * Edge-detects true architectural walls (boundaries between playable corridors and void/cover)
+ * so walkable lanes remain crystal-clear while walls rise as dark-obsidian glass with razor neon rims.
+ */
+function buildArchitecturalWallsFromImage(image: HTMLImageElement | HTMLCanvasElement): THREE.Group | null {
   try {
-    const grid = 84;
+    const grid = 104;
     const off = document.createElement("canvas");
     off.width = grid;
     off.height = grid;
@@ -134,20 +157,47 @@ function buildExtrudedWallsFromImage(image: HTMLImageElement | HTMLCanvasElement
     ctx.drawImage(image, 0, 0, grid, grid);
     const data = ctx.getImageData(0, 0, grid, grid).data;
 
-    // Identify bright Riot minimap wall strokes bordering walkable floor
+    const alphaGrid = new Uint8Array(grid * grid);
+    const lumGrid = new Float32Array(grid * grid);
+    for (let i = 0; i < grid * grid; i += 1) {
+      alphaGrid[i] = data[i * 4 + 3];
+      lumGrid[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+    }
+
     const wallCells: Array<{ gx: number; gy: number; height: number }> = [];
     for (let y = 1; y < grid - 1; y += 1) {
       for (let x = 1; x < grid - 1; x += 1) {
-        const idx = (y * grid + x) * 4;
-        const a = data[idx + 3];
-        if (a < 60) continue;
-        const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
-        // Bright edges / structural outlines on Riot minimaps become extruded glowing glass walls
-        if (lum >= 165) {
+        const idx = y * grid + x;
+        const a = alphaGrid[idx];
+        const lum = lumGrid[idx];
+
+        const nUp = alphaGrid[(y - 1) * grid + x];
+        const nDn = alphaGrid[(y + 1) * grid + x];
+        const nLt = alphaGrid[y * grid + (x - 1)];
+        const nRt = alphaGrid[y * grid + (x + 1)];
+
+        const lUp = lumGrid[(y - 1) * grid + x];
+        const lDn = lumGrid[(y + 1) * grid + x];
+        const lLt = lumGrid[y * grid + (x - 1)];
+        const lRt = lumGrid[y * grid + (x + 1)];
+
+        // 1. Corridor perimeter boundary (opaque playable floor adjacent to transparent wall void)
+        const isPerimeterWall = a >= 80 && (nUp < 45 || nDn < 45 || nLt < 45 || nRt < 45);
+
+        // 2. Interior site cover / pillar edge (sharp bright architectural stroke on Riot minimap)
+        const maxGrad = Math.max(
+          Math.abs(lum - lUp),
+          Math.abs(lum - lDn),
+          Math.abs(lum - lLt),
+          Math.abs(lum - lRt),
+        );
+        const isInteriorStructure = a >= 80 && lum >= 205 && maxGrad >= 34;
+
+        if (isPerimeterWall || isInteriorStructure) {
           wallCells.push({
             gx: x,
             gy: y,
-            height: lum > 220 ? 0.44 : 0.28,
+            height: isPerimeterWall ? 0.36 : 0.22,
           });
         }
       }
@@ -157,23 +207,26 @@ function buildExtrudedWallsFromImage(image: HTMLImageElement | HTMLCanvasElement
 
     const group = new THREE.Group();
     const cellSize = ARENA_SIZE / grid;
-    const boxGeo = new THREE.BoxGeometry(cellSize * 0.96, 1, cellSize * 0.96);
+
+    // Sleek dark-obsidian translucent architectural wall body
+    const boxGeo = new THREE.BoxGeometry(cellSize * 1.04, 1, cellSize * 1.04);
     const wallMat = new THREE.MeshStandardMaterial({
-      color: 0x0b2540,
-      emissive: 0x0077b6,
-      emissiveIntensity: 0.48,
-      metalness: 0.65,
+      color: 0x071426,
+      emissive: 0x032b4d,
+      emissiveIntensity: 0.45,
+      metalness: 0.78,
       roughness: 0.22,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.86,
     });
-
     const inst = new THREE.InstancedMesh(boxGeo, wallMat, wallCells.length);
-    const capGeo = new THREE.BoxGeometry(cellSize * 0.98, 0.035, cellSize * 0.98);
+
+    // Razor-thin cyan architectural top-edge highlight
+    const capGeo = new THREE.BoxGeometry(cellSize * 1.06, 0.024, cellSize * 1.06);
     const capMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
+      color: 0x00d8ff,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.88,
     });
     const capInst = new THREE.InstancedMesh(capGeo, capMat, wallCells.length);
 
@@ -181,6 +234,7 @@ function buildExtrudedWallsFromImage(image: HTMLImageElement | HTMLCanvasElement
     wallCells.forEach((cell, i) => {
       const wx = ((cell.gx + 0.5) / grid - 0.5) * ARENA_SIZE;
       const wz = ((cell.gy + 0.5) / grid - 0.5) * ARENA_SIZE;
+
       dummy.position.set(wx, cell.height / 2 + 0.01, wz);
       dummy.scale.set(1, cell.height, 1);
       dummy.updateMatrix();
@@ -243,7 +297,6 @@ export default function HoloArena3D({
     smokes: Array<{ group: THREE.Group; phase: number }>;
   } | null>(null);
 
-  // 1. Mount Three.js WebGL Arena + UnrealBloomPass once
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
@@ -252,10 +305,10 @@ export default function HoloArena3D({
     const h0 = Math.max(1, mount.clientHeight);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#040811");
-    scene.fog = new THREE.FogExp2("#040811", 0.028);
+    scene.background = new THREE.Color("#04070f");
+    scene.fog = new THREE.FogExp2("#04070f", 0.024);
 
-    const camera = new THREE.PerspectiveCamera(42, w0 / h0, 0.1, 120);
+    const camera = new THREE.PerspectiveCamera(40, w0 / h0, 0.1, 120);
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: false,
@@ -265,7 +318,7 @@ export default function HoloArena3D({
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.setSize(w0, h0);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.08;
     renderer.domElement.className = "holo3d-canvas";
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
@@ -273,75 +326,79 @@ export default function HoloArena3D({
     mount.appendChild(renderer.domElement);
     onCanvasReadyRef.current?.(renderer.domElement);
 
-    // Post-Processing Neon Bloom Pipeline
+    // Precision Neon Bloom (crisp glow without washing out the tactical floor)
     const composer = new EffectComposer(renderer);
-    const renderPass = new RenderPass(scene, camera);
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(w0, h0), 0.58, 0.45, 0.28);
-    composer.addPass(renderPass);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(w0, h0), 0.38, 0.36, 0.42);
     composer.addPass(bloomPass);
 
-    // Holographic Stage Lighting
-    scene.add(new THREE.AmbientLight(0xaadfff, 0.95));
-    const keyLight = new THREE.DirectionalLight(0x00aeef, 1.8);
+    // Stage Lighting
+    scene.add(new THREE.AmbientLight(0x99d6ff, 0.82));
+    const keyLight = new THREE.DirectionalLight(0x00aeef, 1.5);
     keyLight.position.set(8, 16, 10);
     scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight(0xff4655, 0.9);
+    const rimLight = new THREE.DirectionalLight(0xff4655, 0.8);
     rimLight.position.set(-10, 9, -8);
     scene.add(rimLight);
 
-    // Blueprint Floor Grid & Floating Pedestal Slab
-    const grid = new THREE.GridHelper(28, 40, 0x00aeef, 0x0e2038);
+    // Holographic War Table Grid & Floating Pedestal
+    const grid = new THREE.GridHelper(30, 44, 0x00aeef, 0x0c1b30);
     grid.position.y = -0.26;
     scene.add(grid);
 
     const baseMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(ARENA_SIZE + 0.4, 0.26, ARENA_SIZE + 0.4),
-      new THREE.MeshStandardMaterial({ color: 0x071222, metalness: 0.65, roughness: 0.3 }),
+      new THREE.BoxGeometry(ARENA_SIZE + 0.42, 0.24, ARENA_SIZE + 0.42),
+      new THREE.MeshStandardMaterial({ color: 0x060e1c, metalness: 0.72, roughness: 0.28 }),
     );
     baseMesh.position.y = -0.14;
     scene.add(baseMesh);
 
     const rimLine = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(ARENA_SIZE + 0.46, 0.3, ARENA_SIZE + 0.46)),
-      new THREE.LineBasicMaterial({ color: 0x00d8ff, transparent: true, opacity: 0.92 }),
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(ARENA_SIZE + 0.48, 0.28, ARENA_SIZE + 0.48)),
+      new THREE.LineBasicMaterial({ color: 0x00d8ff, transparent: true, opacity: 0.85 }),
     );
     rimLine.position.y = -0.14;
     scene.add(rimLine);
 
     // Tactical Minimap Floor Plane
     const fallbackTex = createFallbackBlueprintTexture("STRATOS");
-    const slabMat = new THREE.MeshBasicMaterial({
-      map: fallbackTex,
-      transparent: true,
-      opacity: 0.92,
-    });
+    const slabMat = new THREE.MeshBasicMaterial({ map: fallbackTex });
     const slabMesh = new THREE.Mesh(new THREE.PlaneGeometry(ARENA_SIZE, ARENA_SIZE), slabMat);
     slabMesh.rotation.x = -Math.PI / 2;
     slabMesh.position.y = 0.01;
     scene.add(slabMesh);
 
-    // Outer Holographic Radar Ring
+    // Animated Holographic Radar Scanline Plane
+    const scanLine = new THREE.Mesh(
+      new THREE.PlaneGeometry(ARENA_SIZE, 0.14),
+      new THREE.MeshBasicMaterial({ color: 0x00d8ff, transparent: true, opacity: 0.24, side: THREE.DoubleSide }),
+    );
+    scanLine.rotation.x = -Math.PI / 2;
+    scanLine.position.y = 0.03;
+    scene.add(scanLine);
+
+    // Outer Rotating Telemetry Ring
     const sweepRing = new THREE.Mesh(
-      new THREE.RingGeometry(ARENA_SIZE * 0.66, ARENA_SIZE * 0.695, 72),
-      new THREE.MeshBasicMaterial({ color: 0x00aeef, side: THREE.DoubleSide, transparent: true, opacity: 0.38 }),
+      new THREE.RingGeometry(ARENA_SIZE * 0.65, ARENA_SIZE * 0.675, 72),
+      new THREE.MeshBasicMaterial({ color: 0x00aeef, side: THREE.DoubleSide, transparent: true, opacity: 0.34 }),
     );
     sweepRing.rotation.x = -Math.PI / 2;
     sweepRing.position.y = -0.24;
     scene.add(sweepRing);
 
-    // Floating Ambient Holographic Particles
-    const emberCount = 150;
+    // Ambient Radiant Dust Motes
+    const emberCount = 130;
     const emberPos = new Float32Array(emberCount * 3);
     for (let i = 0; i < emberCount; i += 1) {
       emberPos[i * 3] = (Math.random() - 0.5) * 20;
-      emberPos[i * 3 + 1] = Math.random() * 5.8 + 0.3;
+      emberPos[i * 3 + 1] = Math.random() * 5.2 + 0.35;
       emberPos[i * 3 + 2] = (Math.random() - 0.5) * 20;
     }
     const emberGeo = new THREE.BufferGeometry();
     emberGeo.setAttribute("position", new THREE.BufferAttribute(emberPos, 3));
     const emberPts = new THREE.Points(
       emberGeo,
-      new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.09, transparent: true, opacity: 0.65 }),
+      new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.075, transparent: true, opacity: 0.55 }),
     );
     scene.add(emberPts);
 
@@ -361,9 +418,8 @@ export default function HoloArena3D({
       smokes: [],
     };
 
-    // Smooth Damped Orbit & Zoom Controller
-    const userOrbit = { theta: -0.36, phi: 0.82, radius: 11.2 };
-    const camState = { theta: -0.36, phi: 0.82, radius: 11.2, tx: 0, ty: 0, tz: 0 };
+    const userOrbit = { theta: -0.34, phi: 0.78, radius: 11.4 };
+    const camState = { theta: -0.34, phi: 0.78, radius: 11.4, tx: 0, ty: 0, tz: 0 };
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
@@ -380,14 +436,14 @@ export default function HoloArena3D({
       lastX = e.clientX;
       lastY = e.clientY;
       userOrbit.theta -= dx * 0.007;
-      userOrbit.phi = Math.max(0.24, Math.min(1.42, userOrbit.phi - dy * 0.006));
+      userOrbit.phi = Math.max(0.22, Math.min(1.42, userOrbit.phi - dy * 0.006));
     };
     const onPointerUp = () => {
       dragging = false;
     };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      userOrbit.radius = Math.max(4.8, Math.min(19.0, userOrbit.radius + e.deltaY * 0.008));
+      userOrbit.radius = Math.max(4.6, Math.min(19.0, userOrbit.radius + e.deltaY * 0.008));
     };
 
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
@@ -420,10 +476,9 @@ export default function HoloArena3D({
       const bundle = sceneBundleRef.current;
       const live = liveRef.current;
 
-      sweepRing.rotation.z = elapsed * 0.28;
-      const pulse = 1 + Math.sin(elapsed * 2.2) * 0.03;
-      sweepRing.scale.set(pulse, pulse, 1);
-      emberPts.rotation.y = elapsed * 0.035;
+      sweepRing.rotation.z = elapsed * 0.24;
+      scanLine.position.z = ((elapsed * 1.45) % ARENA_SIZE) - ARENA_SIZE / 2;
+      emberPts.rotation.y = elapsed * 0.03;
 
       if (bundle) {
         for (const arc of bundle.arcs) {
@@ -431,16 +486,15 @@ export default function HoloArena3D({
           arc.orb.position.copy(arc.curve.getPoint(t));
         }
         for (const pil of bundle.pillars) {
-          const s = 0.84 + Math.sin(elapsed * 3.1 + pil.phase) * 0.22;
+          const s = 0.85 + Math.sin(elapsed * 3.0 + pil.phase) * 0.2;
           pil.mesh.scale.set(1, s, 1);
           pil.mesh.position.y = pil.baseY * s;
         }
         for (const sm of bundle.smokes) {
-          sm.group.rotation.y = elapsed * 0.9 + sm.phase;
+          sm.group.rotation.y = elapsed * 0.85 + sm.phase;
         }
       }
 
-      // Live Replay 3D Agent Pedestals + Blooming Kill Beams
       if (bundle && live.replay && live.replayTrails.length > 0) {
         const curT = live.playhead;
         const seen = new Set<string>();
@@ -456,8 +510,8 @@ export default function HoloArena3D({
             const hex = trail.isAttack ? 0x00d8ff : 0xff3b52;
             const cssHex = trail.isAttack ? "#00D8FF" : "#FF3B52";
             const beam = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.06, 0.16, 0.85, 16, 1, true),
-              new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.55, side: THREE.DoubleSide }),
+              new THREE.CylinderGeometry(0.055, 0.14, 0.85, 16, 1, true),
+              new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.52, side: THREE.DoubleSide }),
             );
             beam.position.y = 0.44;
             const ring = new THREE.Mesh(
@@ -528,9 +582,9 @@ export default function HoloArena3D({
             const vp = uvToWorld(s.victim_u, s.victim_v);
             const isSniper = Boolean(activeKill.is_sniper || /operator|marshal|outlaw/i.test(activeKill.weapon_name || ""));
             const curve = new THREE.QuadraticBezierCurve3(
-              new THREE.Vector3(kp.x, 0.6, kp.z),
+              new THREE.Vector3(kp.x, 0.58, kp.z),
               new THREE.Vector3((kp.x + vp.x) / 2, isSniper ? 2.1 : 1.3, (kp.z + vp.z) / 2),
-              new THREE.Vector3(vp.x, 0.5, vp.z),
+              new THREE.Vector3(vp.x, 0.48, vp.z),
             );
             const tube = new THREE.Mesh(
               new THREE.TubeGeometry(curve, 24, isSniper ? 0.068 : 0.04, 8, false),
@@ -556,7 +610,6 @@ export default function HoloArena3D({
         }
       }
 
-      // Cinematic 3D Kill-Cam Dolly vs Free Orbit
       let targetTx = 0;
       let targetTz = 0;
       let targetRadius = userOrbit.radius;
@@ -569,7 +622,7 @@ export default function HoloArena3D({
         targetTz = focus.z;
         targetRadius = live.activeKillFocus.isSniper ? 5.6 : 6.5;
         targetPhi = 0.58;
-        targetTheta = userOrbit.theta + Math.sin(elapsed * 0.9) * 0.28;
+        targetTheta = userOrbit.theta + Math.sin(elapsed * 0.9) * 0.26;
       }
 
       camState.tx += (targetTx - camState.tx) * 0.07;
@@ -584,7 +637,7 @@ export default function HoloArena3D({
         camState.ty + camState.radius * Math.cos(camState.phi),
         camState.tz + camState.radius * sinPhi * Math.cos(camState.theta),
       );
-      camera.lookAt(camState.tx, 0.2, camState.tz);
+      camera.lookAt(camState.tx, 0.18, camState.tz);
       composer.render();
     };
 
@@ -612,7 +665,7 @@ export default function HoloArena3D({
     };
   }, []);
 
-  // 2. Load Riot Minimap Texture + Procedurally Extrude 3D Holographic Map Walls
+  // Load Riot minimap, apply dark-tactical contrast floor, & extrude ONLY true architectural walls
   useEffect(() => {
     const bundle = sceneBundleRef.current;
     if (!bundle) return;
@@ -628,45 +681,36 @@ export default function HoloArena3D({
     }
 
     let cancelled = false;
-    const loader = new THREE.TextureLoader();
-    loader.setCrossOrigin("anonymous");
-    loader.load(
-      url,
-      (tex) => {
-        if (cancelled) {
-          tex.dispose();
-          return;
-        }
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = 8;
-        bundle.slabMat.map?.dispose();
-        bundle.slabMat.map = tex;
-        bundle.slabMat.needsUpdate = true;
+    const img = new window.Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      if (cancelled) return;
+      const darkTex = createDarkenedMapTexture(img);
+      bundle.slabMat.map?.dispose();
+      bundle.slabMat.map = darkTex;
+      bundle.slabMat.needsUpdate = true;
 
-        if (tex.image instanceof HTMLImageElement || tex.image instanceof HTMLCanvasElement) {
-          const walls = buildExtrudedWallsFromImage(tex.image);
-          if (walls && !cancelled) {
-            disposeGroup(bundle.wallsGroup);
-            bundle.wallsGroup.add(walls);
-          }
-        }
-      },
-      undefined,
-      () => {
-        if (cancelled) return;
-        const fb = createFallbackBlueprintTexture(mapInfo?.name ?? "STRATOS");
-        bundle.slabMat.map?.dispose();
-        bundle.slabMat.map = fb;
-        bundle.slabMat.needsUpdate = true;
-      },
-    );
+      const walls = buildArchitecturalWallsFromImage(img);
+      if (walls && !cancelled) {
+        disposeGroup(bundle.wallsGroup);
+        bundle.wallsGroup.add(walls);
+      }
+    };
+    img.onerror = () => {
+      if (cancelled) return;
+      const fb = createFallbackBlueprintTexture(mapInfo?.name ?? "STRATOS");
+      bundle.slabMat.map?.dispose();
+      bundle.slabMat.map = fb;
+      bundle.slabMat.needsUpdate = true;
+    };
+    img.src = url;
 
     return () => {
       cancelled = true;
     };
   }, [mapInfo?.display_image_url, mapInfo?.name]);
 
-  // 3. Rebuild 3D Telemetry Holograms (Glowing Danger Pillars, Ballistic Arcs & Volumetric Smokes)
+  // Rebuild 3D Telemetry Holograms
   useEffect(() => {
     const bundle = sceneBundleRef.current;
     if (!bundle) return;
@@ -682,15 +726,15 @@ export default function HoloArena3D({
       const zones = operatorData.danger_zones.filter((z) => z.map_name.toLowerCase() === mapLow);
       zones.forEach((zone, idx) => {
         const pos = uvToWorld(zone.center.u, zone.center.v);
-        const h = Math.min(2.8, 0.75 + (zone.sample_count || 1) * 0.17);
+        const h = Math.min(2.6, 0.72 + (zone.sample_count || 1) * 0.16);
         const pillar = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.14, 0.36, h, 20, 1, true),
-          new THREE.MeshBasicMaterial({ color: 0xff3b52, transparent: true, opacity: 0.48, side: THREE.DoubleSide }),
+          new THREE.CylinderGeometry(0.13, 0.34, h, 20, 1, true),
+          new THREE.MeshBasicMaterial({ color: 0xff3b52, transparent: true, opacity: 0.46, side: THREE.DoubleSide }),
         );
         pillar.position.set(pos.x, h / 2, pos.z);
         const baseRing = new THREE.Mesh(
           new THREE.RingGeometry(0.28, 0.44, 28),
-          new THREE.MeshBasicMaterial({ color: 0xff4655, side: THREE.DoubleSide, transparent: true, opacity: 0.88 }),
+          new THREE.MeshBasicMaterial({ color: 0xff4655, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }),
         );
         baseRing.rotation.x = -Math.PI / 2;
         baseRing.position.set(pos.x, 0.04, pos.z);
@@ -706,19 +750,19 @@ export default function HoloArena3D({
         const kp = uvToWorld(vec.killer_u, vec.killer_v);
         const vp = uvToWorld(vec.victim_u, vec.victim_v);
         const dist = Math.hypot(vp.x - kp.x, vp.z - kp.z);
-        const peak = Math.max(0.65, Math.min(2.5, dist * 0.38));
+        const peak = Math.max(0.65, Math.min(2.4, dist * 0.36));
         const isSniper = Boolean(vec.is_sniper || /operator|marshal|outlaw/i.test(vec.weapon_name || ""));
         const color = isSniper ? 0xff4655 : 0x00d8ff;
 
         const curve = new THREE.QuadraticBezierCurve3(
-          new THREE.Vector3(kp.x, 0.25, kp.z),
+          new THREE.Vector3(kp.x, 0.28, kp.z),
           new THREE.Vector3((kp.x + vp.x) / 2, peak, (kp.z + vp.z) / 2),
-          new THREE.Vector3(vp.x, 0.25, vp.z),
+          new THREE.Vector3(vp.x, 0.28, vp.z),
         );
 
         const tube = new THREE.Mesh(
           new THREE.TubeGeometry(curve, 24, isSniper ? 0.03 : 0.016, 6, false),
-          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: isSniper ? 0.9 : 0.48 }),
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: isSniper ? 0.92 : 0.5 }),
         );
         const orb = new THREE.Mesh(
           new THREE.SphereGeometry(isSniper ? 0.1 : 0.065, 10, 10),
@@ -772,7 +816,7 @@ export default function HoloArena3D({
 
   return (
     <div
-      aria-label="STRATOS WebGL 3D Extruded Holographic War Table"
+      aria-label="STRATOS WebGL 3D Architectural Holographic Arena"
       ref={mountRef}
       style={{
         position: "absolute",
@@ -788,9 +832,9 @@ export default function HoloArena3D({
           top: 10,
           left: 12,
           zIndex: 6,
-          padding: "4px 9px",
+          padding: "4px 10px",
           border: "1px solid rgba(0, 216, 255, 0.5)",
-          background: "rgba(4, 8, 17, 0.82)",
+          background: "rgba(4, 7, 15, 0.84)",
           backdropFilter: "blur(8px)",
           fontFamily: "var(--font-mono)",
           fontSize: 9,
@@ -799,7 +843,7 @@ export default function HoloArena3D({
           pointerEvents: "none",
         }}
       >
-        3D HOLO ARENA // EXTRUDED WALLS &middot; DRAG TO ORBIT &middot; SCROLL TO ZOOM
+        3D HOLO ARENA // ARCHITECTURAL WALLS &middot; DRAG TO ORBIT &middot; SCROLL TO ZOOM
       </div>
     </div>
   );

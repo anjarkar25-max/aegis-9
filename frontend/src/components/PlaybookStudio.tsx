@@ -17,6 +17,14 @@ import {
 import { findAgentAsset } from "@/lib/assets";
 import { exportStageBinderPdf } from "@/lib/pdfExport";
 import { playSfx } from "@/lib/sfx";
+import {
+  buildWalkableGridFromImage,
+  computeCounterfactualSurvival,
+  findCorridorPath,
+  routeTokensThroughCorridors,
+  snapUvToWalkable,
+  type WalkableGrid,
+} from "@/lib/pathfinding";
 
 interface PlaybookStudioProps {
   maps: MapInfo[];
@@ -156,6 +164,7 @@ export default function PlaybookStudio({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mapImgRef = useRef<HTMLImageElement | null>(null);
   const wallMaskRef = useRef<Uint8Array | null>(null);
+  const walkableGridRef = useRef<WalkableGrid | null>(null);
   const iconCacheRef = useRef<Record<string, HTMLImageElement>>({});
   const rectRef = useRef({ x: 16, y: 16, width: 100, height: 100 });
   const dragTokenRef = useRef<string | null>(null);
@@ -214,6 +223,11 @@ export default function PlaybookStudio({
               mask[i] = a < 45 || lum > 192 ? 1 : 0;
             }
             wallMaskRef.current = mask;
+          }
+          const grid = buildWalkableGridFromImage(img, 72);
+          walkableGridRef.current = grid;
+          if (grid) {
+            setTokens((prev) => routeTokensThroughCorridors(prev, grid));
           }
         } catch {
           wallMaskRef.current = null;
@@ -735,12 +749,21 @@ export default function PlaybookStudio({
     }
 
     if (tool === "waypoint") {
+      const grid = walkableGridRef.current;
       setTokens((prev) =>
         prev.map((tok) => {
           if (tok.id !== selectedTokenId) return tok;
-          const lastT = tok.waypoints.length > 0 ? tok.waypoints[tok.waypoints.length - 1].t : 0;
-          const nextT = Math.min(SIM_DURATION - 0.5, Number((lastT + 3.2).toFixed(1)));
-          return { ...tok, waypoints: [...tok.waypoints, { t: nextT, u, v }] };
+          const lastPt = tok.waypoints.length > 0
+            ? tok.waypoints[tok.waypoints.length - 1]
+            : { t: 0, u: tok.u, v: tok.v };
+          const seg = findCorridorPath(lastPt.u, lastPt.v, u, v, grid);
+          const span = Math.min(3.4, Math.max(0.8, SIM_DURATION - 0.5 - lastPt.t));
+          const added = seg.map((pt, idx) => ({
+            t: Math.min(SIM_DURATION - 0.4, Number((lastPt.t + span * ((idx + 1) / seg.length)).toFixed(2))),
+            u: pt.u,
+            v: pt.v,
+          }));
+          return { ...tok, waypoints: [...tok.waypoints, ...added] };
         }),
       );
       playSfx("tick");
@@ -773,7 +796,8 @@ export default function PlaybookStudio({
     const dragId = dragTokenRef.current;
     if (!dragId) return;
     const { u, v } = pointerToUv(event);
-    setTokens((prev) => prev.map((tok) => (tok.id === dragId ? { ...tok, u, v } : tok)));
+    const snapped = snapUvToWalkable(u, v, walkableGridRef.current);
+    setTokens((prev) => prev.map((tok) => (tok.id === dragId ? { ...tok, u: snapped.u, v: snapped.v } : tok)));
   }
 
   function handlePointerUp(event: PointerEvent<HTMLCanvasElement>) {
@@ -812,7 +836,7 @@ export default function PlaybookStudio({
       setActiveId(undefined);
       setPlayName(built.name);
       setNotes(built.notes);
-      setTokens(built.payload.tokens);
+      setTokens(routeTokensThroughCorridors(built.payload.tokens, walkableGridRef.current));
       setTriggers(built.payload.triggers);
       if (built.payload.tokens[0]) setSelectedTokenId(built.payload.tokens[0].id);
       simTimeRef.current = 0;
@@ -900,6 +924,11 @@ export default function PlaybookStudio({
     });
     playSfx("ai");
   }
+
+  const survivalStats = useMemo(
+    () => computeCounterfactualSurvival(triggers, operatorData, activeMapInfo?.name ?? selectedMap),
+    [triggers, operatorData, activeMapInfo?.name, selectedMap],
+  );
 
   const selectedToken = tokens.find((t) => t.id === selectedTokenId) ?? tokens[0];
 
@@ -1094,6 +1123,21 @@ export default function PlaybookStudio({
           ))}
           <span className="canvas-scale">
             SELECTED: {selectedToken?.agent.toUpperCase()} ({selectedToken?.label})
+          </span>
+        </div>
+
+        <div className="survival-gauge-bar" title="Counterfactual Execute Survival computed live against SQLite opponent sightlines & danger zones">
+          <span className="survival-label">A* CORRIDOR ENGINE // EXECUTE SURVIVAL</span>
+          <div className="survival-track">
+            <div className="survival-base" style={{ width: `${survivalStats.baselinePct}%` }} />
+            <div className="survival-proj" style={{ width: `${survivalStats.projectedPct}%` }} />
+          </div>
+          <strong className="survival-readout">
+            {survivalStats.baselinePct}% &#8594; {survivalStats.projectedPct}%
+            {survivalStats.deltaPct > 0 ? ` (+${survivalStats.deltaPct}%)` : ""}
+          </strong>
+          <span className="survival-meta">
+            {survivalStats.blockedLanes}/{Math.max(1, survivalStats.totalLanes)} LANES SMOKED &middot; {survivalStats.displacedZones} ZONES DISPLACED
           </span>
         </div>
 

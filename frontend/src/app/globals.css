@@ -3239,3 +3239,106 @@ select:focus-visible {
   0% { transform: translateY(8px) scale(1); opacity: 0.55; }
   100% { transform: translateY(-10px) scale(1.06); opacity: 0.98; }
 }
+
+/* === DROP 2: ARCHITECTURAL 3D, WALKOUT FRAMING & A* SURVIVAL GAUGE === */
+
+/* 1. Fix cropped Breach/Vyse/Jett heads on PLAYERS Walkout Stage */
+.player-hero-card {
+  min-height: 315px !important;
+  padding: 20px 24px !important;
+  overflow: hidden !important;
+}
+
+.player-hero-art {
+  top: 4px !important;
+  bottom: -14px !important;
+  right: 4px !important;
+  width: 48% !important;
+  max-width: 460px !important;
+  align-items: flex-start !important;
+  justify-content: flex-end !important;
+}
+
+.player-hero-art img {
+  height: 108% !important;
+  width: auto !important;
+  object-fit: contain !important;
+  object-position: top center !important;
+  -webkit-mask-image: linear-gradient(to bottom, #000 76%, transparent 100%) !important;
+  mask-image: linear-gradient(to bottom, #000 76%, transparent 100%) !important;
+}
+
+/* 2. Reclaim massive vertical screen height whenever 3D HOLO ARENA is active */
+.war-room:has(.holo3d-canvas) .kpi-strip,
+.war-room:has(.holo3d-canvas) .quick-briefs-row,
+.war-room:has(.holo3d-canvas) .brief-pills {
+  display: none !important;
+}
+
+.war-room:has(.holo3d-canvas) .canvas-wrap {
+  min-height: 620px !important;
+  flex: 1 1 auto !important;
+}
+
+.canvas-wrap:has(.holo3d-canvas) .holo-orbit-hud,
+.canvas-wrap:has(.holo3d-canvas) .holo-hint {
+  display: none !important;
+}
+
+/* 3. PLAYBOOK Live Counterfactual Survival Gauge */
+.survival-gauge-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(90deg, rgba(6, 12, 24, 0.94), rgba(10, 26, 42, 0.88));
+  font-family: var(--font-mono);
+  flex-wrap: wrap;
+}
+
+.survival-label {
+  font-size: 8.5px;
+  letter-spacing: 0.11em;
+  color: #7ee0ff;
+  font-weight: 800;
+}
+
+.survival-track {
+  position: relative;
+  flex: 1;
+  min-width: 120px;
+  height: 8px;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  overflow: hidden;
+}
+
+.survival-base {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgba(255, 70, 85, 0.65);
+  z-index: 2;
+  transition: width 260ms ease;
+}
+
+.survival-proj {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #00aeef, #10b981);
+  z-index: 1;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.65);
+  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.survival-readout {
+  font-size: 11px;
+  color: #34d399;
+  letter-spacing: 0.04em;
+}
+
+.survival-meta {
+  font-size: 8.5px;
+  color: #94a3b8;
+  letter-spacing: 0.07em;
+}
