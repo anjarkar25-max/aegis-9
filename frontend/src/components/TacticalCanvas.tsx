@@ -3568,7 +3568,8 @@ export default function TacticalCanvas({
               {activeDirector?.loading ? "ANALYZING…" : activeDirector?.data ? "✦ HIDE AI" : "⚡ EXPLAIN"}
             </button>
             {onClearReplay && (
-              <button
+              <>
+            <button
               aria-pressed={autoCam}
               className={`layer-toggle${autoCam ? " selected" : ""}`}
               onClick={() => { playSfx("tick"); setAutoCam((v) => !v); }}
@@ -3603,6 +3604,7 @@ export default function TacticalCanvas({
               >
                 EXIT
               </button>
+          </>
             )}
           </div>
         )}
