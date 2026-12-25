@@ -123,6 +123,131 @@ export default function WarRoom() {
 
   const [theaterMode, setTheaterMode] = useState(false);
   const [castMode, setCastMode] = useState(false);
+  const [drawerCollapsed, setDrawerCollapsed] = useState(false);
+  const [autoDirector, setAutoDirector] = useState<{ active: boolean; step: string }>({ active: false, step: "" });
+  const directorTimersRef = useRef<number[]>([]);
+
+  function stopAutoDirector() {
+    directorTimersRef.current.forEach((id) => window.clearTimeout(id));
+    directorTimersRef.current = [];
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setAutoDirector({ active: false, step: "" });
+  }
+
+  function speakDirectorLine(line: string) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(line);
+      u.rate = 1.04;
+      u.pitch = 0.88;
+      const voices = window.speechSynthesis.getVoices();
+      const pref =
+        voices.find((v) => /en/i.test(v.lang) && /(david|mark|george|daniel|guy|ryan|male)/i.test(v.name)) ||
+        voices.find((v) => /en/i.test(v.lang));
+      if (pref) u.voice = pref;
+      window.speechSynthesis.speak(u);
+    } catch {
+      // ignore speech block
+    }
+  }
+
+  function startAutoDirector() {
+    if (autoDirector.active) {
+      stopAutoDirector();
+      playSfx("tick");
+      return;
+    }
+    stopAutoDirector();
+    setCastMode(true);
+    playSfx("ai");
+
+    const schedule = (ms: number, fn: () => void) => {
+      const id = window.setTimeout(fn, ms);
+      directorTimersRef.current.push(id);
+    };
+
+    // ACT 1 (0s): Full-Bleed PBR 3D Architectural Arena on Lotus
+    setAutoDirector({ active: true, step: "ACT 1 / 5 // PBR 3D ARCHITECTURAL WAR TABLE" });
+    setSelectedMap("Lotus");
+    
+    setDrawerCollapsed(true);
+    speakDirectorLine("AEGIS-9 online. Loading live GRID telemetry into the PBR 3D Architectural War Table.");
+    schedule(450, () => {
+      const btn3d = Array.from(document.querySelectorAll("button")).find((b) => /3d holo/i.test(b.textContent || ""));
+      if (btn3d && !btn3d.classList.contains("selected")) btn3d.click();
+    });
+
+    // ACT 2 (6.5s): VCT Champions Full-Bleed 3D Players Walkout + Signature Ability Showcase
+    schedule(6500, () => {
+      setDrawerCollapsed(false);
+      
+      setAutoDirector({ active: true, step: "ACT 2 / 5 // CHAMPIONS 3D WALKOUT & ABILITY SHOWCASE" });
+      playSfx("radar");
+      speakDirectorLine("Entering the Champions 3D Walkout Stage with live Agent hot-swapping and ability animations.");
+    });
+    schedule(9200, () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "q" }));
+    });
+    schedule(11200, () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "e" }));
+    });
+
+    // ACT 3 (13.5s): 3D Playbook Execute Engine with A* Pathfinding & Counterfactual Survival
+    schedule(13500, () => {
+      
+      setAutoDirector({ active: true, step: "ACT 3 / 5 // A* PLAYBOOK 3D EXECUTE ENGINE" });
+      playSfx("radar");
+      speakDirectorLine("Launching Playbook Studio. A-star corridor pathfinding and live 3D volumetric counter-strat execution.");
+    });
+    schedule(14600, () => {
+      const btnAuto = Array.from(document.querySelectorAll("button")).find((b) => /auto-build/i.test(b.textContent || ""));
+      btnAuto?.click();
+    });
+    schedule(16200, () => {
+      const btn3dExec = Array.from(document.querySelectorAll("button")).find((b) => /3d execute/i.test(b.textContent || ""));
+      if (btn3dExec && !btn3dExec.classList.contains("selected")) btn3dExec.click();
+    });
+
+    // ACT 4 (21.5s): VCT Map Veto Simulator
+    schedule(21500, () => {
+      
+      setAutoDirector({ active: true, step: "ACT 4 / 5 // VCT MAP VETO SIMULATOR" });
+      playSfx("ban");
+      speakDirectorLine("Simulating VCT championship map veto drafts backed by historical win rates.");
+    });
+
+    // ACT 5 (26s): Zero-Hallucination Engineering Provenance Seal
+    schedule(26000, () => {
+      setProvenanceOpen(true);
+      setAutoDirector({ active: true, step: "ACT 5 / 5 // ZERO-HALLUCINATION SQLITE PROVENANCE SEAL" });
+      playSfx("ai");
+      speakDirectorLine("Every insight is verified against 5,028 kill vectors and 25,675 ability casts at sub-five-millisecond latency. AEGIS-9 showcase complete.");
+    });
+
+    schedule(32000, () => {
+      setProvenanceOpen(false);
+      stopAutoDirector();
+    });
+  }
+
+  useEffect(() => {
+    const onDrawerAndEsc = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "Tab") {
+        e.preventDefault();
+        setDrawerCollapsed((v) => !v);
+        playSfx("tick");
+      } else if (e.key === "Escape" && autoDirector.active) {
+        stopAutoDirector();
+      }
+    };
+    window.addEventListener("keydown", onDrawerAndEsc);
+    return () => window.removeEventListener("keydown", onDrawerAndEsc);
+  }, [autoDirector.active]);
   const [provenanceOpen, setProvenanceOpen] = useState(false);
   const [latencyHistory, setLatencyHistory] = useState<number[]>([385, 142, 11.4, 4.8, 3.2]);
 
@@ -685,6 +810,24 @@ export default function WarRoom() {
             >
               {sfxOn ? "● SFX ON" : "○ SFX OFF"}
             </button>
+            <button
+              aria-pressed={autoDirector.active}
+              className={`aegis-director-btn${autoDirector.active ? " active" : ""}`}
+              onClick={startAutoDirector}
+              title="Run 1-Click Choreographed VCT Broadcast Showcase (Press ESC to stop)"
+              type="button"
+            >
+              {autoDirector.active ? "■ STOP TOUR" : "▶ AUTO-DIRECTOR"}
+            </button>
+            <button
+              aria-pressed={drawerCollapsed}
+              className={`aegis-drawer-btn${drawerCollapsed ? " active" : ""}`}
+              onClick={() => { playSfx("tick"); setDrawerCollapsed((v) => !v); }}
+              title="Expand 3D War Room to Full Width [Hotkey: TAB]"
+              type="button"
+            >
+              {drawerCollapsed ? "SHOW INTEL" : "FULL 3D"}
+            </button>
             <AegisVoiceOrb onExecuteCommand={handleVoiceCommand} />
             <button
               aria-pressed={castMode}
@@ -892,6 +1035,14 @@ export default function WarRoom() {
         </main>
       </div>
     
+      {autoDirector.active && (
+        <div className="aegis-director-banner" role="status">
+          <span className="dir-dot" />
+          <strong>AUTO-DIRECTOR LIVE</strong>
+          <span>{autoDirector.step}</span>
+          <button onClick={stopAutoDirector} type="button">STOP [ESC]</button>
+        </div>
+      )}
       <ProvenanceModal
         latencyHistory={latencyHistory}
         latestLatencyMs={apiLatencyMs}

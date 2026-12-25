@@ -5202,3 +5202,119 @@ body.stratos-3d-active .canvas-wrap,
 .champ-reel-card:hover .champ-reel-bg {
   opacity: 0.82 !important;
 }
+
+/* === DROP 4B: FULL-BLEED 3D WAR ROOM, PLAYBOOK INSPECTOR FIX & AUTO-DIRECTOR === */
+
+/* 1. Fix PLAYBOOK right inspector ("4 WAYPOINT(S)" / "SMOKE ? 2.2s") overlap cleanly */
+.playbook-inspector,
+.playbook-right,
+.playbook-sidebar-right,
+.playbook-studio aside:last-of-type {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+
+.playbook-inspector > *,
+.playbook-right > *,
+.playbook-sidebar-right > *,
+.playbook-studio aside:last-of-type > * {
+  position: relative !important;
+  flex: 0 0 auto !important;
+  min-height: fit-content !important;
+  height: auto !important;
+  margin-top: 0 !important;
+}
+
+/* 2. Full-Width 3D War Room (Collapsible Right Intel Drawer via FULL 3D button or [TAB]) */
+.war-room.drawer-collapsed .intel-sidebar,
+.war-room.drawer-collapsed .right-panel,
+.war-room.drawer-collapsed aside.sidebar-panel,
+.war-room.drawer-collapsed .war-grid > :last-child:not(.tactical-panel) {
+  display: none !important;
+}
+
+.war-room.drawer-collapsed .war-grid,
+.war-room.drawer-collapsed .workspace-grid,
+.war-room.drawer-collapsed .warroom-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+/* 3. AUTO-DIRECTOR & FULL 3D Masthead Buttons */
+.aegis-director-btn,
+.aegis-drawer-btn {
+  padding: 4px 9px;
+  border: 1px solid rgba(16, 185, 129, 0.55);
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.aegis-director-btn.active {
+  background: #ff4655;
+  border-color: #ff4655;
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(255, 70, 85, 0.7);
+}
+
+.aegis-drawer-btn {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.12);
+  color: #7ee0ff;
+}
+
+.aegis-drawer-btn.active {
+  background: #00aeef;
+  color: #040811;
+}
+
+/* 4. Live Auto-Director Broadcast Stage Banner */
+.aegis-director-banner {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border: 1px solid rgba(16, 185, 129, 0.65);
+  background: rgba(4, 9, 19, 0.94);
+  backdrop-filter: blur(14px);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #e2e8f0;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78);
+}
+
+.aegis-director-banner .dir-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 12px #10b981;
+}
+
+.aegis-director-banner strong {
+  color: #34d399;
+  letter-spacing: 0.08em;
+}
+
+.aegis-director-banner button {
+  padding: 2px 7px;
+  border: 1px solid rgba(255, 70, 85, 0.6);
+  background: rgba(255, 70, 85, 0.18);
+  color: #fecdd3;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 800;
+  cursor: pointer;
+}

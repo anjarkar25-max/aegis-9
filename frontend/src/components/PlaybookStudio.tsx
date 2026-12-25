@@ -17,6 +17,7 @@ import {
 import { findAgentAsset } from "@/lib/assets";
 import { exportStageBinderPdf } from "@/lib/pdfExport";
 import { playSfx } from "@/lib/sfx";
+import HoloArena3D from "@/components/HoloArena3D";
 import {
   buildWalkableGridFromImage,
   computeCounterfactualSurvival,
@@ -156,6 +157,7 @@ export default function PlaybookStudio({
   const [showDangerZones, setShowDangerZones] = useState(true);
   const [showVisionCones, setShowVisionCones] = useState(true);
   const [wallFogEnabled, setWallFogEnabled] = useState(true);
+  const [execute3D, setExecute3D] = useState(false);
   const [simTime, setSimTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -1089,6 +1091,15 @@ export default function PlaybookStudio({
               WALL FOG
             </button>
             <button
+              aria-pressed={execute3D}
+              className={`layer-toggle${execute3D ? " selected" : ""}`}
+              onClick={() => { playSfx("radar"); setExecute3D((v) => !v); }}
+              title="Run your A* Playbook Execute live inside the PBR 3D Architectural Arena"
+              type="button"
+            >
+              {execute3D ? "✦ 3D EXECUTE ON" : "✦ 3D EXECUTE"}
+            </button>
+            <button
               className={`layer-toggle${showDangerZones ? " selected" : ""}`}
               onClick={() => setShowDangerZones((v) => !v)}
               type="button"
@@ -1142,7 +1153,21 @@ export default function PlaybookStudio({
           </span>
         </div>
 
-        <div className="canvas-wrap">
+        <div className="canvas-wrap" style={{ position: "relative" }}>
+          {execute3D && (
+            <HoloArena3D
+              activeKillFocus={null}
+              autoCam={false}
+              mapInfo={activeMapInfo}
+              matchupData={null}
+              operatorData={showDangerZones ? operatorData : null}
+              playbookSim={{ time: simTime, tokens, triggers }}
+              playhead={simTime}
+              replay={null}
+              replayTrails={[]}
+              stamps={[]}
+            />
+          )}
           <canvas
             aria-label="5v5 Playbook tactical simulator"
             className="tactical-canvas"
