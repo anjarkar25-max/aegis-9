@@ -3746,3 +3746,943 @@ body.stratos-3d-active .canvas-wrap {
     min-height: 480px;
   }
 }
+
+/* === CHAMPIONS FULL-BLEED PLAYERS STAGE (3D WALKOUT + 1V1 VERSUS + BOTTOM DOCK) === */
+.champ-arena-root {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: calc(100vh - 76px);
+  height: calc(100vh - 76px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  background: #04070f;
+}
+
+.champ-watermark {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: clamp(92px, 13vw, 200px);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: transparent;
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--stage-accent, #00aeef) 24%, transparent);
+  text-shadow: 0 0 60px color-mix(in srgb, var(--stage-accent, #00aeef) 16%, transparent);
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+}
+
+.champ-main-stage {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 315px minmax(0, 1fr) 335px;
+  gap: 12px;
+  padding: 14px 18px 8px;
+  align-items: stretch;
+}
+
+.champ-arena-root.versus-active .champ-main-stage {
+  display: flex;
+  padding: 12px 18px 6px;
+}
+
+/* LEFT FLOATING TELEMETRY WING */
+.champ-wing-left {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, rgba(6, 11, 22, 0.78), rgba(6, 11, 22, 0.48));
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-left: 3px solid var(--stage-accent, #00aeef);
+  backdrop-filter: blur(14px);
+  align-self: center;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.champ-badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.champ-team-chip,
+.champ-role-chip,
+.champ-tier-chip {
+  padding: 3px 7px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(5, 11, 24, 0.85);
+  color: #e0f2fe;
+}
+
+.champ-team-chip {
+  border-color: var(--stage-accent, #00aeef);
+  background: color-mix(in srgb, var(--stage-accent, #00aeef) 20%, #050b18);
+}
+
+.champ-team-chip.challenger {
+  border-color: var(--challenger-accent, #ff4655);
+  background: color-mix(in srgb, var(--challenger-accent, #ff4655) 22%, #050b18);
+}
+
+.champ-player-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.1em;
+  color: #94a3b8;
+}
+
+.champ-hero-title {
+  margin: -4px 0 2px;
+  font-size: clamp(46px, 4.4vw, 66px);
+  line-height: 0.92;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  text-shadow: 0 8px 28px rgba(0, 0, 0, 0.8), 0 0 24px color-mix(in srgb, var(--stage-accent, #00aeef) 32%, transparent);
+}
+
+.champ-mini-label {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  color: #94a3b8;
+  margin-bottom: 5px;
+}
+
+.champ-agent-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.champ-agent-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(6, 11, 22, 0.82);
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+
+.champ-agent-pill img {
+  width: 18px;
+  height: 18px;
+  border-radius: 2px;
+}
+
+.champ-agent-pill:hover,
+.champ-agent-pill.active {
+  border-color: var(--stage-accent, #00aeef);
+  background: color-mix(in srgb, var(--stage-accent, #00aeef) 24%, #06101f);
+  color: #ffffff;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--stage-accent, #00aeef) 38%, transparent);
+  transform: translateY(-1px);
+}
+
+.champ-weapon-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(5, 9, 18, 0.72);
+}
+
+.champ-weapon-card strong {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #f8fafc;
+}
+
+.champ-weapon-img {
+  height: 26px;
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.8));
+}
+
+.champ-kpi-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.champ-kpi-tile {
+  padding: 8px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(5, 9, 18, 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.champ-kpi-tile span {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  color: #94a3b8;
+}
+
+.champ-kpi-tile strong {
+  font-size: 24px;
+  line-height: 1.05;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+/* CENTER FULL-BODY HEAD-TO-BOOTS CHARACTER STAGE */
+.champ-center-showcase {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 0;
+  padding-bottom: 6px;
+}
+
+.champ-rig-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 6px 8px 26px;
+  transition: transform 160ms ease-out;
+}
+
+.champ-character-rig {
+  position: relative;
+  height: 100%;
+  max-height: 540px;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transform-origin: bottom center;
+  will-change: transform, filter;
+}
+
+.champ-fullbody-img {
+  max-height: 100%;
+  max-width: 100%;
+  height: 100%;
+  width: auto;
+  object-fit: contain;
+  object-position: bottom center;
+  filter:
+    drop-shadow(0 22px 30px rgba(0, 0, 0, 0.88))
+    drop-shadow(0 0 26px color-mix(in srgb, var(--stage-accent, #00aeef) 36%, transparent));
+  user-select: none;
+  pointer-events: none;
+}
+
+.champ-ghost-clone {
+  position: absolute;
+  bottom: 0;
+  max-height: 100%;
+  height: 100%;
+  width: auto;
+  object-fit: contain;
+  pointer-events: none;
+  filter: hue-rotate(15deg) brightness(1.8) blur(1px) drop-shadow(0 0 24px var(--stage-accent, #00aeef));
+}
+
+.champ-ghost-clone.ghost-1 {
+  opacity: 0.45;
+  animation: ghostTrailA 920ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.champ-ghost-clone.ghost-2 {
+  opacity: 0.25;
+  animation: ghostTrailB 920ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.champ-ult-aura {
+  position: absolute;
+  inset: 8% 18%;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--stage-accent, #00aeef) 45%, transparent), transparent 68%);
+  filter: blur(22px);
+  animation: ultPulse 900ms ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+.champ-boot-shadow {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  width: 190px;
+  height: 26px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0) 74%);
+  pointer-events: none;
+}
+
+/* AAA Character Motion Choreography */
+.champ-character-rig.anim-idle {
+  animation: champIdle 3.8s ease-in-out infinite;
+}
+.champ-character-rig.anim-entrance {
+  animation: champEntrance 920ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.champ-character-rig.anim-leap {
+  animation: champLeap 1050ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.champ-character-rig.anim-dash {
+  animation: champDash 920ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.champ-character-rig.anim-ult {
+  animation: champUlt 2000ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.champ-character-rig.anim-spin {
+  animation: champSpin 4.4s ease-in-out infinite;
+}
+.champ-boot-shadow.anim-leap {
+  animation: shadowLeap 1050ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes champIdle {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-8px) scale(1.012); }
+}
+@keyframes champEntrance {
+  0% { opacity: 0; transform: translateY(-95px) scale(0.84) rotate(-3deg); filter: brightness(2.2); }
+  56% { opacity: 1; transform: translateY(8px) scaleX(1.06) scaleY(0.93); filter: brightness(1.18); }
+  78% { transform: translateY(-6px) scale(1.01); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: brightness(1); }
+}
+@keyframes champLeap {
+  0% { transform: translateY(0) scale(1); }
+  16% { transform: translateY(10px) scaleX(1.09) scaleY(0.88); }
+  46% { transform: translateY(-88px) scale(1.08) rotate(-5deg); filter: brightness(1.45); }
+  74% { transform: translateY(9px) scaleX(1.07) scaleY(0.91) rotate(2deg); }
+  88% { transform: translateY(-5px) scale(1.01); }
+  100% { transform: translateY(0) scale(1); filter: brightness(1); }
+}
+@keyframes champDash {
+  0% { transform: translateX(0) skewX(0deg) scale(1); }
+  22% { transform: translateX(-78px) translateY(-16px) skewX(14deg) scale(1.06); filter: brightness(1.55); }
+  58% { transform: translateX(52px) translateY(-22px) skewX(-12deg) scale(1.09); filter: brightness(1.4); }
+  84% { transform: translateX(-6px) translateY(4px) skewX(2deg) scale(0.98); }
+  100% { transform: translateX(0) skewX(0deg) scale(1); filter: brightness(1); }
+}
+@keyframes ghostTrailA {
+  0% { transform: translateX(0); opacity: 0; }
+  26% { transform: translateX(56px) skewX(14deg); opacity: 0.55; }
+  62% { transform: translateX(-44px) skewX(-10deg); opacity: 0.35; }
+  100% { transform: translateX(0); opacity: 0; }
+}
+@keyframes ghostTrailB {
+  0% { transform: translateX(0); opacity: 0; }
+  32% { transform: translateX(96px) skewX(18deg); opacity: 0.32; }
+  68% { transform: translateX(-78px) skewX(-14deg); opacity: 0.2; }
+  100% { transform: translateX(0); opacity: 0; }
+}
+@keyframes champUlt {
+  0% { transform: translateY(0) scale(1); filter: brightness(1); }
+  22% { transform: translateY(-28px) scale(1.09); filter: brightness(1.65) drop-shadow(0 0 38px var(--stage-accent, #00aeef)); }
+  65% { transform: translateY(-34px) scale(1.11) rotateY(12deg); filter: brightness(1.5) drop-shadow(0 0 46px var(--stage-secondary, #e0f2fe)); }
+  100% { transform: translateY(0) scale(1); filter: brightness(1); }
+}
+@keyframes champSpin {
+  0%, 100% { transform: rotateY(-28deg) translateY(-4px) scale(1.02); }
+  50% { transform: rotateY(28deg) translateY(-12px) scale(1.06); }
+}
+@keyframes shadowLeap {
+  0%, 100% { transform: translateX(-50%) scale(1); opacity: 0.9; }
+  46% { transform: translateX(-50%) scale(0.48); opacity: 0.3; }
+  74% { transform: translateX(-50%) scale(1.26); opacity: 1; }
+}
+@keyframes ultPulse {
+  from { transform: scale(0.92); opacity: 0.55; }
+  to { transform: scale(1.16); opacity: 0.95; }
+}
+
+/* Floating Ability Action Dock */
+.champ-ability-dock {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: rgba(5, 10, 20, 0.84);
+  backdrop-filter: blur(12px);
+}
+
+.champ-ab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(8, 15, 29, 0.9);
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.champ-ab-btn kbd {
+  padding: 1px 5px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #7ee0ff;
+  font-size: 8.5px;
+}
+
+.champ-ab-btn.ult kbd {
+  background: rgba(251, 191, 36, 0.18);
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+}
+
+.champ-ab-btn:hover,
+.champ-ab-btn.active {
+  border-color: var(--stage-accent, #00aeef);
+  background: color-mix(in srgb, var(--stage-accent, #00aeef) 25%, #071224);
+  color: #ffffff;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--stage-accent, #00aeef) 42%, transparent);
+}
+
+/* RIGHT FLOATING INTEL WING (WIDE 16:9 REELS + MORPHING RADAR) */
+.champ-wing-right {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: linear-gradient(225deg, rgba(6, 11, 22, 0.8), rgba(6, 11, 22, 0.5));
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-right: 3px solid var(--stage-accent, #00aeef);
+  backdrop-filter: blur(14px);
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.champ-tab-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.champ-tab-btn {
+  padding: 7px 6px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(6, 11, 22, 0.8);
+  color: #94a3b8;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  cursor: pointer;
+}
+
+.champ-tab-btn.active {
+  border-color: var(--stage-accent, #00aeef);
+  background: color-mix(in srgb, var(--stage-accent, #00aeef) 22%, #06101f);
+  color: #f8fafc;
+}
+
+.champ-reels-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+
+.champ-reel-card {
+  position: relative;
+  width: 100%;
+  min-height: 112px;
+  padding: 10px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: #070d1a;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.champ-reel-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--stage-accent, #00aeef);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 18px color-mix(in srgb, var(--stage-accent, #00aeef) 30%, transparent);
+}
+
+.champ-reel-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.45;
+  transition: transform 260ms ease, opacity 200ms ease;
+}
+
+.champ-reel-card:hover .champ-reel-bg {
+  transform: scale(1.06);
+  opacity: 0.65;
+}
+
+.champ-reel-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(4, 7, 15, 0.35) 0%, rgba(4, 7, 15, 0.92) 100%);
+}
+
+.champ-reel-top,
+.champ-reel-bottom {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.champ-reel-badge {
+  padding: 2px 7px;
+  background: rgba(251, 191, 36, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.72);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 800;
+}
+
+.champ-reel-op {
+  padding: 2px 6px;
+  background: rgba(255, 70, 85, 0.22);
+  border: 1px solid rgba(255, 70, 85, 0.72);
+  color: #fecdd3;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 800;
+}
+
+.champ-reel-bottom strong {
+  display: block;
+  font-size: 13px;
+  color: #ffffff;
+  letter-spacing: 0.05em;
+}
+
+.champ-reel-bottom span {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  color: #cbd5e1;
+}
+
+.champ-reel-play {
+  padding: 4px 8px;
+  border: 1px solid var(--stage-accent, #00aeef);
+  background: rgba(4, 10, 22, 0.88);
+  color: #7ee0ff !important;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.champ-empty-reels {
+  padding: 22px 12px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.champ-radar-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.champ-radar-svg {
+  width: 100%;
+  max-height: 235px;
+  display: block;
+  margin: 0 auto;
+}
+
+.champ-axis-bars {
+  display: grid;
+  gap: 6px;
+}
+
+.champ-axis-row {
+  display: grid;
+  grid-template-columns: 106px 1fr 28px;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  color: #cbd5e1;
+}
+
+.champ-axis-track {
+  height: 6px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.champ-axis-track > div {
+  height: 100%;
+  background: linear-gradient(90deg, var(--stage-accent, #00aeef), #34d399);
+  transition: width 320ms ease;
+}
+
+/* GRAND FINALS 1V1 VERSUS FACE-OFF STAGE */
+.champ-versus-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
+.champ-vs-fighter {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.champ-vs-nameplate {
+  padding: 4px 10px;
+  border-left: 3px solid var(--stage-accent, #00aeef);
+  background: rgba(5, 10, 20, 0.65);
+  backdrop-filter: blur(8px);
+  width: fit-content;
+}
+
+.champ-vs-nameplate.right {
+  margin-left: auto;
+  border-left: none;
+  border-right: 3px solid var(--challenger-accent, #ff4655);
+  text-align: right;
+}
+
+.champ-vs-nameplate h2 {
+  margin: 2px 0 0;
+  font-size: 32px;
+  line-height: 0.96;
+  color: #ffffff;
+}
+
+.champ-vs-nameplate small {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: #cbd5e1;
+}
+
+.champ-vs-figure-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 18px;
+}
+
+.champ-vs-figure-wrap.mirrored img {
+  transform: scaleX(-1);
+}
+
+.champ-vs-center {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  background: rgba(5, 9, 18, 0.84);
+  backdrop-filter: blur(14px);
+  align-self: center;
+}
+
+.champ-vs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.champ-vs-badge {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #fde68a;
+}
+
+.champ-exit-vs-btn {
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 70, 85, 0.6);
+  background: rgba(255, 70, 85, 0.18);
+  color: #fecdd3;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.champ-vs-bars {
+  display: grid;
+  gap: 7px;
+}
+
+.champ-vs-nums {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: #94a3b8;
+  margin-bottom: 3px;
+}
+
+.champ-vs-nums strong.win-a { color: var(--stage-accent, #00aeef); }
+.champ-vs-nums strong.win-b { color: var(--challenger-accent, #ff4655); }
+
+.champ-vs-tug {
+  display: flex;
+  height: 7px;
+  gap: 2px;
+}
+
+.champ-vs-tug .tug-a {
+  background: var(--stage-accent, #00aeef);
+  transition: width 280ms ease;
+}
+
+.champ-vs-tug .tug-b {
+  background: var(--challenger-accent, #ff4655);
+  transition: width 280ms ease;
+}
+
+.champ-vs-radar-wrap {
+  max-height: 175px;
+  overflow: hidden;
+}
+
+.champ-vs-verdict {
+  text-align: center;
+  padding: 6px;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.12);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+/* VALORANT-STYLE BOTTOM HORIZONTAL ROSTER DOCK */
+.champ-roster-dock {
+  position: relative;
+  z-index: 5;
+  border-top: 1px solid rgba(56, 189, 248, 0.25);
+  background: rgba(5, 9, 18, 0.9);
+  backdrop-filter: blur(14px);
+  padding: 7px 14px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.champ-dock-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.champ-dock-teams {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.champ-team-filter {
+  padding: 3px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(10, 17, 32, 0.8);
+  color: #94a3b8;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.champ-team-filter.active {
+  border-color: var(--stage-accent, #00aeef);
+  background: color-mix(in srgb, var(--stage-accent, #00aeef) 24%, #06101f);
+  color: #ffffff;
+}
+
+.champ-dock-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.champ-dock-search {
+  width: 210px;
+  padding: 4px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: #040812;
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+}
+
+.champ-dock-hint {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  color: #64748b;
+}
+
+.champ-dock-strip {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.champ-roster-tile {
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 158px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-bottom: 2px solid transparent;
+  background: rgba(10, 16, 30, 0.85);
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.champ-roster-tile:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  transform: translateY(-2px);
+}
+
+.champ-roster-tile.active {
+  border-color: var(--stage-accent, #00aeef);
+  border-bottom: 2px solid var(--stage-accent, #00aeef);
+  background: color-mix(in srgb, var(--stage-accent, #00aeef) 18%, #071122);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--stage-accent, #00aeef) 30%, transparent);
+}
+
+.champ-roster-tile.challenger {
+  border-color: var(--challenger-accent, #ff4655);
+  border-bottom: 2px solid var(--challenger-accent, #ff4655);
+}
+
+.champ-tile-avatar {
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: #040812;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.champ-tile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.champ-tile-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.champ-tile-meta strong {
+  display: block;
+  font-size: 11.5px;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.champ-tile-meta span {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.champ-tile-vs {
+  padding: 2px 5px;
+  border: 1px solid rgba(255, 70, 85, 0.55);
+  background: rgba(255, 70, 85, 0.14);
+  color: #fda4af;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.champ-tile-vs.active,
+.champ-tile-vs:hover {
+  background: #ff4655;
+  color: #ffffff;
+}
+
+@media (max-width: 1180px) {
+  .champ-main-stage {
+    grid-template-columns: 270px minmax(0, 1fr) 280px;
+  }
+}

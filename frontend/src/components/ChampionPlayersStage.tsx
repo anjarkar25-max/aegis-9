@@ -1,0 +1,901 @@
+"use client";
+/* eslint-disable @next/next/no-img-element */
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { MapInfo, RiotAssetBundle } from "@/lib/api";
+import { findAgentAsset } from "@/lib/assets";
+import { playSfx } from "@/lib/sfx";
+import { resolveTeamAtmosphere } from "@/lib/teamTheme";
+import Stage3DBackdrop from "@/components/Stage3DBackdrop";
+
+export interface ChampionHighlight {
+  id: string;
+  mapName: string;
+  roundNumber: number;
+  seriesId: string;
+  gameId: string;
+  killsInRound: number;
+  sniperKills: number;
+  label: string;
+  raw: unknown;
+}
+
+export interface ChampionPlayer {
+  player: string;
+  team: string;
+  primaryAgent: string;
+  agents: string[];
+  primaryWeapon: string;
+  rounds: number;
+  mapsPlayed: number;
+  kills: number;
+  deaths: number;
+  kd: number;
+  openingKills: number;
+  sniperKills: number;
+  radar: {
+    fragging: number;
+    sniper: number;
+    opening: number;
+    utility: number;
+    survival: number;
+  };
+  highlights: ChampionHighlight[];
+  raw: unknown;
+}
+
+interface ChampionPlayersStageProps {
+  players: ChampionPlayer[];
+  loading: boolean;
+  riotAssets: RiotAssetBundle | null;
+  maps: MapInfo[];
+  onLaunchHighlight?: (hl: ChampionHighlight, player: ChampionPlayer) => void;
+}
+
+type AbilityAction = "entrance" | "idle" | "leap" | "dash" | "ult" | "spin";
+
+interface AgentKitTheme {
+  glow: string;
+  secondary: string;
+  role: string;
+  qLabel: string;
+  eLabel: string;
+  xLabel: string;
+}
+
+function getAgentKitTheme(agentName: string): AgentKitTheme {
+  const n = agentName.toLowerCase();
+  if (/jett/.test(n)) {
+    return { glow: "#00D8FF", secondary: "#E0F2FE", role: "DUELIST", qLabel: "UPDRAFT", eLabel: "TAILWIND", xLabel: "BLADE STORM" };
+  }
+  if (/neon/.test(n)) {
+    return { glow: "#00B4FF", secondary: "#FACC15", role: "DUELIST", qLabel: "RELAY LEAP", eLabel: "HIGH GEAR", xLabel: "OVERDRIVE" };
+  }
+  if (/raze/.test(n)) {
+    return { glow: "#F97316", secondary: "#FDE047", role: "DUELIST", qLabel: "BLAST PACK", eLabel: "SAT-DASH", xLabel: "SHOWSTOPPER" };
+  }
+  if (/yoru|iso|reyna|waylay/.test(n)) {
+    return { glow: "#818CF8", secondary: "#38BDF8", role: "DUELIST", qLabel: "BLINDSIDE", eLabel: "DIM-DRIFT", xLabel: "RIFT OVERDRIVE" };
+  }
+  if (/omen|clove|astra/.test(n)) {
+    return { glow: "#A855F7", secondary: "#38BDF8", role: "CONTROLLER", qLabel: "SHROUD STEP", eLabel: "DARK COVER", xLabel: "SHADOW REALM" };
+  }
+  if (/viper|harbor|brimstone/.test(n)) {
+    return { glow: "#10B981", secondary: "#6EE7B7", role: "CONTROLLER", qLabel: "TOXIC SURGE", eLabel: "SMOKE SCREEN", xLabel: "VIPER'S PIT" };
+  }
+  if (/sova|fade|breach|skye|gekko|kayo|kay\/o|tejo/.test(n)) {
+    return { glow: "#0EA5E9", secondary: "#FBBF24", role: "INITIATOR", qLabel: "SHOCK LEAP", eLabel: "SONAR SURGE", xLabel: "HUNTER'S FURY" };
+  }
+  return { glow: "#F43F5E", secondary: "#38BDF8", role: "SENTINEL", qLabel: "LOCK JUMP", eLabel: "SITE SHIFT", xLabel: "LOCKDOWN" };
+}
+
+function computeTierBadge(p: ChampionPlayer): { tier: string; title: string; color: string } {
+  const avg = (p.radar.fragging + p.radar.sniper + p.radar.opening + p.radar.utility + p.radar.survival) / 5;
+  if (p.kd >= 1.2 || avg >= 76) return { tier: "S+", title: "HYPER-CARRY", color: "#FBBF24" };
+  if (p.kd >= 1.05 || avg >= 64) return { tier: "S", title: "FRANCHISE STAR", color: "#00D8FF" };
+  if (p.kd >= 0.94 || avg >= 52) return { tier: "A+", title: "IMPACT CORE", color: "#34D399" };
+  return { tier: "A", title: "TACTICAL ANCHOR", color: "#94A3B8" };
+}
+
+function radarPolygonPoints(
+  radar: ChampionPlayer["radar"],
+  cx: number,
+  cy: number,
+  maxR: number,
+): string {
+  const vals = [radar.fragging, radar.sniper, radar.opening, radar.utility, radar.survival];
+  return vals
+    .map((val, idx) => {
+      const ang = -Math.PI / 2 + (idx * Math.PI * 2) / 5;
+      const r = (Math.max(8, Math.min(100, val)) / 100) * maxR;
+      return `${(cx + Math.cos(ang) * r).toFixed(1)},${(cy + Math.sin(ang) * r).toFixed(1)}`;
+    })
+    .join(" ");
+}
+
+function MorphingRadar({
+  primary,
+  challenger,
+  accentHex,
+  challengerHex = "#FF4655",
+  compact = false,
+}: {
+  primary: ChampionPlayer;
+  challenger: ChampionPlayer | null;
+  accentHex: string;
+  challengerHex?: string;
+  compact?: boolean;
+}) {
+  const cx = 135;
+  const cy = 124;
+  const maxR = compact ? 74 : 84;
+  const rings = [0.25, 0.5, 0.75, 1];
+  const labels = ["FRAGGING", "SNIPER", "OPENING", "UTILITY", "SURVIVAL"];
+  const [morph, setMorph] = useState(primary.radar);
+  const curRef = useRef(primary.radar);
+
+  useEffect(() => {
+    const from = { ...curRef.current };
+    const to = primary.radar;
+    const start = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / 340);
+      const ease = 1 - Math.pow(1 - t, 3);
+      const next = {
+        fragging: from.fragging + (to.fragging - from.fragging) * ease,
+        sniper: from.sniper + (to.sniper - from.sniper) * ease,
+        opening: from.opening + (to.opening - from.opening) * ease,
+        utility: from.utility + (to.utility - from.utility) * ease,
+        survival: from.survival + (to.survival - from.survival) * ease,
+      };
+      curRef.current = next;
+      setMorph(next);
+      if (t < 1) raf = window.requestAnimationFrame(step);
+    };
+    raf = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(raf);
+  }, [primary.player, primary.radar]);
+
+  return (
+    <svg className="champ-radar-svg" viewBox="0 0 270 248">
+      {rings.map((ring) => (
+        <polygon
+          fill="none"
+          key={ring}
+          points={Array.from({ length: 5 }, (_, i) => {
+            const ang = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+            return `${(cx + Math.cos(ang) * maxR * ring).toFixed(1)},${(cy + Math.sin(ang) * maxR * ring).toFixed(1)}`;
+          }).join(" ")}
+          stroke="rgba(148, 163, 184, 0.18)"
+          strokeWidth="1"
+        />
+      ))}
+      {labels.map((label, i) => {
+        const ang = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+        const lx = cx + Math.cos(ang) * (maxR + 18);
+        const ly = cy + Math.sin(ang) * (maxR + 16);
+        return (
+          <g key={label}>
+            <line
+              stroke="rgba(148, 163, 184, 0.16)"
+              x1={cx}
+              x2={cx + Math.cos(ang) * maxR}
+              y1={cy}
+              y2={cy + Math.sin(ang) * maxR}
+            />
+            <text
+              fill="#94a3b8"
+              fontFamily="var(--font-mono)"
+              fontSize="8.5"
+              fontWeight="700"
+              textAnchor="middle"
+              x={lx}
+              y={ly + 3}
+            >
+              {label}
+            </text>
+          </g>
+        );
+      })}
+      {challenger && (
+        <polygon
+          fill={`${challengerHex}2a`}
+          points={radarPolygonPoints(challenger.radar, cx, cy, maxR)}
+          stroke={challengerHex}
+          strokeWidth="2"
+        />
+      )}
+      <polygon
+        fill={`${accentHex}38`}
+        points={radarPolygonPoints(morph, cx, cy, maxR)}
+        stroke={accentHex}
+        strokeWidth="2.4"
+      />
+    </svg>
+  );
+}
+
+function useAnimatedMetrics(player: ChampionPlayer | null) {
+  const [anim, setAnim] = useState({ kd: 0, kills: 0, fk: 0, op: 0 });
+  const targetKd = player?.kd ?? 0;
+  const targetKills = player?.kills ?? 0;
+  const targetFk = player?.openingKills ?? 0;
+  const targetOp = player?.sniperKills ?? 0;
+  const key = player?.player ?? "";
+
+  useEffect(() => {
+    const start = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / 420);
+      const ease = 1 - Math.pow(1 - t, 3);
+      setAnim({
+        kd: targetKd * ease,
+        kills: Math.round(targetKills * ease),
+        fk: Math.round(targetFk * ease),
+        op: Math.round(targetOp * ease),
+      });
+      if (t < 1) raf = window.requestAnimationFrame(step);
+    };
+    raf = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(raf);
+  }, [key, targetKd, targetKills, targetFk, targetOp]);
+
+  return anim;
+}
+
+export default function ChampionPlayersStage({
+  players,
+  loading,
+  riotAssets,
+  maps,
+  onLaunchHighlight,
+}: ChampionPlayersStageProps) {
+  const [selectedName, setSelectedName] = useState<string>("");
+  const [challengerName, setChallengerName] = useState<string>("");
+  const [teamFilter, setTeamFilter] = useState<string>("ALL");
+  const [search, setSearch] = useState<string>("");
+  const [intelTab, setIntelTab] = useState<"reels" | "radar">("reels");
+  const [agentOverride, setAgentOverride] = useState<{ player: string; agent: string } | null>(null);
+  const [actionState, setActionState] = useState<{ key: string; kind: AbilityAction; nonce: number }>({
+    key: "",
+    kind: "entrance",
+    nonce: 0,
+  });
+  const [burstToken, setBurstToken] = useState<number>(1);
+  const [mouseNorm, setMouseNorm] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  const teams = useMemo(() => {
+    const unique = Array.from(new Set(players.map((p) => p.team).filter(Boolean))).sort();
+    return ["ALL", ...unique];
+  }, [players]);
+
+  const filteredRoster = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return players.filter((p) => {
+      if (teamFilter !== "ALL" && p.team !== teamFilter) return false;
+      if (!q) return true;
+      return (
+        p.player.toLowerCase().includes(q) ||
+        p.team.toLowerCase().includes(q) ||
+        p.primaryAgent.toLowerCase().includes(q) ||
+        p.agents.some((a) => a.toLowerCase().includes(q))
+      );
+    });
+  }, [players, teamFilter, search]);
+
+  const primary = useMemo(() => {
+    const hit = players.find((p) => p.player === selectedName);
+    return hit ?? filteredRoster[0] ?? players[0] ?? null;
+  }, [players, filteredRoster, selectedName]);
+
+  const challenger = useMemo(() => {
+    if (!challengerName || !primary || challengerName === primary.player) return null;
+    return players.find((p) => p.player === challengerName) ?? null;
+  }, [players, challengerName, primary]);
+
+  const activeAgentName =
+    primary && agentOverride && agentOverride.player === primary.player
+      ? agentOverride.agent
+      : primary?.primaryAgent || "Jett";
+
+  const stageKey = `${primary?.player ?? "none"}-${activeAgentName}`;
+  const effectiveAction: AbilityAction = actionState.key === stageKey ? actionState.kind : "entrance";
+
+  const primaryAgentAsset = useMemo(
+    () => (riotAssets ? findAgentAsset(riotAssets, activeAgentName) : null),
+    [riotAssets, activeAgentName],
+  );
+  const challengerAgentAsset = useMemo(
+    () => (challenger && riotAssets ? findAgentAsset(riotAssets, challenger.primaryAgent) : null),
+    [challenger, riotAssets],
+  );
+
+  const weaponAsset = useMemo(() => {
+    if (!riotAssets || !primary?.primaryWeapon) return null;
+    const wLow = primary.primaryWeapon.toLowerCase();
+    return riotAssets.weapons.find((w) => w.name.toLowerCase() === wLow) ?? null;
+  }, [riotAssets, primary]);
+
+  const teamTheme = resolveTeamAtmosphere(primary?.team);
+  const challengerTheme = resolveTeamAtmosphere(challenger?.team);
+  const kitTheme = getAgentKitTheme(activeAgentName);
+  const tier = primary ? computeTierBadge(primary) : null;
+  const kpiAnim = useAnimatedMetrics(primary);
+
+  // Use Agent elemental glow when hot-swapped, otherwise fuse with franchise accent
+  const stageAccent = agentOverride && agentOverride.player === primary?.player ? kitTheme.glow : teamTheme.accent;
+
+  // Auto-settle entrance / leap / dash / ult animations back to living combat idle
+  useEffect(() => {
+    if (effectiveAction === "idle" || effectiveAction === "spin") return;
+    const ms = effectiveAction === "ult" ? 2100 : effectiveAction === "dash" ? 950 : 1100;
+    const id = window.setTimeout(() => {
+      setActionState((prev) => ({ key: stageKey, kind: "idle", nonce: prev.nonce }));
+    }, ms);
+    return () => window.clearTimeout(id);
+  }, [effectiveAction, stageKey, actionState.nonce]);
+
+  // Keyboard shortcuts: Left/Right arrows cycle roster, Q/E/X/R trigger live Agent abilities
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+
+      if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && filteredRoster.length > 1 && primary) {
+        e.preventDefault();
+        const idx = filteredRoster.findIndex((p) => p.player === primary.player);
+        const delta = e.key === "ArrowRight" ? 1 : -1;
+        const nextIdx = (idx + delta + filteredRoster.length) % filteredRoster.length;
+        const nextP = filteredRoster[nextIdx];
+        setSelectedName(nextP.player);
+        setBurstToken((b) => b + 1);
+        playSfx("radar");
+      } else if (e.key.toLowerCase() === "q") {
+        setActionState((prev) => ({ key: stageKey, kind: "leap", nonce: prev.nonce + 1 }));
+        setBurstToken((b) => b + 1);
+        playSfx("sonar");
+      } else if (e.key.toLowerCase() === "e") {
+        setActionState((prev) => ({ key: stageKey, kind: "dash", nonce: prev.nonce + 1 }));
+        setBurstToken((b) => b + 1);
+        playSfx("smoke");
+      } else if (e.key.toLowerCase() === "x") {
+        setActionState((prev) => ({ key: stageKey, kind: "ult", nonce: prev.nonce + 1 }));
+        setBurstToken((b) => b + 1);
+        playSfx("ai");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [filteredRoster, primary, stageKey]);
+
+  function triggerAbility(kind: AbilityAction) {
+    if (kind === "spin" && effectiveAction === "spin") {
+      setActionState((prev) => ({ key: stageKey, kind: "idle", nonce: prev.nonce + 1 }));
+      playSfx("tick");
+      return;
+    }
+    setActionState((prev) => ({ key: stageKey, kind, nonce: prev.nonce + 1 }));
+    setBurstToken((b) => b + 1);
+    playSfx(kind === "leap" ? "sonar" : kind === "dash" ? "smoke" : kind === "ult" ? "ai" : "radar");
+  }
+
+  function findMapSplash(mapName: string): string | null {
+    const low = mapName.toLowerCase();
+    const mapObj = maps.find((m) => m.name.toLowerCase() === low);
+    if (mapObj?.splash_url) return mapObj.splash_url;
+    const assetMap = riotAssets?.maps.find((m) => m.name.toLowerCase() === low);
+    return assetMap?.splash ?? mapObj?.display_image_url ?? null;
+  }
+
+  if (loading && players.length === 0) {
+    return (
+      <section className="champ-arena-root" style={{ alignItems: "center", justifyContent: "center" }}>
+        <div className="eyebrow" style={{ color: "#7ee0ff", fontSize: 12 }}>
+          INITIALIZING VCT CHAMPIONS 3D WALKOUT STAGE...
+        </div>
+      </section>
+    );
+  }
+
+  if (!primary) {
+    return (
+      <section className="champ-arena-root" style={{ alignItems: "center", justifyContent: "center" }}>
+        <div className="eyebrow">NO PLAYER TELEMETRY AVAILABLE</div>
+      </section>
+    );
+  }
+
+  const primaryPortrait =
+    primaryAgentAsset?.full_portrait || primaryAgentAsset?.bust_portrait || primaryAgentAsset?.display_icon || "";
+  const challengerPortrait =
+    challengerAgentAsset?.full_portrait || challengerAgentAsset?.bust_portrait || challengerAgentAsset?.display_icon || "";
+
+  const versusBars = challenger
+    ? [
+        { label: "K/D RATIO", a: primary.kd, b: challenger.kd, fmt: (v: number) => v.toFixed(2) },
+        { label: "TOTAL KILLS", a: primary.kills, b: challenger.kills, fmt: (v: number) => String(v) },
+        { label: "OPENING KILLS", a: primary.openingKills, b: challenger.openingKills, fmt: (v: number) => String(v) },
+        { label: "OP / SNIPER", a: primary.sniperKills, b: challenger.sniperKills, fmt: (v: number) => String(v) },
+        { label: "SURVIVAL SCORE", a: primary.radar.survival, b: challenger.radar.survival, fmt: (v: number) => `${Math.round(v)}` },
+      ]
+    : [];
+
+  const aWins = versusBars.filter((row) => row.a > row.b).length;
+  const bWins = versusBars.filter((row) => row.b > row.a).length;
+
+  return (
+    <section
+      aria-label="VCT Champions 3D Player Walkout Stage"
+      className={`champ-arena-root${challenger ? " versus-active" : ""}${effectiveAction === "ult" ? " ult-overdrive" : ""}`}
+      onMouseLeave={() => setMouseNorm({ x: 0, y: 0 })}
+      onMouseMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        const nx = (e.clientX - r.left) / Math.max(1, r.width) - 0.5;
+        const ny = (e.clientY - r.top) / Math.max(1, r.height) - 0.5;
+        setMouseNorm({ x: nx * 2, y: ny * 2 });
+      }}
+      style={
+        {
+          "--stage-accent": stageAccent,
+          "--stage-secondary": kitTheme.secondary,
+          "--challenger-accent": challengerTheme.accent === stageAccent ? "#FF4655" : challengerTheme.accent,
+        } as React.CSSProperties
+      }
+    >
+      {/* 1. True WebGL 3D VCT Championship Stage Backdrop */}
+      <Stage3DBackdrop
+        accentHex={stageAccent}
+        burstToken={burstToken}
+        challengerHex={challengerTheme.accent === stageAccent ? "#FF4655" : challengerTheme.accent}
+        mouseNorm={mouseNorm}
+        secondaryHex={kitTheme.secondary}
+        ultActive={effectiveAction === "ult"}
+        versusMode={Boolean(challenger)}
+      />
+
+      {/* 2. Colossal Backlit Architectural Watermark */}
+      <div aria-hidden="true" className="champ-watermark">
+        {challenger ? `${primary.player} VS ${challenger.player}` : primary.player}
+      </div>
+
+      {/* 3. Main Full-Bleed Theater Stage */}
+      <div className="champ-main-stage">
+        {!challenger ? (
+          <>
+            {/* LEFT FLOATING BROADCAST TELEMETRY WING */}
+            <aside className="champ-wing-left">
+              <div className="champ-badges-row">
+                <span className="champ-team-chip">{primary.team.toUpperCase()}</span>
+                <span className="champ-role-chip">{primaryAgentAsset?.role?.toUpperCase() || kitTheme.role}</span>
+                {tier && (
+                  <span className="champ-tier-chip" style={{ borderColor: tier.color, color: tier.color }}>
+                    {tier.tier} &middot; {tier.title}
+                  </span>
+                )}
+              </div>
+
+              <div className="champ-player-eyebrow">
+                {primary.rounds} ROUNDS &middot; {primary.mapsPlayed} MAPS INDEXED &middot; VERIFIED GRID SQLITE
+              </div>
+              <h1 className="champ-hero-title">{primary.player.toUpperCase()}</h1>
+
+              {/* Live Interactive Agent Pool Hot-Swap */}
+              <div className="champ-section-block">
+                <div className="champ-mini-label">
+                  AGENT POOL <span style={{ color: "var(--stage-accent)" }}>// CLICK TO HOT-SWAP ON STAGE</span>
+                </div>
+                <div className="champ-agent-pool">
+                  {(primary.agents.length > 0 ? primary.agents : [primary.primaryAgent]).slice(0, 5).map((ag) => {
+                    const asset = riotAssets ? findAgentAsset(riotAssets, ag) : null;
+                    const isOnStage = ag.toLowerCase() === activeAgentName.toLowerCase();
+                    return (
+                      <button
+                        className={`champ-agent-pill${isOnStage ? " active" : ""}`}
+                        key={ag}
+                        onClick={() => {
+                          setAgentOverride({ player: primary.player, agent: ag });
+                          setActionState((prev) => ({
+                            key: `${primary.player}-${ag}`,
+                            kind: "entrance",
+                            nonce: prev.nonce + 1,
+                          }));
+                          setBurstToken((b) => b + 1);
+                          playSfx("radar");
+                        }}
+                        type="button"
+                      >
+                        {asset?.display_icon && <img alt={ag} src={asset.display_icon} />}
+                        <span>{ag.toUpperCase()}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Signature Weapon Card */}
+              <div className="champ-weapon-card">
+                <div>
+                  <div className="champ-mini-label">SIGNATURE WEAPON</div>
+                  <strong>{(primary.primaryWeapon || "VANDAL").toUpperCase()}</strong>
+                </div>
+                {weaponAsset?.display_icon && (
+                  <img alt={primary.primaryWeapon} className="champ-weapon-img" src={weaponAsset.display_icon} />
+                )}
+              </div>
+
+              {/* 4 Animated Count-Up Broadcast KPI Counters */}
+              <div className="champ-kpi-grid">
+                <div className="champ-kpi-tile">
+                  <span>K/D RATIO</span>
+                  <strong style={{ color: "var(--stage-accent)" }}>{kpiAnim.kd.toFixed(2)}</strong>
+                </div>
+                <div className="champ-kpi-tile">
+                  <span>TOTAL KILLS</span>
+                  <strong>{kpiAnim.kills}</strong>
+                </div>
+                <div className="champ-kpi-tile">
+                  <span>OPENING KILLS</span>
+                  <strong style={{ color: "#fbbf24" }}>{kpiAnim.fk}</strong>
+                </div>
+                <div className="champ-kpi-tile">
+                  <span>OP / SNIPER</span>
+                  <strong style={{ color: "#ff707d" }}>{kpiAnim.op}</strong>
+                </div>
+              </div>
+            </aside>
+
+            {/* CENTER FULL-BODY HEAD-TO-BOOTS INTERACTIVE AGENT SHOWCASE */}
+            <div className="champ-center-showcase">
+              <div
+                className="champ-rig-stage"
+                style={{
+                  transform: `perspective(1100px) rotateX(${(-mouseNorm.y * 4).toFixed(1)}deg) rotateY(${(mouseNorm.x * 7).toFixed(1)}deg)`,
+                }}
+              >
+                <div
+                  className={`champ-character-rig anim-${effectiveAction}`}
+                  key={`${stageKey}-${effectiveAction}-${actionState.nonce}`}
+                >
+                  {/* Chromatic Afterimage Ghost Clones during Dash/Tailwind! */}
+                  {effectiveAction === "dash" && primaryPortrait && (
+                    <>
+                      <img alt="" aria-hidden="true" className="champ-ghost-clone ghost-1" src={primaryPortrait} />
+                      <img alt="" aria-hidden="true" className="champ-ghost-clone ghost-2" src={primaryPortrait} />
+                    </>
+                  )}
+                  {/* Radiant Ultimate Aura Burst during Ult! */}
+                  {effectiveAction === "ult" && <div aria-hidden="true" className="champ-ult-aura" />}
+
+                  {primaryPortrait ? (
+                    <img
+                      alt={`${primary.player} as ${activeAgentName}`}
+                      className="champ-fullbody-img"
+                      src={primaryPortrait}
+                    />
+                  ) : (
+                    <div className="champ-no-art">{activeAgentName.toUpperCase()}</div>
+                  )}
+                </div>
+
+                {/* Grounded Cast Boot Shadow */}
+                <div className={`champ-boot-shadow anim-${effectiveAction}`} />
+              </div>
+
+              {/* Signature Agent Ability Action Dock (Q / E / X / R) */}
+              <div className="champ-ability-dock">
+                <button
+                  className={`champ-ab-btn${effectiveAction === "leap" ? " active" : ""}`}
+                  onClick={() => triggerAbility("leap")}
+                  title="Keyboard shortcut: Q"
+                  type="button"
+                >
+                  <kbd>Q</kbd>
+                  <span>{kitTheme.qLabel}</span>
+                </button>
+                <button
+                  className={`champ-ab-btn${effectiveAction === "dash" ? " active" : ""}`}
+                  onClick={() => triggerAbility("dash")}
+                  title="Keyboard shortcut: E"
+                  type="button"
+                >
+                  <kbd>E</kbd>
+                  <span>{kitTheme.eLabel}</span>
+                </button>
+                <button
+                  className={`champ-ab-btn ult${effectiveAction === "ult" ? " active" : ""}`}
+                  onClick={() => triggerAbility("ult")}
+                  title="Keyboard shortcut: X"
+                  type="button"
+                >
+                  <kbd>X</kbd>
+                  <span>{kitTheme.xLabel}</span>
+                </button>
+                <button
+                  className={`champ-ab-btn${effectiveAction === "spin" ? " active" : ""}`}
+                  onClick={() => triggerAbility("spin")}
+                  title="Toggle 3D stage turntable"
+                  type="button"
+                >
+                  <kbd>3D</kbd>
+                  <span>INSPECT</span>
+                </button>
+              </div>
+            </div>
+
+            {/* RIGHT FLOATING INTEL WING (2-TAB CLEAN SWITCHER: WIDE 16:9 REELS & MORPHING RADAR) */}
+            <aside className="champ-wing-right">
+              <div className="champ-tab-bar">
+                <button
+                  className={`champ-tab-btn${intelTab === "reels" ? " active" : ""}`}
+                  onClick={() => {
+                    setIntelTab("reels");
+                    playSfx("tick");
+                  }}
+                  type="button"
+                >
+                  &#9654; CINEMA REELS ({primary.highlights.length})
+                </button>
+                <button
+                  className={`champ-tab-btn${intelTab === "radar" ? " active" : ""}`}
+                  onClick={() => {
+                    setIntelTab("radar");
+                    playSfx("tick");
+                  }}
+                  type="button"
+                >
+                  &#10022; SCOUTING RADAR
+                </button>
+              </div>
+
+              {intelTab === "reels" ? (
+                <div className="champ-reels-list">
+                  {primary.highlights.length > 0 ? (
+                    primary.highlights.slice(0, 5).map((hl) => {
+                      const splash = findMapSplash(hl.mapName);
+                      return (
+                        <button
+                          className="champ-reel-card"
+                          key={hl.id}
+                          onClick={() => {
+                            playSfx("radar");
+                            onLaunchHighlight?.(hl, primary);
+                          }}
+                          type="button"
+                        >
+                          {splash && <img alt={hl.mapName} className="champ-reel-bg" src={splash} />}
+                          <div className="champ-reel-scrim" />
+                          <div className="champ-reel-top">
+                            <span className="champ-reel-badge">
+                              {hl.killsInRound >= 5 ? "5K ACE" : `${hl.killsInRound}K ROUND`}
+                            </span>
+                            {hl.sniperKills > 0 && (
+                              <span className="champ-reel-op">{hl.sniperKills} OP</span>
+                            )}
+                          </div>
+                          <div className="champ-reel-bottom">
+                            <div>
+                              <strong>{hl.mapName.toUpperCase()} &middot; R{hl.roundNumber}</strong>
+                              <span>{hl.label}</span>
+                            </div>
+                            <span className="champ-reel-play">&#9654; 3D REPLAY</span>
+                          </div>
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <div className="champ-empty-reels">
+                      No multi-kill highlight clips indexed for {primary.player} in the current corpus.
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="champ-radar-panel">
+                  <MorphingRadar accentHex={stageAccent} challenger={null} primary={primary} />
+                  <div className="champ-axis-bars">
+                    {(
+                      [
+                        ["FRAGGING", primary.radar.fragging],
+                        ["SNIPER LETHALITY", primary.radar.sniper],
+                        ["OPENING IMPACT", primary.radar.opening],
+                        ["UTILITY TEMPO", primary.radar.utility],
+                        ["SURVIVAL", primary.radar.survival],
+                      ] as Array<[string, number]>
+                    ).map(([label, val]) => (
+                      <div className="champ-axis-row" key={label}>
+                        <span>{label}</span>
+                        <div className="champ-axis-track">
+                          <div style={{ width: `${Math.min(100, Math.max(4, val))}%` }} />
+                        </div>
+                        <strong>{Math.round(val)}</strong>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </aside>
+          </>
+        ) : (
+          /* GRAND FINALS 1V1 VERSUS FACE-OFF STAGE */
+          <div className="champ-versus-stage">
+            {/* LEFT FIGHTER */}
+            <div className="champ-vs-fighter left">
+              <div className="champ-vs-nameplate">
+                <span className="champ-team-chip">{primary.team.toUpperCase()}</span>
+                <h2>{primary.player.toUpperCase()}</h2>
+                <small>{activeAgentName.toUpperCase()} &middot; {primary.kd.toFixed(2)} K/D</small>
+              </div>
+              <div className="champ-vs-figure-wrap">
+                {primaryPortrait && (
+                  <img
+                    alt={primary.player}
+                    className="champ-fullbody-img anim-entrance"
+                    key={`vs-a-${primary.player}`}
+                    src={primaryPortrait}
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* CENTER GLASS HEAD-TO-HEAD TELEMETRY TOWER */}
+            <div className="champ-vs-center">
+              <div className="champ-vs-header">
+                <span className="champ-vs-badge">GRAND FINALS // 1V1 FACE-OFF</span>
+                <button
+                  className="champ-exit-vs-btn"
+                  onClick={() => {
+                    setChallengerName("");
+                    setBurstToken((b) => b + 1);
+                    playSfx("tick");
+                  }}
+                  type="button"
+                >
+                  EXIT 1V1
+                </button>
+              </div>
+
+              <div className="champ-vs-bars">
+                {versusBars.map((row) => {
+                  const total = Math.max(0.01, row.a + row.b);
+                  const pctA = Math.max(12, Math.min(88, (row.a / total) * 100));
+                  const winA = row.a > row.b;
+                  const winB = row.b > row.a;
+                  return (
+                    <div className="champ-vs-row" key={row.label}>
+                      <div className="champ-vs-nums">
+                        <strong className={winA ? "win-a" : ""}>{row.fmt(row.a)}</strong>
+                        <span>{row.label}</span>
+                        <strong className={winB ? "win-b" : ""}>{row.fmt(row.b)}</strong>
+                      </div>
+                      <div className="champ-vs-tug">
+                        <div className="tug-a" style={{ width: `${pctA}%` }} />
+                        <div className="tug-b" style={{ width: `${100 - pctA}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="champ-vs-radar-wrap">
+                <MorphingRadar
+                  accentHex={stageAccent}
+                  challenger={challenger}
+                  challengerHex={challengerTheme.accent === stageAccent ? "#FF4655" : challengerTheme.accent}
+                  compact
+                  primary={primary}
+                />
+              </div>
+
+              <div className="champ-vs-verdict">
+                {aWins > bWins
+                  ? `EDGE: ${primary.player.toUpperCase()} (${aWins}-${bWins} CATEGORIES)`
+                  : bWins > aWins
+                    ? `EDGE: ${challenger.player.toUpperCase()} (${bWins}-${aWins} CATEGORIES)`
+                    : `DEAD EVEN MATCHUP (${aWins}-${bWins})`}
+              </div>
+            </div>
+
+            {/* RIGHT FIGHTER (MIRRORED TO FACE LEFT FIGHTER) */}
+            <div className="champ-vs-fighter right">
+              <div className="champ-vs-nameplate right">
+                <span className="champ-team-chip challenger">{challenger.team.toUpperCase()}</span>
+                <h2>{challenger.player.toUpperCase()}</h2>
+                <small>{challenger.primaryAgent.toUpperCase()} &middot; {challenger.kd.toFixed(2)} K/D</small>
+              </div>
+              <div className="champ-vs-figure-wrap mirrored">
+                {challengerPortrait && (
+                  <img
+                    alt={challenger.player}
+                    className="champ-fullbody-img anim-entrance"
+                    key={`vs-b-${challenger.player}`}
+                    src={challengerPortrait}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 4. VALORANT-STYLE BOTTOM HORIZONTAL ROSTER DOCK */}
+      <footer className="champ-roster-dock" aria-label="Pro Roster Selector Dock">
+        <div className="champ-dock-controls">
+          <div className="champ-dock-teams">
+            {teams.slice(0, 9).map((tm) => (
+              <button
+                className={`champ-team-filter${teamFilter === tm ? " active" : ""}`}
+                key={tm}
+                onClick={() => {
+                  setTeamFilter(tm);
+                  playSfx("tick");
+                }}
+                type="button"
+              >
+                {tm}
+              </button>
+            ))}
+          </div>
+          <div className="champ-dock-search-wrap">
+            <input
+              aria-label="Filter players"
+              className="champ-dock-search"
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search player, team, agent..."
+              value={search}
+            />
+            <span className="champ-dock-hint">&larr;/&rarr; CYCLE &middot; Q/E/X ABILITIES</span>
+          </div>
+        </div>
+
+        <div className="champ-dock-strip">
+          {filteredRoster.map((p) => {
+            const ag = riotAssets ? findAgentAsset(riotAssets, p.primaryAgent) : null;
+            const isSel = primary.player === p.player;
+            const isChall = challenger?.player === p.player;
+            return (
+              <div
+                className={`champ-roster-tile${isSel ? " active" : ""}${isChall ? " challenger" : ""}`}
+                key={p.player}
+                onClick={() => {
+                  setSelectedName(p.player);
+                  setBurstToken((b) => b + 1);
+                  playSfx("radar");
+                }}
+                role="button"
+                tabIndex={0}
+              >
+                <div className="champ-tile-avatar">
+                  {ag?.display_icon ? (
+                    <img alt={p.primaryAgent} src={ag.display_icon} />
+                  ) : (
+                    <span>{p.player.slice(0, 2).toUpperCase()}</span>
+                  )}
+                </div>
+                <div className="champ-tile-meta">
+                  <strong>{p.player}</strong>
+                  <span>{p.team} &middot; {p.kd.toFixed(2)}</span>
+                </div>
+                {!isSel && (
+                  <button
+                    className={`champ-tile-vs${isChall ? " active" : ""}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setChallengerName((prev) => (prev === p.player ? "" : p.player));
+                      setBurstToken((b) => b + 1);
+                      playSfx("ai");
+                    }}
+                    title={`Launch 1v1 Grand Finals Face-Off vs ${p.player}`}
+                    type="button"
+                  >
+                    1V1
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </footer>
+    </section>
+  );
+}
