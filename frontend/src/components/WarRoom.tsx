@@ -195,7 +195,7 @@ export default function WarRoom() {
     speakDirectorLine("AEGIS-9 online. Entering the full-bleed PBR 3D Architectural War Table.");
     schedule(550, () => {
       const btn3d = Array.from(document.querySelectorAll("button")).find((b) => /3d holo/i.test(b.textContent || ""));
-      if (btn3d && !btn3d.classList.contains("selected")) btn3d.click();
+      if (btn3d && btn3d.getAttribute("aria-pressed") !== "true" && !/on|2d/i.test(btn3d.textContent || "")) btn3d.click();
     });
 
     // ACT 2 (6.5s): Champions 3D Players Walkout Stage + Q/E Ability VFX
@@ -226,7 +226,7 @@ export default function WarRoom() {
     });
     schedule(16200, () => {
       const btn3dExec = Array.from(document.querySelectorAll("button")).find((b) => /3d execute/i.test(b.textContent || ""));
-      if (btn3dExec && !btn3dExec.classList.contains("selected")) btn3dExec.click();
+      if (btn3dExec && btn3dExec.getAttribute("aria-pressed") !== "true") btn3dExec.click();
     });
 
     // ACT 4 (21.5s): VCT Map Veto Draft Simulator
@@ -235,6 +235,12 @@ export default function WarRoom() {
       setAutoDirector({ active: true, step: "ACT 4 / 5 // VCT MAP VETO SIMULATOR" });
       playSfx("ban");
       speakDirectorLine("Simulating VCT championship map veto drafts backed by historical GRID win rates.");
+      schedule(22400, () => {
+        const draftBtn = Array.from(document.querySelectorAll("button")).find((b) =>
+          /auto-draft/i.test(b.textContent || ""),
+        );
+        draftBtn?.click();
+      });
     });
 
     // ACT 5 (26s): Zero-Hallucination Provenance Audit Seal
@@ -272,6 +278,28 @@ export default function WarRoom() {
 
   function handleVoiceCommand(spoken: string): string {
     const q = spoken.toLowerCase();
+    // Voice-to-3D-Strat: One spoken sentence builds + executes a 3D counter-strat live!
+    if (/(build|create|generate|counter|anti-op|strat)/.test(q) && /(3d|strat|playbook|execute|counter|op)/.test(q)) {
+      const mapsList = ["Ascent", "Abyss", "Bind", "Haven", "Icebox", "Lotus", "Pearl", "Split", "Sunset", "Breeze", "Fracture"];
+      const hitMap = mapsList.find((m) => q.includes(m.toLowerCase()));
+      if (hitMap) setSelectedMap(hitMap);
+      clickLeftRailStudio(/^playbook$/i);
+      window.setTimeout(() => {
+        const btnAuto = Array.from(document.querySelectorAll("button")).find((b) => /auto-build/i.test(b.textContent || ""));
+        btnAuto?.click();
+      }, 420);
+      window.setTimeout(() => {
+        const btn3dExec = Array.from(document.querySelectorAll("button")).find((b) => /3d execute/i.test(b.textContent || ""));
+        if (btn3dExec && btn3dExec.getAttribute("aria-pressed") !== "true") btn3dExec.click();
+      }, 980);
+      window.setTimeout(() => {
+        const playBtn = Array.from(document.querySelectorAll(".playbook-studio button")).find((b) =>
+          /^▶$|^play$/i.test((b.textContent || "").trim()) || /play/i.test(b.getAttribute("aria-label") || ""),
+        );
+        playBtn?.click();
+      }, 1450);
+      return `Synthesizing anti-Operator counter-strat${hitMap ? ` on ${hitMap}` : ""} and launching live 3D Playbook Execution.`;
+    }
     if (/provenance|sqlite|latency|audit|proof/.test(q)) {
       setProvenanceOpen(true);
       return "Opening AEGIS-9 Engineering Provenance and SQLite verification seal.";

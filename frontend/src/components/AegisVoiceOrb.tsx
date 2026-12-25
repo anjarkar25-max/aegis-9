@@ -29,6 +29,7 @@ interface AegisVoiceOrbProps {
 }
 
 const QUICK_COMMANDS = [
+  "Build Lotus anti-Op strat in 3D",
   "Open Pearl in 3D",
   "Switch to Players",
   "Switch to Playbook",

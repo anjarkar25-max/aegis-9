@@ -228,7 +228,7 @@ function useAnimatedMetrics(player: ChampionPlayer | null) {
     const start = performance.now();
     let raf = 0;
     const step = (now: number) => {
-      const t = Math.min(1, (now - start) / 420);
+      const t = Math.max(0, Math.min(1, (now - start) / 420));
       const ease = 1 - Math.pow(1 - t, 3);
       setAnim({
         kd: targetKd * ease,

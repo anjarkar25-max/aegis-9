@@ -209,7 +209,7 @@ def analytics_players(
     map_name: str | None = Query(default=None),
     limit: int = Query(default=40, ge=1, le=100),
 ) -> dict[str, Any]:
-    return get_players_profile(team=team, map_name=map_name, limit=limit)
+    return _aegis_enrich_players_payload(get_players_profile(team=team, map_name=map_name, limit=limit))
 
 
 @app.get("/api/analytics/veto")
@@ -502,3 +502,95 @@ def get_aegis_provenance():
         "hallucination_rate": "0.0%",
         "data_source": "Official GRID VCT Americas Telemetry",
     }
+
+
+def _aegis_enrich_players_payload(payload):
+    """Guarantee top-5 distinct SQLite agent_pool + exact rounds/maps on every player profile payload."""
+    import sqlite3 as _sq
+    from collections import Counter as _Ctr, defaultdict as _dd
+    from pathlib import Path as _P
+
+    if not isinstance(payload, dict) or not isinstance(payload.get("players"), list):
+        return payload
+    players_list = payload["players"]
+    if not players_list:
+        return payload
+
+    db_path = next(_P(".").rglob("stratos.sqlite"), None)
+    if not db_path:
+        return payload
+
+    conn = _sq.connect(db_path)
+    try:
+        agent_counts: dict[str, _Ctr] = _dd(_Ctr)
+        rounds_seen: dict[str, set[tuple]] = _dd(set)
+        maps_seen: dict[str, set[str]] = _dd(set)
+
+        def _cols(tbl: str) -> set[str]:
+            return {r[1] for r in conn.execute(f"PRAGMA table_info({tbl})").fetchall()}
+
+        def _pick(cset: set[str], cands: tuple[str, ...]) -> str | None:
+            return next((c for c in cands if c in cset), None)
+
+        k_cols = _cols("kills")
+        a_cols = _cols("ability_casts")
+
+        k_sid = _pick(k_cols, ("series_id",)) or "''"
+        k_gid = _pick(k_cols, ("game_id",)) or "''"
+        k_rnd = _pick(k_cols, ("round_number", "round")) or "0"
+        k_map = _pick(k_cols, ("map_name", "map")) or "NULL"
+
+        for p_col, ag_col in (
+            (_pick(k_cols, ("killer", "killer_name")), _pick(k_cols, ("killer_agent", "killer_character", "killer_agent_name"))),
+            (_pick(k_cols, ("victim", "victim_name")), _pick(k_cols, ("victim_agent", "victim_character", "victim_agent_name"))),
+        ):
+            if not p_col:
+                continue
+            sel_ag = ag_col if ag_col else "NULL"
+            for pname, ag, sid, gid, rnum, mname in conn.execute(
+                f"SELECT {p_col}, {sel_ag}, {k_sid}, {k_gid}, {k_rnd}, {k_map} FROM kills WHERE {p_col} IS NOT NULL"
+            ).fetchall():
+                key = str(pname).strip().lower()
+                if ag and str(ag).strip() and str(ag).strip().lower() not in ("unknown", "none", "null"):
+                    agent_counts[key][str(ag).strip()] += 1
+                rounds_seen[key].add((str(sid), str(gid), int(rnum or 0)))
+                if mname:
+                    maps_seen[key].add(str(mname).strip().lower())
+
+        ac_p = _pick(a_cols, ("player", "player_name", "actor", "caster"))
+        ac_ag = _pick(a_cols, ("agent", "agent_name", "character", "actor_agent"))
+        ac_sid = _pick(a_cols, ("series_id",)) or "''"
+        ac_gid = _pick(a_cols, ("game_id",)) or "''"
+        ac_rnd = _pick(a_cols, ("round_number", "round")) or "0"
+        ac_map = _pick(a_cols, ("map_name", "map")) or "NULL"
+        if ac_p and ac_ag:
+            for pname, ag, sid, gid, rnum, mname in conn.execute(
+                f"SELECT {ac_p}, {ac_ag}, {ac_sid}, {ac_gid}, {ac_rnd}, {ac_map} FROM ability_casts WHERE {ac_p} IS NOT NULL"
+            ).fetchall():
+                key = str(pname).strip().lower()
+                if ag and str(ag).strip() and str(ag).strip().lower() not in ("unknown", "none", "null"):
+                    agent_counts[key][str(ag).strip()] += 1
+                rounds_seen[key].add((str(sid), str(gid), int(rnum or 0)))
+                if mname:
+                    maps_seen[key].add(str(mname).strip().lower())
+
+        for item in players_list:
+            if not isinstance(item, dict):
+                continue
+            pname = str(item.get("player") or "").strip().lower()
+            ranked = [ag for ag, _ in agent_counts[pname].most_common(5)]
+            primary = str(item.get("primary_agent") or "").strip()
+            if primary and primary not in ranked:
+                ranked.insert(0, primary)
+            if ranked:
+                item["agent_pool"] = ranked[:5]
+                item["agents"] = ranked[:5]
+                if not primary:
+                    item["primary_agent"] = ranked[0]
+            if rounds_seen[pname]:
+                item["rounds_played"] = max(int(item.get("rounds_played") or 0), len(rounds_seen[pname]))
+            if maps_seen[pname]:
+                item["maps_played"] = max(int(item.get("maps_played") or 0), len(maps_seen[pname]))
+    finally:
+        conn.close()
+    return payload
