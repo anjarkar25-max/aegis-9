@@ -124,6 +124,36 @@ export default function WarRoom() {
 
   const [theaterMode, setTheaterMode] = useState(false);
   const [castMode, setCastMode] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [compactHud, setCompactHud] = useState(true);
+
+  function toggleBrowserFullscreen() {
+    if (typeof document === "undefined") return;
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+    playSfx("radar");
+  }
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onFsKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        toggleBrowserFullscreen();
+      }
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    window.addEventListener("keydown", onFsKey);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFsChange);
+      window.removeEventListener("keydown", onFsKey);
+    };
+  }, []);
   const [drawerCollapsed, setDrawerCollapsed] = useState(false);
   const [slashNonce, setSlashNonce] = useState(0);
 
@@ -883,6 +913,24 @@ export default function WarRoom() {
               type="button"
             >
               {castMode ? "● 4K CAST ON" : "4K CAST"}
+            </button>
+            <button
+              aria-pressed={!compactHud}
+              className="aegis-hud-btn"
+              onClick={() => { playSfx("tick"); setCompactHud((v) => !v); }}
+              title="Toggle Quick Briefs & Expanded KPI Strip"
+              type="button"
+            >
+              {compactHud ? "BRIEFS +" : "COMPACT"}
+            </button>
+            <button
+              aria-pressed={isFullscreen}
+              className={`aegis-fs-btn${isFullscreen ? " active" : ""}`}
+              onClick={toggleBrowserFullscreen}
+              title="Toggle True Edge-to-Edge Fullscreen [Hotkey: F]"
+              type="button"
+            >
+              {isFullscreen ? "✕ EXIT FULL" : "⛶ FULLSCREEN"}
             </button>
             <button
               aria-pressed={theaterMode}

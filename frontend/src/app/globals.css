@@ -6009,3 +6009,223 @@ body.aegis-replay-live .war-room.cast-mode .tactical-panel .replay-floating-dock
 body.aegis-replay-live .war-room.cast-mode .tactical-panel .aegis-replay-cockpit {
   bottom: 38px !important;
 }
+
+/* === DROP 6C: TRUE FULLSCREEN 100VH SHELL, SCROLLABLE INTEL DESK & PLAYBOOK FIT === */
+
+/* 1. True Fullscreen 100vh App Shell ? zero page cutoff */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+.war-room {
+  height: 100vh !important;
+  max-height: 100vh !important;
+  overflow: hidden !important;
+}
+
+/* 2. Compact War Room Top Chrome (~100px vertical height reclaimed for Map & Intel Desk!) */
+.war-room.compact-hud .quick-briefs,
+.war-room.compact-hud .quick-briefs-row,
+.war-room.compact-hud .quick-prompts,
+.war-room.compact-hud .brief-strip {
+  display: none !important;
+}
+
+.war-room.compact-hud .command-bar,
+.war-room.compact-hud .filters-bar {
+  padding-top: 5px !important;
+  padding-bottom: 5px !important;
+}
+
+.war-room.compact-hud .kpi-strip,
+.war-room.compact-hud .kpi-grid {
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+  gap: 6px !important;
+}
+
+.war-room.compact-hud .kpi-strip .kpi-val,
+.war-room.compact-hud .kpi-grid strong {
+  font-size: 18px !important;
+  line-height: 1.05 !important;
+}
+
+/* 3. Constrain Main War Room Grid & Unlock Independent Smooth Scrolling on INTEL DESK */
+.aegis-main-grid {
+  height: calc(100vh - 172px) !important;
+  max-height: calc(100vh - 172px) !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  align-items: stretch !important;
+}
+
+.war-room.compact-hud .aegis-main-grid {
+  height: calc(100vh - 134px) !important;
+  max-height: calc(100vh - 134px) !important;
+}
+
+.war-room.cast-mode .aegis-main-grid {
+  height: calc(100vh - 168px) !important;
+  max-height: calc(100vh - 168px) !important;
+}
+
+.aegis-main-grid .tactical-panel {
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.aegis-main-grid .tactical-panel .canvas-wrap {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: 100% !important;
+}
+
+/* Full independent vertical scrolling for INTEL DESK so EVERY feature is reachable! */
+.intel-sidebar {
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain !important;
+  padding-bottom: 36px !important;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 216, 255, 0.55) rgba(6, 12, 24, 0.9);
+}
+
+.intel-sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.intel-sidebar::-webkit-scrollbar-track {
+  background: rgba(6, 12, 24, 0.9);
+}
+
+.intel-sidebar::-webkit-scrollbar-thumb {
+  background: rgba(0, 216, 255, 0.55);
+  border-radius: 3px;
+}
+
+/* 4. Compact Collapsible What-If Simulator Accordion */
+.whatif-card.collapsed {
+  margin: 0 0 8px !important;
+  padding: 0 !important;
+}
+
+.whatif-card.expanded {
+  margin: 0 0 10px !important;
+  padding: 0 0 10px !important;
+}
+
+.whatif-toggle-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  color: #e2e8f0;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+}
+
+.whatif-toggle-head:hover {
+  background: rgba(0, 216, 255, 0.08);
+}
+
+.whatif-toggle-left,
+.whatif-toggle-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.whatif-mini-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.whatif-chevron {
+  color: #7ee0ff;
+  font-size: 11px;
+}
+
+.whatif-body {
+  padding: 4px 10px 0;
+  display: grid;
+  gap: 8px;
+}
+
+/* 5. Fit PLAYBOOK STUDIO 100% Inside 100vh (Bottom Play/Pause Scrubber Never Clipped!) */
+.playbook-studio {
+  height: calc(100vh - 56px) !important;
+  max-height: calc(100vh - 56px) !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.war-room.cast-mode .playbook-studio {
+  height: calc(100vh - 88px) !important;
+  max-height: calc(100vh - 88px) !important;
+}
+
+.playbook-studio > * {
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+}
+
+.playbook-studio > main,
+.playbook-studio > section,
+.playbook-studio .playbook-center,
+.playbook-studio .playbook-stage {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.playbook-studio .canvas-wrap {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+}
+
+/* 6. Masthead Fullscreen & Compact HUD Buttons */
+.aegis-fs-btn,
+.aegis-hud-btn {
+  padding: 4px 7px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(8, 16, 32, 0.9);
+  color: #7ee0ff;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.aegis-fs-btn.active {
+  background: #00d8ff;
+  color: #040811;
+  box-shadow: 0 0 14px rgba(0, 216, 255, 0.65);
+}
+
+.aegis-hud-btn {
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+}
