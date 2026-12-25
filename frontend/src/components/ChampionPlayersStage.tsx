@@ -245,6 +245,136 @@ function useAnimatedMetrics(player: ChampionPlayer | null) {
   return anim;
 }
 
+
+function ElementalStageFx({ agentName, accentHex }: { agentName: string; accentHex: string }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const low = agentName.toLowerCase();
+    const kind: "wind" | "electric" | "sparks" | "shadow" | "sonar" = /jett/.test(low)
+      ? "wind"
+      : /neon|yoru|iso/.test(low)
+        ? "electric"
+        : /raze|phoenix|brimstone/.test(low)
+          ? "sparks"
+          : /omen|clove|astra|viper|reyna/.test(low)
+            ? "shadow"
+            : "sonar";
+
+    let w = (canvas.width = Math.max(1, canvas.clientWidth));
+    let h = (canvas.height = Math.max(1, canvas.clientHeight));
+    const ro = new ResizeObserver(() => {
+      w = canvas.width = Math.max(1, canvas.clientWidth);
+      h = canvas.height = Math.max(1, canvas.clientHeight);
+    });
+    ro.observe(canvas);
+
+    const particles = Array.from({ length: 34 }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      vx: (Math.random() - 0.5) * 1.6,
+      vy: -0.6 - Math.random() * 1.8,
+      size: 1.5 + Math.random() * 3.2,
+      life: Math.random(),
+    }));
+
+    let raf = 0;
+    let tick = 0;
+
+    const draw = () => {
+      raf = window.requestAnimationFrame(draw);
+      tick += 0.016;
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w * 0.5;
+      const cy = h * 0.54;
+
+      if (kind === "wind") {
+        // High-velocity horizontal wind ribbons + silver kunai glints
+        ctx.strokeStyle = "rgba(224, 242, 254, 0.24)";
+        ctx.lineWidth = 1.6;
+        for (let i = 0; i < 9; i += 1) {
+          const y = h * (0.2 + i * 0.075) + Math.sin(tick * 2.2 + i) * 18;
+          const x = ((tick * (320 + i * 38) + i * 210) % (w + 360)) - 180;
+          ctx.beginPath();
+          ctx.moveTo(x - 130, y);
+          ctx.quadraticCurveTo(x - 40, y - 14, x + 40, y);
+          ctx.stroke();
+        }
+      } else if (kind === "electric") {
+        // Crackling Neon lightning arcs around central pedestal
+        if (Math.sin(tick * 14) > -0.25) {
+          ctx.strokeStyle = Math.sin(tick * 9) > 0 ? "#00D8FF" : "#FACC15";
+          ctx.lineWidth = 1.8;
+          ctx.shadowColor = "#00D8FF";
+          ctx.shadowBlur = 12;
+          for (let b = 0; b < 3; b += 1) {
+            let bx = cx + (Math.random() - 0.5) * 260;
+            let by = cy + 120;
+            ctx.beginPath();
+            ctx.moveTo(bx, by);
+            for (let s = 0; s < 7; s += 1) {
+              bx += (Math.random() - 0.5) * 58;
+              by -= 38 + Math.random() * 22;
+              ctx.lineTo(bx, by);
+            }
+            ctx.stroke();
+          }
+          ctx.shadowBlur = 0;
+        }
+      } else if (kind === "sonar") {
+        // Expanding cyan tactical sonar rings centered behind the Agent
+        for (let r = 0; r < 2; r += 1) {
+          const prog = (tick * 0.42 + r * 0.5) % 1;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 40 + prog * 280, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(0, 216, 255, ${(1 - prog) * 0.28})`;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+      }
+
+      // Rising elemental embers / shadow orbs
+      for (const p of particles) {
+        p.x += kind === "wind" ? 2.6 + p.size * 0.6 : p.vx;
+        p.y += kind === "wind" ? Math.sin(tick * 3 + p.x * 0.01) * 0.7 : p.vy;
+        if (p.y < -20) { p.y = h + 12; p.x = Math.random() * w; }
+        if (p.x > w + 20) { p.x = -12; p.y = Math.random() * h; }
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, kind === "shadow" ? p.size * 2.4 : p.size, 0, Math.PI * 2);
+        ctx.fillStyle = kind === "sparks" ? "rgba(251, 146, 60, 0.52)" : kind === "shadow" ? "rgba(168, 85, 247, 0.2)" : `${accentHex}55`;
+        ctx.fill();
+      }
+    };
+
+    draw();
+    return () => {
+      window.cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [agentName, accentHex]);
+
+  return (
+    <canvas
+      aria-hidden="true"
+      ref={canvasRef}
+      style={{
+        position: "absolute",
+        inset: 0,
+        width: "100%",
+        height: "100%",
+        zIndex: 1,
+        pointerEvents: "none",
+      }}
+    />
+  );
+}
+
 export default function ChampionPlayersStage({
   players,
   loading,
@@ -493,6 +623,8 @@ export default function ChampionPlayersStage({
         versusMode={Boolean(challenger)}
       />
 
+      <ElementalStageFx accentHex={stageAccent} agentName={activeAgentName} />
+
       {/* 2. Colossal Backlit Architectural Watermark */}
       <div aria-hidden="true" className="champ-watermark">
         {challenger ? `${primary.player} VS ${challenger.player}` : primary.player}
@@ -702,7 +834,7 @@ export default function ChampionPlayersStage({
                           }}
                           type="button"
                         >
-                          {splash && <img alt={hl.mapName} className="champ-reel-bg" src={splash} />}
+                          {splash && <img alt={hl.mapName} className="champ-reel-bg" loading="eager" referrerPolicy="no-referrer" src={splash} />}
                           <div className="champ-reel-scrim" />
                           <div className="champ-reel-top">
                             <span className="champ-reel-badge">

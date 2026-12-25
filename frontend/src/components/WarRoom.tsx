@@ -37,6 +37,7 @@ import {
   type UtilityProfile,
 } from "@/lib/api";
 import { findMapAsset } from "@/lib/assets";
+import AegisBootIntro from "@/components/AegisBootIntro";
 import AegisVoiceOrb from "@/components/AegisVoiceOrb";
 import ProvenanceModal from "@/components/ProvenanceModal";
 import { playSfx, setSfxEnabled } from "@/lib/sfx";
@@ -124,6 +125,24 @@ export default function WarRoom() {
   const [theaterMode, setTheaterMode] = useState(false);
   const [castMode, setCastMode] = useState(false);
   const [drawerCollapsed, setDrawerCollapsed] = useState(false);
+  const [slashNonce, setSlashNonce] = useState(0);
+
+  function triggerStudioSlash() {
+    setSlashNonce((n) => n + 1);
+  }
+
+  function clickLeftRailStudio(labelMatch: RegExp) {
+    const railBtns = Array.from(document.querySelectorAll("aside button, nav button, .rail button, .nav-rail button, .sidebar-rail button"));
+    const pool = railBtns.length > 0 ? railBtns : Array.from(document.querySelectorAll("button"));
+    const target = pool.find((b) => labelMatch.test((b.textContent || b.getAttribute("aria-label") || b.getAttribute("title") || "").trim()));
+    if (target) {
+      target.click();
+      triggerStudioSlash();
+      return true;
+    }
+    return false;
+  }
+
   const [autoDirector, setAutoDirector] = useState<{ active: boolean; step: string }>({ active: false, step: "" });
   const directorTimersRef = useRef<number[]>([]);
 
@@ -169,40 +188,39 @@ export default function WarRoom() {
       directorTimersRef.current.push(id);
     };
 
-    // ACT 1 (0s): Full-Bleed PBR 3D Architectural Arena on Lotus
-    setAutoDirector({ active: true, step: "ACT 1 / 5 // PBR 3D ARCHITECTURAL WAR TABLE" });
-    setSelectedMap("Lotus");
-    
+    // ACT 1 (0s): Full-Bleed PBR 3D Architectural War Room
+    setAutoDirector({ active: true, step: "ACT 1 / 5 // FULL-BLEED 3D ARCHITECTURAL WAR TABLE" });
+    clickLeftRailStudio(/^sniper$|war room/i);
     setDrawerCollapsed(true);
-    speakDirectorLine("AEGIS-9 online. Loading live GRID telemetry into the PBR 3D Architectural War Table.");
-    schedule(450, () => {
+    speakDirectorLine("AEGIS-9 online. Entering the full-bleed PBR 3D Architectural War Table.");
+    schedule(550, () => {
       const btn3d = Array.from(document.querySelectorAll("button")).find((b) => /3d holo/i.test(b.textContent || ""));
       if (btn3d && !btn3d.classList.contains("selected")) btn3d.click();
     });
 
-    // ACT 2 (6.5s): VCT Champions Full-Bleed 3D Players Walkout + Signature Ability Showcase
+    // ACT 2 (6.5s): Champions 3D Players Walkout Stage + Q/E Ability VFX
     schedule(6500, () => {
       setDrawerCollapsed(false);
-      
-      setAutoDirector({ active: true, step: "ACT 2 / 5 // CHAMPIONS 3D WALKOUT & ABILITY SHOWCASE" });
+      clickLeftRailStudio(/^players$/i);
+      setAutoDirector({ active: true, step: "ACT 2 / 5 // CHAMPIONS 3D WALKOUT & ELEMENTAL VFX" });
       playSfx("radar");
-      speakDirectorLine("Entering the Champions 3D Walkout Stage with live Agent hot-swapping and ability animations.");
+      speakDirectorLine("Entering the Champions 3D Walkout Stage with live elemental particles and Agent ability choreography.");
     });
-    schedule(9200, () => {
+    schedule(8800, () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "q" }));
     });
-    schedule(11200, () => {
+    schedule(10800, () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "e" }));
     });
 
-    // ACT 3 (13.5s): 3D Playbook Execute Engine with A* Pathfinding & Counterfactual Survival
-    schedule(13500, () => {
-      
+    // ACT 3 (13.2s): Playbook Studio + Auto-Build Counter-Strat + Live 3D Execute
+    schedule(13200, () => {
+      clickLeftRailStudio(/^playbook$/i);
       setAutoDirector({ active: true, step: "ACT 3 / 5 // A* PLAYBOOK 3D EXECUTE ENGINE" });
       playSfx("radar");
-      speakDirectorLine("Launching Playbook Studio. A-star corridor pathfinding and live 3D volumetric counter-strat execution.");
+      speakDirectorLine("Switching to Playbook Studio. Computing A-star corridor paths and launching 3D volumetric execution.");
     });
-    schedule(14600, () => {
+    schedule(14500, () => {
       const btnAuto = Array.from(document.querySelectorAll("button")).find((b) => /auto-build/i.test(b.textContent || ""));
       btnAuto?.click();
     });
@@ -211,18 +229,18 @@ export default function WarRoom() {
       if (btn3dExec && !btn3dExec.classList.contains("selected")) btn3dExec.click();
     });
 
-    // ACT 4 (21.5s): VCT Map Veto Simulator
+    // ACT 4 (21.5s): VCT Map Veto Draft Simulator
     schedule(21500, () => {
-      
+      clickLeftRailStudio(/^veto$/i);
       setAutoDirector({ active: true, step: "ACT 4 / 5 // VCT MAP VETO SIMULATOR" });
       playSfx("ban");
-      speakDirectorLine("Simulating VCT championship map veto drafts backed by historical win rates.");
+      speakDirectorLine("Simulating VCT championship map veto drafts backed by historical GRID win rates.");
     });
 
-    // ACT 5 (26s): Zero-Hallucination Engineering Provenance Seal
+    // ACT 5 (26s): Zero-Hallucination Provenance Audit Seal
     schedule(26000, () => {
       setProvenanceOpen(true);
-      setAutoDirector({ active: true, step: "ACT 5 / 5 // ZERO-HALLUCINATION SQLITE PROVENANCE SEAL" });
+      setAutoDirector({ active: true, step: "ACT 5 / 5 // ZERO-HALLUCINATION PROVENANCE SEAL" });
       playSfx("ai");
       speakDirectorLine("Every insight is verified against 5,028 kill vectors and 25,675 ability casts at sub-five-millisecond latency. AEGIS-9 showcase complete.");
     });
@@ -1045,6 +1063,8 @@ export default function WarRoom() {
           <button onClick={stopAutoDirector} type="button">STOP [ESC]</button>
         </div>
       )}
+      <AegisBootIntro />
+      {slashNonce > 0 && <div aria-hidden="true" className="aegis-studio-slash" key={slashNonce} />}
       <ProvenanceModal
         latencyHistory={latencyHistory}
         latestLatencyMs={apiLatencyMs}

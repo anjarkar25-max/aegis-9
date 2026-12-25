@@ -22,6 +22,7 @@ import {
 } from "@/lib/api";
 import { findAbilityAsset, findAgentAsset, findWeaponAsset } from "@/lib/assets";
 import { playSfx } from "@/lib/sfx";
+import KillBannerOverlay from "@/components/KillBannerOverlay";
 import HoloArena3D from "@/components/HoloArena3D";
 
 interface EmptyMapHint {
@@ -764,6 +765,13 @@ export default function TacticalCanvas({
   emptyMapHint = null,
   onSelectMap,
 }: TacticalCanvasProps) {
+  useEffect(() => {
+    document.body.classList.toggle("aegis-replay-live", Boolean(replay));
+    return () => {
+      document.body.classList.remove("aegis-replay-live");
+    };
+  }, [replay]);
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const holoCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -2914,6 +2922,7 @@ export default function TacticalCanvas({
             replayTrails={replayTrails}
             stamps={stamps}
           />
+        <KillBannerOverlay playhead={playhead} replay={replay} />
         )}
         <div className="auto-cam-stage" style={{ ...drop1AutoCamStyle, opacity: view25D ? 0 : 1, pointerEvents: view25D ? "none" : "auto" }}>
           <canvas
@@ -3399,7 +3408,7 @@ export default function TacticalCanvas({
 
         {/* Floating Glass Broadcast Replay Dock */}
         {replay && (
-          <div className="replay-floating-dock">
+          <div className="replay-floating-dock aegis-replay-cockpit">
             {replay && (
               <div className="winprob-bar" title="Round Win-Probability Momentum (Click any diamond to jump to kill)">
                 <svg preserveAspectRatio="none" viewBox="0 0 100 100" className="winprob-svg">

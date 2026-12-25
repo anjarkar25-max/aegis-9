@@ -5424,3 +5424,363 @@ body.stratos-3d-active .canvas-wrap {
 .war-room.cast-mode .tactical-panel .replay-floating-dock {
   bottom: 12px !important;
 }
+
+/* === DROP 6A: AAA BOOT INTRO, VALORANT KILL-BANNER, VCT CUT-CORNER GLASS & VIEWPORT REPLAY LOCK === */
+
+/* 1. SAFE 4K CAST BOTTOM CLEARANCE (Zero clipping of Players Dock or Playbook Scrubber!) */
+.war-room.cast-mode {
+  padding-bottom: 34px !important;
+}
+
+.war-room.cast-mode .champ-arena-root {
+  height: calc(100vh - 110px) !important;
+  min-height: calc(100vh - 110px) !important;
+}
+
+.war-room.cast-mode .playbook-studio {
+  height: calc(100vh - 110px) !important;
+  max-height: calc(100vh - 110px) !important;
+}
+
+/* 2. 100% VIEWPORT-LOCKED FLOATING GLASS REPLAY COCKPIT (ALWAYS VISIBLE IN 2D & 3D!) */
+body.aegis-replay-live .kpi-strip,
+body.aegis-replay-live .kpi-grid,
+body.aegis-replay-live .quick-briefs,
+body.aegis-replay-live .quick-briefs-row,
+body.aegis-replay-live .quick-prompts,
+body.aegis-replay-live .brief-strip {
+  display: none !important;
+}
+
+body.aegis-replay-live .aegis-replay-cockpit,
+body.aegis-replay-live .replay-floating-dock {
+  position: fixed !important;
+  left: 72px !important;
+  right: 364px !important;
+  bottom: 12px !important;
+  z-index: 70 !important;
+  border: 1px solid rgba(0, 216, 255, 0.62) !important;
+  background: linear-gradient(180deg, rgba(6, 12, 24, 0.92), rgba(4, 8, 17, 0.97)) !important;
+  backdrop-filter: blur(18px) !important;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.85), 0 0 24px rgba(0, 174, 239, 0.22) !important;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)) !important;
+}
+
+body.aegis-replay-live .war-room.drawer-collapsed .aegis-replay-cockpit,
+body.aegis-replay-live .war-room.drawer-collapsed .replay-floating-dock {
+  right: 20px !important;
+}
+
+body.aegis-replay-live .war-room.cast-mode .aegis-replay-cockpit,
+body.aegis-replay-live .war-room.cast-mode .replay-floating-dock {
+  bottom: 42px !important;
+}
+
+/* 3. VALORANT 1K -> 5K ACE ANIMATED GEOMETRIC KILL-BANNER */
+.val-kill-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 108px;
+  transform: translateX(-50%);
+  z-index: 75;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+  animation: valKbEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.war-room.cast-mode .val-kill-banner {
+  bottom: 138px;
+}
+
+.val-kb-emblem-wrap {
+  position: relative;
+  width: 170px;
+  height: 88px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.val-kb-shockwave {
+  position: absolute;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 2px solid var(--kb-color, #00d8ff);
+  box-shadow: 0 0 26px var(--kb-glow, rgba(0, 216, 255, 0.7));
+  animation: valKbShock 620ms ease-out forwards;
+}
+
+.val-kb-svg {
+  width: 170px;
+  height: 88px;
+  filter: drop-shadow(0 0 18px var(--kb-glow, rgba(0, 216, 255, 0.7)));
+  animation: valKbPop 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.val-kill-banner.streak-5 .val-kb-svg {
+  filter: drop-shadow(0 0 32px rgba(251, 191, 36, 0.95));
+  animation: valKbPop 360ms cubic-bezier(0.16, 1, 0.3, 1) both, valAceGlow 850ms ease-in-out infinite alternate;
+}
+
+.val-kb-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  background: rgba(5, 10, 21, 0.94);
+  border: 1px solid var(--kb-color, #00d8ff);
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.8), 0 0 18px var(--kb-glow, rgba(0, 216, 255, 0.4));
+}
+
+.val-kb-tier {
+  padding: 2px 6px;
+  background: var(--kb-color, #00d8ff);
+  color: #040811;
+  font-weight: 900;
+  font-size: 9px;
+}
+
+.val-kb-killer { color: #ffffff; font-weight: 900; }
+.val-kb-weapon { color: #94a3b8; font-size: 9.5px; }
+.val-kb-weapon.sniper { color: #fde68a; font-weight: 800; }
+.val-kb-arrow { color: var(--kb-color, #00d8ff); }
+.val-kb-victim { color: #fda4af; font-weight: 700; }
+.val-kb-fb {
+  padding: 1px 5px;
+  border: 1px solid #fbbf24;
+  color: #fde68a;
+  font-size: 8.5px;
+  font-weight: 800;
+}
+
+@keyframes valKbEnter {
+  0% { opacity: 0; transform: translateX(-50%) translateY(18px) scale(0.84); }
+  100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+
+@keyframes valKbPop {
+  0% { transform: scale(0.45); opacity: 0; }
+  65% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes valKbShock {
+  0% { transform: scale(0.5); opacity: 0.95; }
+  100% { transform: scale(2.8); opacity: 0; }
+}
+
+@keyframes valAceGlow {
+  from { transform: scale(1); }
+  to { transform: scale(1.07); }
+}
+
+/* 4. CINEMATIC 2-SECOND AEGIS-9 BOOT LOCK-IN OVERLAY */
+.aegis-boot-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: radial-gradient(circle at 50% 44%, #0c1a32 0%, #03060d 72%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aegis-boot-overlay.phase-wipe {
+  opacity: 0;
+  transform: scale(1.08);
+  pointer-events: none;
+}
+
+.aegis-boot-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0, 216, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 216, 255, 0.06) 1px, transparent 1px);
+  background-size: 46px 46px;
+}
+
+.aegis-boot-scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #00d8ff, #ffffff, #00d8ff, transparent);
+  box-shadow: 0 0 26px #00d8ff;
+  animation: bootScan 1.5s linear infinite;
+}
+
+.aegis-boot-core {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.aegis-boot-emblem {
+  width: 112px;
+  height: 112px;
+  filter: drop-shadow(0 0 28px rgba(0, 216, 255, 0.6));
+}
+
+.boot-hex-outer {
+  stroke-dasharray: 360;
+  stroke-dashoffset: 360;
+  animation: bootDraw 950ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.boot-hex-inner {
+  stroke-dasharray: 280;
+  stroke-dashoffset: 280;
+  animation: bootDraw 850ms 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.boot-chevron {
+  stroke-dasharray: 140;
+  stroke-dashoffset: 140;
+  animation: bootDraw 700ms 320ms ease-out forwards;
+}
+
+.aegis-boot-brand {
+  font-size: 52px;
+  font-weight: 900;
+  letter-spacing: 0.24em;
+  color: #ffffff;
+  text-shadow: 0 0 32px rgba(0, 216, 255, 0.55);
+  padding-left: 0.24em;
+}
+
+.aegis-boot-sub {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.22em;
+  color: #7ee0ff;
+}
+
+.aegis-boot-bar {
+  width: 320px;
+  height: 3px;
+  background: rgba(148, 163, 184, 0.2);
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+.aegis-boot-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #00aeef, #38bdf8, #ff4655);
+  animation: bootProgress 1.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.aegis-boot-telemetry {
+  display: flex;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: #94a3b8;
+  margin-top: 4px;
+}
+
+.aegis-boot-skip {
+  margin-top: 14px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.16em;
+  color: #475569;
+}
+
+@keyframes bootDraw { to { stroke-dashoffset: 0; } }
+@keyframes bootProgress { from { width: 0%; } to { width: 100%; } }
+@keyframes bootScan { from { top: 0%; } to { top: 100%; } }
+
+/* 5. DIAGONAL VCT BROADCAST STUDIO SLASH TRANSITION */
+.aegis-studio-slash {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 0%,
+    rgba(0, 216, 255, 0.32) 45%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 70, 85, 0.28) 55%,
+    transparent 100%
+  );
+  animation: vctSlashWipe 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes vctSlashWipe {
+  0% { transform: translateX(-110%) skewX(-14deg); opacity: 0.95; }
+  100% { transform: translateX(115%) skewX(-14deg); opacity: 0; }
+}
+
+/* 6. AAA VCT ARCHITECTURAL UI POLISH (Cut-Corner Chamfers, Holographic Hover Sheen & Vivid Reels) */
+.champ-wing-left,
+.champ-wing-right,
+.champ-vs-center,
+.aegis-modal-card {
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+
+.champ-reel-bg {
+  opacity: 0.84 !important;
+  filter: saturate(1.24) contrast(1.08) !important;
+}
+
+.champ-reel-scrim {
+  background: linear-gradient(180deg, rgba(4, 7, 15, 0.14) 0%, rgba(4, 7, 15, 0.82) 100%) !important;
+}
+
+.champ-reel-card::after,
+.champ-kpi-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.14) 50%, transparent 70%);
+  transform: translateX(-125%);
+  transition: transform 520ms ease;
+  pointer-events: none;
+}
+
+.champ-reel-card:hover::after,
+.champ-kpi-tile:hover::after {
+  transform: translateX(125%);
+}
+
+.champ-kpi-tile {
+  position: relative;
+  overflow: hidden;
+  transition: border-color 180ms ease, transform 180ms ease;
+}
+
+.champ-kpi-tile:hover {
+  border-color: var(--stage-accent, #00aeef);
+  transform: translateY(-2px);
+}
+
+.champ-arena-root.versus-active {
+  animation: vsClashShake 340ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes vsClashShake {
+  0% { transform: scale(1.025); filter: brightness(1.38); }
+  25% { transform: translate(-4px, 2px); }
+  50% { transform: translate(4px, -2px); }
+  75% { transform: translate(-2px, 1px); }
+  100% { transform: translate(0, 0) scale(1); filter: brightness(1); }
+}
