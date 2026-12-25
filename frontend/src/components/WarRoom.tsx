@@ -164,6 +164,12 @@ export default function WarRoom() {
     };
   }, []);
   const [drawerCollapsed, setDrawerCollapsed] = useState(false);
+  useEffect(() => {
+    const payload = { mapName: selectedMap || "ASCENT", teamName: selectedTeam || "Cloud9" };
+    document.body.dataset.aegisContextSync = "1";
+    window.dispatchEvent(new CustomEvent("aegis-context-sync", { detail: payload }));
+  }, [selectedMap, selectedTeam]);
+
   const [slashNonce, setSlashNonce] = useState(0);
 
   function triggerStudioSlash() {

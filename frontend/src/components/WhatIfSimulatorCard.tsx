@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { playSfx } from "@/lib/sfx";
 
 interface WhatIfSimulatorCardProps {
   mapName?: string;
-  teamName?: string;
+  liveTeam?: string;
   baseWinPct?: number;
   onLaunchPlaybook?: () => void;
 }
@@ -46,11 +46,28 @@ const LEVERS: LeverDef[] = [
 
 export default function WhatIfSimulatorCard({
   mapName = "ASCENT",
-  teamName = "Cloud9",
+  liveTeam = "Cloud9",
   baseWinPct = 42.0,
   onLaunchPlaybook,
 }: WhatIfSimulatorCardProps) {
   const [expanded, setExpanded] = useState(false);
+  const [liveMap, setLiveMap] = useState(mapName);
+  const [liveTeam, setLiveTeam] = useState(liveTeam);
+
+  useEffect(() => {
+    setLiveMap(mapName);
+    setLiveTeam(liveTeam);
+  }, [mapName, liveTeam]);
+
+  useEffect(() => {
+    const onSync = (ev: Event) => {
+      const d = (ev as CustomEvent<{ mapName?: string; liveTeam?: string }>).detail;
+      if (d?.mapName) setLiveMap(d.mapName);
+      if (d?.liveTeam) setLiveTeam(d.liveTeam);
+    };
+    window.addEventListener("aegis-context-sync", onSync);
+    return () => window.removeEventListener("aegis-context-sync", onSync);
+  }, []);
   const [active, setActive] = useState<Record<string, boolean>>({
     first_blood: true,
     smoke_op: false,
@@ -69,8 +86,8 @@ export default function WhatIfSimulatorCard({
   const activeLevers = LEVERS.filter((l) => active[l.id]);
   const callout =
     activeLevers.length === 0
-      ? `Baseline ${teamName} dry-peek posture on ${mapName.toUpperCase()} (${projected.toFixed(0)}%).`
-      : `Modeled ${activeLevers.length} lever${activeLevers.length > 1 ? "s" : ""}: +${deltaSum.toFixed(1)}% projected win swing on ${mapName.toUpperCase()}.`;
+      ? `Baseline ${liveTeam} dry-peek posture on ${liveMap.toUpperCase()} (${projected.toFixed(0)}%).`
+      : `Modeled ${activeLevers.length} lever${activeLevers.length > 1 ? "s" : ""}: +${deltaSum.toFixed(1)}% projected win swing on ${liveMap.toUpperCase()}.`;
 
   return (
     <section

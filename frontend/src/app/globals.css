@@ -6729,3 +6729,22 @@ body.aegis-replay-live .tactical-panel .aegis-replay-cockpit {
   font-weight: 800;
   color: #64748b;
 }
+
+/* === DROP 7B: HERO 3D EXECUTE TOGGLE & CRASH-PROOF REPLAY DOCK === */
+.aegis-3d-hero-toggle {
+  border-color: rgba(16, 185, 129, 0.65) !important;
+  background: rgba(16, 185, 129, 0.14) !important;
+  color: #6ee7b7 !important;
+  font-weight: 800 !important;
+}
+
+.aegis-3d-hero-toggle.selected {
+  background: #10b981 !important;
+  color: #040811 !important;
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.65) !important;
+}
+
+body.aegis-replay-live .war-room .kpi-strip,
+body.aegis-replay-live .war-room .quick-briefs {
+  display: none !important;
+}
