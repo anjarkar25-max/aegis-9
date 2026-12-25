@@ -512,17 +512,7 @@ export default function WarRoom() {
       <nav className="nav-rail" aria-label="AEGIS-9 primary navigation">
         <div className="rail-logo" title="Cloud9 AEGIS-9">C9</div>
 
-        <AegisVoiceOrb onExecuteCommand={handleVoiceCommand} />
-            <button
-              aria-pressed={castMode}
-              className={`aegis-cast-btn${castMode ? " active" : ""}`}
-              onClick={() => { playSfx("radar"); setCastMode((v) => !v); }}
-              title="Toggle 4K Cast Esports Presentation Mode [Hotkey: C]"
-              type="button"
-            >
-              {castMode ? "● 4K CAST ON" : "4K CAST"}
-            </button>
-            <button
+<button
           className={`rail-btn${studioMode === "war_room" && activeIntelTab === "operator" ? " active" : ""}`}
           onClick={() => { playSfx("tick"); setStudioMode("war_room"); setActiveIntelTab("operator"); }}
           title="Operator & Sniper Profiler"
@@ -694,6 +684,16 @@ export default function WarRoom() {
               type="button"
             >
               {sfxOn ? "● SFX ON" : "○ SFX OFF"}
+            </button>
+            <AegisVoiceOrb onExecuteCommand={handleVoiceCommand} />
+            <button
+              aria-pressed={castMode}
+              className={`aegis-cast-btn${castMode ? " active" : ""}`}
+              onClick={() => { playSfx("radar"); setCastMode((v) => !v); }}
+              title="Toggle 4K Cast Esports Presentation Mode [Hotkey: C]"
+              type="button"
+            >
+              {castMode ? "● 4K CAST ON" : "4K CAST"}
             </button>
             <button
               aria-pressed={theaterMode}

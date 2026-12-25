@@ -363,7 +363,7 @@ def copilot_query(payload: CopilotQuery) -> dict[str, Any]:
     return answer_deterministic_query(payload.question, payload.team, payload.map_name)
 
 
-# === DROP 3 (AEGIS-9): LIVE PROVENANCE ENDPOINT & SUB-5MS TELEMETRY TTL CACHE ===
+# === DROP 3 (AEGIS-9): LIVE PROVENANCE ENDPOINT & CORS-SAFE SUB-5MS TTL CACHE ===
 import os as _aegis_os
 import sqlite3 as _aegis_sqlite3
 import time as _aegis_time
@@ -371,8 +371,19 @@ from pathlib import Path as _AegisPath
 from fastapi import Request as _AegisRequest
 from fastapi.responses import Response as _AegisResponse
 
-_AEGIS_GET_CACHE: dict[str, tuple[float, int, bytes, str]] = {}
+_AEGIS_GET_CACHE: dict[str, tuple[float, int, bytes, str, dict[str, str]]] = {}
 _AEGIS_CACHE_TTL = 45.0
+
+
+def _apply_cors_headers(resp: _AegisResponse, request: _AegisRequest) -> None:
+    origin = request.headers.get("origin")
+    if origin:
+        resp.headers["Access-Control-Allow-Origin"] = origin
+        resp.headers["Access-Control-Allow-Credentials"] = "true"
+        resp.headers["Vary"] = "Origin"
+    else:
+        resp.headers.setdefault("Access-Control-Allow-Origin", "*")
+    resp.headers["Access-Control-Expose-Headers"] = "X-Process-Time-Ms, X-Aegis-Cache"
 
 
 @app.middleware("http")
@@ -386,11 +397,15 @@ async def aegis_ttl_cache_middleware(request: _AegisRequest, call_next):
     )
     cache_key = str(request.url)
     now = _aegis_time.perf_counter()
+
     if cacheable and cache_key in _AEGIS_GET_CACHE:
-        ts, status, body, media_type = _AEGIS_GET_CACHE[cache_key]
+        ts, status, body, media_type, saved_headers = _AEGIS_GET_CACHE[cache_key]
         if now - ts < _AEGIS_CACHE_TTL:
             elapsed_ms = max(0.3, (_aegis_time.perf_counter() - now) * 1000.0)
             resp = _AegisResponse(content=body, status_code=status, media_type=media_type)
+            for hk, hv in saved_headers.items():
+                resp.headers[hk] = hv
+            _apply_cors_headers(resp, request)
             resp.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.2f}"
             resp.headers["X-Aegis-Cache"] = "HIT"
             return resp
@@ -403,16 +418,22 @@ async def aegis_ttl_cache_middleware(request: _AegisRequest, call_next):
         chunks = [chunk async for chunk in response.body_iterator]
         raw = b"".join(chunks)
         media = response.media_type or "application/json"
-        _AEGIS_GET_CACHE[cache_key] = (_aegis_time.perf_counter(), response.status_code, raw, media)
+        kept = {
+            k: v
+            for k, v in response.headers.items()
+            if k.lower() not in ("content-length", "x-process-time-ms", "x-aegis-cache")
+        }
+        _AEGIS_GET_CACHE[cache_key] = (_aegis_time.perf_counter(), response.status_code, raw, media, kept)
         rebuilt = _AegisResponse(content=raw, status_code=response.status_code, media_type=media)
-        for k, v in response.headers.items():
-            if k.lower() not in ("content-length", "x-process-time-ms"):
-                rebuilt.headers[k] = v
+        for hk, hv in kept.items():
+            rebuilt.headers[hk] = hv
+        _apply_cors_headers(rebuilt, request)
         rebuilt.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.2f}"
         rebuilt.headers["X-Aegis-Cache"] = "MISS"
         return rebuilt
 
     response.headers.setdefault("X-Process-Time-Ms", f"{elapsed_ms:.2f}")
+    _apply_cors_headers(response, request)
     return response
 
 
