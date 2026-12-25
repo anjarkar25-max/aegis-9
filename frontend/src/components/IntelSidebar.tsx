@@ -1,4 +1,6 @@
 "use client";
+
+import WhatIfSimulatorCard from "@/components/WhatIfSimulatorCard";
 import { exportWarRoomDomBinder } from "@/lib/pdfExport";
 /* eslint-disable @next/next/no-img-element */
 
@@ -105,14 +107,14 @@ export default function IntelSidebar({
   return (
     <aside className="intel-sidebar">
       <WhatIfSimulatorCard
-        mapName={"ASCENT" || "ASCENT"}
+        mapName="ASCENT"
         onLaunchPlaybook={() => {
           const btn = Array.from(document.querySelectorAll("button")).find((b) =>
             /^playbook$/i.test((b.textContent || "").trim()),
           );
           btn?.click();
         }}
-        teamName={"Cloud9" || "Cloud9"}
+        teamName="Cloud9"
       />
       <div className="panel-heading">
         <div>

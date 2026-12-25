@@ -6,6 +6,7 @@ import {
   getPlayersProfile,
   type MapInfo,
   type PlayerDossier,
+  type RoundEvidence,
   type RiotAssetBundle,
 } from "@/lib/api";
 import ChampionPlayersStage, {

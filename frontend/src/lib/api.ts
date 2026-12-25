@@ -128,6 +128,7 @@ export interface SpatialCluster {
 }
 
 export interface SightlineVector {
+  killer_team?: string | null;
   killer_u: number;
   killer_v: number;
   victim_u: number;
@@ -640,7 +641,9 @@ export interface RiotAbilityAsset {
   display_icon: string;
 }
 
+export type AgentAsset = RiotAgentAsset;
 export interface RiotAgentAsset {
+  bust_portrait?: string | null;
   name: string;
   slug: string;
   display_icon: string;
