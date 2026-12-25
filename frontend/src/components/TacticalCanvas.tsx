@@ -23,6 +23,7 @@ import {
 import { findAbilityAsset, findAgentAsset, findWeaponAsset } from "@/lib/assets";
 import { playSfx } from "@/lib/sfx";
 import KillBannerOverlay from "@/components/KillBannerOverlay";
+import VctReplayHud from "@/components/VctReplayHud";
 import HoloArena3D from "@/components/HoloArena3D";
 
 interface EmptyMapHint {
@@ -2923,6 +2924,7 @@ export default function TacticalCanvas({
             stamps={stamps}
           />
         )}
+      <VctReplayHud playhead={playhead} replay={replay} replayTrails={replayTrails} riotAssets={riotAssets} />
       <KillBannerOverlay playhead={playhead} replay={replay} />
         <div className="auto-cam-stage" style={{ ...drop1AutoCamStyle, opacity: view25D ? 0 : 1, pointerEvents: view25D ? "none" : "auto" }}>
           <canvas

@@ -23,11 +23,11 @@ interface ActiveKillBanner {
 }
 
 function getStreakTier(streak: number): { color: string; glow: string; label: string } {
-  if (streak >= 5) return { color: "#FBBF24", glow: "rgba(251, 191, 36, 0.78)", label: "5K ACE" };
-  if (streak === 4) return { color: "#FF4655", glow: "rgba(255, 70, 85, 0.74)", label: "QUAD KILL" };
-  if (streak === 3) return { color: "#C084FC", glow: "rgba(192, 132, 252, 0.7)", label: "TRIPLE KILL" };
-  if (streak === 2) return { color: "#38BDF8", glow: "rgba(56, 189, 248, 0.68)", label: "DOUBLE KILL" };
-  return { color: "#00D8FF", glow: "rgba(0, 216, 255, 0.65)", label: "ELIMINATION" };
+  if (streak >= 5) return { color: "#FBBF24", glow: "rgba(251, 191, 36, 0.85)", label: "5K ACE" };
+  if (streak === 4) return { color: "#FF4655", glow: "rgba(255, 70, 85, 0.8)", label: "QUAD KILL" };
+  if (streak === 3) return { color: "#C084FC", glow: "rgba(192, 132, 252, 0.78)", label: "TRIPLE KILL" };
+  if (streak === 2) return { color: "#38BDF8", glow: "rgba(56, 189, 248, 0.75)", label: "DOUBLE KILL" };
+  return { color: "#00D8FF", glow: "rgba(0, 216, 255, 0.72)", label: "ELIMINATION" };
 }
 
 export default function KillBannerOverlay({ replay, playhead }: KillBannerOverlayProps) {
@@ -36,47 +36,33 @@ export default function KillBannerOverlay({ replay, playhead }: KillBannerOverla
   const activeBanner: ActiveKillBanner | null = useMemo(() => {
     if (!replay || !replay.timeline || replay.timeline.length === 0) return null;
 
-    const rawKills = replay.timeline.filter((e) => e.type === "kill");
-    if (rawKills.length === 0) return null;
-
-    // Normalize kill timestamps smoothly against replay duration & playhead
-    const orderedKills = rawKills.map((k, idx) => {
-      const rec = k as unknown as Record<string, unknown>;
-      const rawSec =
-        typeof k.clock_seconds === "number"
-          ? k.clock_seconds
-          : typeof rec.t === "number"
-            ? rec.t
-            : typeof rec.elapsed_seconds === "number"
-              ? rec.elapsed_seconds
-              : idx * 4.5 + 3.0;
-      return { ev: k, t: rawSec };
-    });
-
-    // If timestamps are sorted descending (Valorant 100s countdown clock), invert to elapsed playhead
-    const isCountdown =
-      orderedKills.length >= 2 && orderedKills[0].t > orderedKills[orderedKills.length - 1].t + 1.5;
-    const maxClock = Math.max(100, ...orderedKills.map((x) => x.t));
-    const normalized = orderedKills
-      .map((x) => ({ ev: x.ev, t: isCountdown ? Math.max(0, maxClock - x.t) : x.t }))
+    const kills = replay.timeline
+      .filter((e) => e.type === "kill")
+      .map((ev, idx) => ({
+        ev,
+        t: typeof ev.clock_seconds === "number" && Number.isFinite(ev.clock_seconds) ? ev.clock_seconds : idx * 5 + 4,
+      }))
       .sort((a, b) => a.t - b.t);
 
+    if (kills.length === 0) return null;
+
+    // Match the most recent kill within a generous 3.4s broadcast showcase window
     let latestIdx = -1;
-    for (let i = 0; i < normalized.length; i += 1) {
-      const dt = playhead - normalized[i].t;
-      if (dt >= -0.15 && dt <= 2.9) {
+    for (let i = 0; i < kills.length; i += 1) {
+      const dt = playhead - kills[i].t;
+      if (dt >= -0.25 && dt <= 3.4) {
         latestIdx = i;
       }
     }
     if (latestIdx < 0) return null;
 
-    const ev = normalized[latestIdx].ev;
+    const ev = kills[latestIdx].ev;
     if (ev.type !== "kill") return null;
 
     const killerKey = (ev.killer || "PLAYER").toLowerCase();
     let streak = 0;
     for (let i = 0; i <= latestIdx; i += 1) {
-      const k = normalized[i].ev;
+      const k = kills[i].ev;
       if (k.type === "kill" && (k.killer || "").toLowerCase() === killerKey) {
         streak += 1;
       }
@@ -87,7 +73,7 @@ export default function KillBannerOverlay({ replay, playhead }: KillBannerOverla
     const tier = getStreakTier(streak);
 
     return {
-      id: `${replay.series_id}-${replay.round_number}-${latestIdx}-${normalized[latestIdx].t.toFixed(1)}`,
+      id: `${replay.series_id}-${replay.round_number}-${latestIdx}-${kills[latestIdx].t.toFixed(1)}`,
       killer: (ev.killer || "AGENT").toUpperCase(),
       victim: (ev.victim || "TARGET").toUpperCase(),
       weapon,
@@ -126,13 +112,13 @@ export default function KillBannerOverlay({ replay, playhead }: KillBannerOverla
         <div className="val-kb-shockwave" />
         <svg className="val-kb-svg" viewBox="0 0 180 96">
           <polygon
-            fill="rgba(7, 13, 25, 0.92)"
+            fill="rgba(7, 13, 25, 0.94)"
             points="90,10 156,48 90,86 24,48"
             stroke={activeBanner.tierColor}
-            strokeWidth="2.2"
+            strokeWidth="2.4"
           />
           <polygon
-            fill={`${activeBanner.tierColor}2a`}
+            fill={`${activeBanner.tierColor}30`}
             points="90,19 138,48 90,77 42,48"
             stroke={activeBanner.tierColor}
             strokeWidth="1.6"

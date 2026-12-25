@@ -148,9 +148,18 @@ export default function WarRoom() {
       }
     };
     document.addEventListener("fullscreenchange", onFsChange);
+    const onSwitchMap = (ev: Event) => {
+      const detail = (ev as CustomEvent<string>).detail;
+      if (detail) {
+        setSelectedMap(detail);
+        playSfx("radar");
+      }
+    };
+    window.addEventListener("aegis-switch-map", onSwitchMap);
     window.addEventListener("keydown", onFsKey);
     return () => {
       document.removeEventListener("fullscreenchange", onFsChange);
+      window.removeEventListener("aegis-switch-map", onSwitchMap);
       window.removeEventListener("keydown", onFsKey);
     };
   }, []);
