@@ -315,7 +315,13 @@ export default function ChampionPlayersStage({
   const weaponAsset = useMemo(() => {
     if (!riotAssets || !primary?.primaryWeapon) return null;
     const wLow = primary.primaryWeapon.toLowerCase();
-    return riotAssets.weapons.find((w) => w.name.toLowerCase() === wLow) ?? null;
+    const rawWeapons = (riotAssets as unknown as { weapons?: unknown }).weapons;
+    const list: Array<{ name?: string; display_icon?: string }> = Array.isArray(rawWeapons)
+      ? rawWeapons
+      : rawWeapons && typeof rawWeapons === "object"
+        ? Object.values(rawWeapons as Record<string, { name?: string; display_icon?: string }>)
+        : [];
+    return list.find((w) => (w?.name || "").toLowerCase() === wLow) ?? null;
   }, [riotAssets, primary]);
 
   const teamTheme = resolveTeamAtmosphere(primary?.team);
@@ -385,7 +391,13 @@ export default function ChampionPlayersStage({
     const low = mapName.toLowerCase();
     const mapObj = maps.find((m) => m.name.toLowerCase() === low);
     if (mapObj?.splash_url) return mapObj.splash_url;
-    const assetMap = riotAssets?.maps.find((m) => m.name.toLowerCase() === low);
+    const rawMaps = (riotAssets as unknown as { maps?: unknown } | null)?.maps;
+    const mapList: Array<{ name?: string; splash?: string }> = Array.isArray(rawMaps)
+      ? rawMaps
+      : rawMaps && typeof rawMaps === "object"
+        ? Object.values(rawMaps as Record<string, { name?: string; splash?: string }>)
+        : [];
+    const assetMap = mapList.find((m) => (m?.name || "").toLowerCase() === low);
     return assetMap?.splash ?? mapObj?.display_image_url ?? null;
   }
 
