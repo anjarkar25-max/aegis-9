@@ -23,7 +23,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "STRATOS // VCT Tactical War Room",
+  title: "AEGIS-9 // VCT Tactical War Room",
   description:
     "Broadcast-grade VALORANT esports scouting intelligence powered by verified GRID telemetry.",
 };

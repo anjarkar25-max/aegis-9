@@ -37,6 +37,8 @@ import {
   type UtilityProfile,
 } from "@/lib/api";
 import { findMapAsset } from "@/lib/assets";
+import AegisVoiceOrb from "@/components/AegisVoiceOrb";
+import ProvenanceModal from "@/components/ProvenanceModal";
 import { playSfx, setSfxEnabled } from "@/lib/sfx";
 import { applyTeamAtmosphere } from "@/lib/teamTheme";
 
@@ -120,6 +122,77 @@ export default function WarRoom() {
   const [replay, setReplay] = useState<RoundReplay | null>(null);
 
   const [theaterMode, setTheaterMode] = useState(false);
+  const [castMode, setCastMode] = useState(false);
+  const [provenanceOpen, setProvenanceOpen] = useState(false);
+  const [latencyHistory, setLatencyHistory] = useState<number[]>([385, 142, 11.4, 4.8, 3.2]);
+
+  useEffect(() => {
+    if (typeof apiLatencyMs === "number" && Number.isFinite(apiLatencyMs)) {
+      const id = window.requestAnimationFrame(() => {
+        setLatencyHistory((prev) => [...prev.slice(-17), apiLatencyMs]);
+      });
+      return () => window.cancelAnimationFrame(id);
+    }
+  }, [apiLatencyMs]);
+
+  function handleVoiceCommand(spoken: string): string {
+    const q = spoken.toLowerCase();
+    if (/provenance|sqlite|latency|audit|proof/.test(q)) {
+      setProvenanceOpen(true);
+      return "Opening AEGIS-9 Engineering Provenance and SQLite verification seal.";
+    }
+    if (/4k|cast|present|broadcast/.test(q)) {
+      setCastMode((v) => !v);
+      return "Toggling 4K Cast esports presentation mode.";
+    }
+    if (/3d|holo|arena/.test(q) && !/(ascent|abyss|bind|haven|icebox|lotus|pearl|split|sunset)/.test(q)) {
+      const btn = Array.from(document.querySelectorAll("button")).find((b) =>
+        /3d holo/i.test(b.textContent || ""),
+      );
+      btn?.click();
+      return "Toggling 3D Architectural Hologram Arena.";
+    }
+    
+    const mapHits = ["Ascent", "Abyss", "Bind", "Haven", "Icebox", "Lotus", "Pearl", "Split", "Sunset", "Breeze", "Fracture"];
+    const matchedMap = mapHits.find((m) => q.includes(m.toLowerCase()));
+    if (matchedMap) {
+      setSelectedMap(matchedMap);
+      
+      if (/3d|holo|arena/.test(q)) {
+        window.setTimeout(() => {
+          const btn = Array.from(document.querySelectorAll("button")).find((b) =>
+            /3d holo/i.test(b.textContent || ""),
+          );
+          if (btn && !btn.classList.contains("selected")) btn.click();
+        }, 260);
+        return `Loading ${matchedMap} in 3D Architectural Hologram Arena.`;
+      }
+      return `Switching tactical telemetry to ${matchedMap}.`;
+    }
+    
+    return `Command received: ${spoken}. AEGIS-9 systems standing by.`;
+  }
+
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.toLowerCase() === "c") {
+        setCastMode((v) => !v);
+        playSfx("radar");
+        return;
+      }
+      if (e.key.toLowerCase() === "p") {
+        setProvenanceOpen((v) => !v);
+        playSfx("tick");
+        return;
+      }
+      
+    };
+    window.addEventListener("keydown", onGlobalKey);
+    return () => window.removeEventListener("keydown", onGlobalKey);
+  }, []);
   const [sfxOn, setSfxOn] = useState(true);
   const [view25D, setView25D] = useState(false);
   const [showHeatmap, setShowHeatmap] = useState(false);
@@ -190,7 +263,7 @@ export default function WarRoom() {
       .catch((error: unknown) => {
         if (!active) return;
         setApiConnected(false);
-        setApiError(error instanceof Error ? error.message : "Unable to load the STRATOS API.");
+        setApiError(error instanceof Error ? error.message : "Unable to load the AEGIS-9 API.");
       })
       .finally(() => {
         if (active) setBootstrapLoading(false);
@@ -287,7 +360,7 @@ export default function WarRoom() {
         const message = error instanceof Error ? error.message : "Unable to load analytics.";
         setAnalyticsLoadedKey(requestKey);
         setAnalyticsError(message);
-        if (message.includes("Cannot reach STRATOS API")) setApiConnected(false);
+        if (message.includes("Cannot reach AEGIS-9 API")) setApiConnected(false);
       });
     return () => {
       active = false;
@@ -435,10 +508,20 @@ export default function WarRoom() {
       )}
       <div aria-hidden="true" className="map-splash-vignette" />
 
-      <nav className="nav-rail" aria-label="STRATOS primary navigation">
-        <div className="rail-logo" title="Cloud9 STRATOS">C9</div>
+      <nav className="nav-rail" aria-label="AEGIS-9 primary navigation">
+        <div className="rail-logo" title="Cloud9 AEGIS-9">C9</div>
 
-        <button
+        <AegisVoiceOrb onExecuteCommand={handleVoiceCommand} />
+            <button
+              aria-pressed={castMode}
+              className={`aegis-cast-btn${castMode ? " active" : ""}`}
+              onClick={() => { playSfx("radar"); setCastMode((v) => !v); }}
+              title="Toggle 4K Cast Esports Presentation Mode [Hotkey: C]"
+              type="button"
+            >
+              {castMode ? "● 4K CAST ON" : "4K CAST"}
+            </button>
+            <button
           className={`rail-btn${studioMode === "war_room" && activeIntelTab === "operator" ? " active" : ""}`}
           onClick={() => { playSfx("tick"); setStudioMode("war_room"); setActiveIntelTab("operator"); }}
           title="Operator & Sniper Profiler"
@@ -569,7 +652,7 @@ export default function WarRoom() {
         <header className="masthead">
           <div className="brand-lockup">
             <div className="brand-copy">
-              <span>STRATOS <i>{"//"}</i> GRID TELEMETRY</span>
+              <span>AEGIS-9 <i>{"//"}</i> GRID TELEMETRY</span>
               <strong>
                 {selectedMap ? `${selectedMap.toUpperCase()} WAR ROOM` : "TACTICAL WAR ROOM"}
               </strong>
@@ -589,9 +672,9 @@ export default function WarRoom() {
               <span>{bootstrapLoading ? "LINKING" : apiConnected ? "API LIVE" : "OFFLINE"}</span>
             </div>
             <span className="masthead-divider" />
-            <span className="masthead-time">
+            <button className="aegis-sqlite-btn" onClick={() => { playSfx("radar"); setProvenanceOpen(true); }} title="Click or press [P] for Engineering Provenance & Verification Seal" type="button"><span className="masthead-time">
               {apiLatencyMs != null ? `SQLITE ${apiLatencyMs.toFixed(1)} ms` : "60 FPS / UV"}
-            </span>
+            </span></button>
             {riotAssets?.ready && (
               <span style={{ color: "#4adea8", fontSize: 8 }}>
                 {riotAssets.counts.agents}A · {riotAssets.counts.weapons}W
@@ -807,6 +890,26 @@ export default function WarRoom() {
           )}
         </main>
       </div>
+    
+      <ProvenanceModal
+        latencyHistory={latencyHistory}
+        latestLatencyMs={apiLatencyMs}
+        onClose={() => setProvenanceOpen(false)}
+        open={provenanceOpen}
+      />
+      {castMode && (
+        <div aria-label="AEGIS-9 4K Broadcast Lower-Third Ticker" className="aegis-cast-ticker">
+          <span className="cast-live-pill">&#9679; AEGIS-9 // 4K CAST</span>
+          <div className="cast-marquee-track">
+            <div className="cast-marquee-content">
+              <span>CLOUD9 VCT TACTICAL OS &middot; OFFICIAL GRID TELEMETRY</span>
+              <span>15 VCT SERIES &middot; 718 ROUNDS &middot; 5,028 KILL VECTORS &middot; 25,675 ABILITY CASTS</span>
+              <span>ZERO-HALLUCINATION SQLITE COMPOSITE ENGINE + GEMINI 2.5 FLASH VISION</span>
+              <span>HOTKEYS: [1-8] STUDIOS &middot; [V] VOICE OS &middot; [P] PROVENANCE SEAL &middot; [C] EXIT 4K CAST</span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

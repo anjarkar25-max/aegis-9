@@ -4686,3 +4686,461 @@ body.stratos-3d-active .canvas-wrap {
     grid-template-columns: 270px minmax(0, 1fr) 280px;
   }
 }
+
+/* === DROP 3 (AEGIS-9): VOICE ORB, PROVENANCE HUD, 4K CAST & 100VH REPLAY FIX === */
+
+/* 1. Keep Replay Dock (Win-Prob, AUTO-CAM, KILL-CAM, VOICE CAST, REC 60FPS) 100% inside 100vh! */
+.war-room.replay-cinema .command-bar,
+.war-room.replay-cinema .quick-briefs,
+.war-room.replay-cinema .quick-prompts {
+  padding-top: 3px !important;
+  padding-bottom: 3px !important;
+}
+
+.war-room.replay-cinema .tactical-panel {
+  max-height: calc(100vh - 118px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.war-room.replay-cinema .canvas-wrap {
+  min-height: 290px !important;
+  max-height: calc(100vh - 220px) !important;
+  flex: 1 1 auto !important;
+}
+
+.replay-floating-dock {
+  position: relative !important;
+  z-index: 12 !important;
+  flex-shrink: 0 !important;
+  background: rgba(5, 9, 18, 0.96) !important;
+  border-top: 1px solid rgba(0, 216, 255, 0.35) !important;
+}
+
+/* 2. Clickable SQLITE Provenance Pill */
+.aegis-sqlite-btn {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  transition: filter 150ms ease, transform 150ms ease;
+}
+
+.aegis-sqlite-btn:hover {
+  filter: brightness(1.35) drop-shadow(0 0 8px rgba(0, 216, 255, 0.55));
+  transform: translateY(-1px);
+}
+
+/* 3. Stark Voice Command Orb */
+.aegis-voice-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.aegis-voice-orb {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 7px;
+  border: 1px solid rgba(0, 216, 255, 0.55);
+  background: radial-gradient(circle at 18% 50%, rgba(0, 216, 255, 0.28), rgba(5, 11, 24, 0.92));
+  color: #e0f2fe;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  cursor: pointer;
+  transition: all 160ms ease;
+}
+
+.aegis-voice-orb .orb-core {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #00d8ff;
+  box-shadow: 0 0 12px #00d8ff;
+  animation: orbBreath 2.4s ease-in-out infinite;
+}
+
+.aegis-voice-orb.state-listening {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.22);
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.5);
+}
+
+.aegis-voice-orb.state-listening .orb-core {
+  background: #34d399;
+  box-shadow: 0 0 16px #34d399;
+  animation: orbListen 520ms ease-in-out infinite alternate;
+}
+
+.aegis-voice-orb.state-speaking {
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.2);
+}
+
+.aegis-voice-orb.state-speaking .orb-core {
+  background: #fbbf24;
+  box-shadow: 0 0 16px #fbbf24;
+}
+
+@keyframes orbBreath {
+  0%, 100% { transform: scale(0.92); opacity: 0.85; }
+  50% { transform: scale(1.18); opacity: 1; }
+}
+
+@keyframes orbListen {
+  from { transform: scale(0.85); }
+  to { transform: scale(1.45); }
+}
+
+.aegis-cmd-trigger {
+  padding: 4px 7px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(7, 12, 24, 0.9);
+  color: #94a3b8;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.aegis-cmd-trigger:hover {
+  border-color: #00d8ff;
+  color: #ffffff;
+}
+
+.aegis-voice-toast {
+  position: fixed;
+  top: 52px;
+  right: 18px;
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid rgba(0, 216, 255, 0.55);
+  background: rgba(4, 9, 19, 0.94);
+  backdrop-filter: blur(12px);
+  color: #e0f2fe;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
+}
+
+.aegis-voice-toast .toast-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #00d8ff;
+  box-shadow: 0 0 10px #00d8ff;
+}
+
+.aegis-voice-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 310px;
+  z-index: 95;
+  border: 1px solid rgba(0, 216, 255, 0.45);
+  background: rgba(5, 10, 20, 0.96);
+  backdrop-filter: blur(16px);
+  padding: 10px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.8);
+}
+
+.aegis-pop-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #7ee0ff;
+  margin-bottom: 8px;
+}
+
+.aegis-pop-head button {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.aegis-pop-form {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.aegis-pop-form input {
+  flex: 1;
+  padding: 5px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: #030711;
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+}
+
+.aegis-pop-form button {
+  padding: 5px 10px;
+  border: 1px solid #00d8ff;
+  background: rgba(0, 216, 255, 0.2);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.aegis-pop-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.aegis-pop-chips button {
+  padding: 4px 7px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(11, 19, 34, 0.85);
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  cursor: pointer;
+}
+
+.aegis-pop-chips button:hover {
+  border-color: #00d8ff;
+  color: #ffffff;
+}
+
+/* 4. 4K CAST Toggle & VCT Broadcast Lower-Third Ticker */
+.aegis-cast-btn {
+  padding: 4px 9px;
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  background: rgba(251, 191, 36, 0.12);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.aegis-cast-btn.active {
+  background: #f59e0b;
+  color: #050912;
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.65);
+}
+
+.war-room.cast-mode .quick-briefs,
+.war-room.cast-mode .quick-prompts {
+  display: none !important;
+}
+
+.aegis-cast-ticker {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30px;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  border-top: 1px solid rgba(0, 216, 255, 0.5);
+  background: rgba(4, 8, 17, 0.94);
+  backdrop-filter: blur(12px);
+  overflow: hidden;
+}
+
+.cast-live-pill {
+  flex-shrink: 0;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  background: linear-gradient(90deg, #ff4655, #b91c1c);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+
+.cast-marquee-track {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.cast-marquee-content {
+  display: inline-flex;
+  gap: 44px;
+  padding-left: 100%;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: #cbd5e1;
+  animation: castTickerScroll 28s linear infinite;
+}
+
+@keyframes castTickerScroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-100%); }
+}
+
+/* 5. Engineering Provenance HUD Modal */
+.aegis-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(2, 5, 12, 0.78);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.aegis-modal-card {
+  width: min(760px, 100%);
+  border: 1px solid rgba(0, 216, 255, 0.45);
+  background: linear-gradient(160deg, #071021 0%, #040812 100%);
+  padding: 20px 22px;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85), 0 0 40px rgba(0, 174, 239, 0.18);
+  display: grid;
+  gap: 14px;
+}
+
+.aegis-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.aegis-modal-head h2 {
+  margin: 4px 0 0;
+  font-size: 22px;
+  letter-spacing: 0.05em;
+  color: #ffffff;
+}
+
+.aegis-modal-close {
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 70, 85, 0.55);
+  background: rgba(255, 70, 85, 0.16);
+  color: #fecdd3;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.prov-seal-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.prov-seal-badge {
+  padding: 10px 12px;
+  border: 1px solid rgba(16, 185, 129, 0.5);
+  background: rgba(16, 185, 129, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.prov-seal-badge.warn {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.08);
+}
+
+.prov-seal-badge.speed {
+  border-color: rgba(0, 216, 255, 0.5);
+  background: rgba(0, 216, 255, 0.1);
+}
+
+.prov-seal-badge strong {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #ffffff;
+  letter-spacing: 0.06em;
+}
+
+.prov-seal-badge span {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  color: #cbd5e1;
+}
+
+.prov-corpus-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 7px;
+}
+
+.prov-stat {
+  padding: 9px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(5, 10, 20, 0.85);
+  text-align: center;
+}
+
+.prov-stat span {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  color: #94a3b8;
+  margin-bottom: 3px;
+}
+
+.prov-stat strong {
+  font-size: 18px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.prov-spark-card {
+  padding: 10px 12px;
+  border: 1px solid rgba(56, 189, 248, 0.26);
+  background: rgba(4, 8, 17, 0.9);
+}
+
+.prov-spark-head {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+.prov-spark-head strong {
+  color: #7ee0ff;
+}
+
+.prov-spark-svg {
+  width: 100%;
+  height: 60px;
+  display: block;
+}
+
+.prov-footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  color: #64748b;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  padding-top: 8px;
+}

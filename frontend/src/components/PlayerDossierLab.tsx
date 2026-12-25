@@ -39,17 +39,42 @@ function normalizePlayer(raw: PlayerDossier): ChampionPlayer {
   const mapsPlayed = asNum(rec.maps_played ?? rec.maps_count ?? rec.maps, 0);
 
   const primaryAgent = asStr(rec.primary_agent, "Jett");
-  const rawAgents = Array.isArray(rec.agents)
-    ? rec.agents
-        .map((a) => (typeof a === "string" ? a : asStr((a as Record<string, unknown>)?.agent ?? (a as Record<string, unknown>)?.name)))
+  const candidateAgentSrc =
+    rec.agent_pool ??
+    rec.agents ??
+    rec.top_agents ??
+    rec.played_agents ??
+    rec.most_played_agents ??
+    [];
+  const rawAgents = Array.isArray(candidateAgentSrc)
+    ? candidateAgentSrc
+        .map((a) =>
+          typeof a === "string"
+            ? a
+            : asStr(
+                (a as Record<string, unknown>)?.agent ??
+                  (a as Record<string, unknown>)?.agent_name ??
+                  (a as Record<string, unknown>)?.name,
+              ),
+        )
         .filter(Boolean)
     : [];
   const agentList = Array.from(new Set([primaryAgent, ...rawAgents]));
 
   const primaryWeapon = asStr(rec.primary_weapon ?? rec.signature_weapon ?? rec.top_weapon, "Vandal");
 
-  const rawHighlights = Array.isArray(rec.highlight_rounds ?? rec.highlights ?? rec.proof_rounds)
-    ? ((rec.highlight_rounds ?? rec.highlights ?? rec.proof_rounds) as Array<Record<string, unknown>>)
+  const candidateHlSrc =
+    rec.top_rounds ??
+    rec.highlight_rounds ??
+    rec.highlights ??
+    rec.proof_rounds ??
+    rec.top_highlights ??
+    rec.signature_rounds ??
+    rec.multi_kill_rounds ??
+    rec.key_rounds ??
+    [];
+  const rawHighlights = Array.isArray(candidateHlSrc)
+    ? (candidateHlSrc as Array<Record<string, unknown>>)
     : [];
 
   const highlights: ChampionHighlight[] = rawHighlights.map((h, idx) => {
