@@ -665,7 +665,7 @@ def _aegis_enrich_matchup_projection(payload, attack_team: str = "", defense_tea
         return payload
 
     # Detect whether direct H2H sample is empty across both flat and nested summary shapes
-    summary = payload.get("summary") if isinstance(payload.get("summary"), dict) else None
+    summary = payload.get("summary") if isinstance(payload.get("summary"), dict) else (payload.get("head_to_head") if isinstance(payload.get("head_to_head"), dict) else None)
     atk_rounds = int(
         payload.get("attack_rounds")
         or payload.get("total_rounds")

@@ -6482,16 +6482,16 @@ body.aegis-replay-live .tactical-panel .aegis-replay-cockpit {
 
 /* === DROP 7A FINAL: VCT 5V5 SCOREBOARD, EXACT REPLAY CHROME COLLAPSE & CLEAN DIRECTOR PILL === */
 
-/* 1. Auto-Collapse ALL Detected Top War Room Bars During Live Replays */
-body.aegis-replay-live .war-room .cockpit-shell,
+/* 1. Safe Leaf-Only Top Chrome Collapse During Live Replays (NEVER hides masthead or workspace!) */
 body.aegis-replay-live .war-room .metric-ticker,
-body.aegis-replay-live .war-room .command-bar,
-body.aegis-replay-live .war-room .filters-bar,
+body.aegis-replay-live .war-room .ticker-cell,
+body.aegis-replay-live .war-room .ticker-left,
 body.aegis-replay-live .war-room .kpi-strip,
 body.aegis-replay-live .war-room .quick-briefs {
   display: none !important;
 }
 
+/* Keep the workspace & masthead 100% visible during replays */
 body.aegis-replay-live .war-room .aegis-main-grid {
   height: calc(100vh - 54px) !important;
   max-height: calc(100vh - 54px) !important;
