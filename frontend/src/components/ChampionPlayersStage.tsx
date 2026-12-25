@@ -97,7 +97,7 @@ const OFFICIAL_AGENT_FULLBODY: Record<string, string> = {
 
 function resolveGuaranteedFullPortrait(asset: { full_portrait?: string | null; bust_portrait?: string | null; display_icon?: string | null } | null, agentName: string): string {
   const key = agentName.trim().toLowerCase();
-  return asset?.full_portrait || OFFICIAL_AGENT_FULLBODY[key] || asset?.bust_portrait || asset?.display_icon || OFFICIAL_AGENT_FULLBODY.jett;
+  return OFFICIAL_AGENT_FULLBODY[key] || asset?.full_portrait || asset?.bust_portrait || asset?.display_icon || OFFICIAL_AGENT_FULLBODY.jett;
 }
 
 function getAgentKitTheme(agentName: string): AgentKitTheme {

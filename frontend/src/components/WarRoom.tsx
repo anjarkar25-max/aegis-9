@@ -252,20 +252,28 @@ export default function WarRoom() {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "e" }));
     });
 
-    // ACT 3 (13.2s): Playbook Studio + Auto-Build Counter-Strat + Live 3D Execute
+    // ACT 3 (13.2s): Playbook Studio + Auto-Build Counter-Strat + Live 3D Execute + Auto-Play!
     schedule(13200, () => {
       clickLeftRailStudio(/^playbook$/i);
       setAutoDirector({ active: true, step: "ACT 3 / 5 // A* PLAYBOOK 3D EXECUTE ENGINE" });
       playSfx("radar");
       speakDirectorLine("Switching to Playbook Studio. Computing A-star corridor paths and launching 3D volumetric execution.");
     });
-    schedule(14500, () => {
-      const btnAuto = Array.from(document.querySelectorAll("button")).find((b) => /auto-build/i.test(b.textContent || ""));
+    schedule(14400, () => {
+      const btnAuto = Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) => /auto-build/i.test(b.textContent || ""));
       btnAuto?.click();
     });
-    schedule(16200, () => {
-      const btn3dExec = Array.from(document.querySelectorAll("button")).find((b) => /3d execute/i.test(b.textContent || ""));
-      if (btn3dExec && btn3dExec.getAttribute("aria-pressed") !== "true") btn3dExec.click();
+    schedule(15600, () => {
+      const btn3dExec = Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) => /3d execute/i.test(b.textContent || ""));
+      if (btn3dExec && btn3dExec.getAttribute("aria-pressed") !== "true" && !/on/i.test(btn3dExec.textContent || "")) {
+        btn3dExec.click();
+      }
+    });
+    schedule(16600, () => {
+      const playBtn = Array.from(document.querySelectorAll<HTMLElement>(".playbook-studio button")).find((b) =>
+        /^▶$|^play$/i.test((b.textContent || "").trim()) || /play/i.test(b.getAttribute("aria-label") || ""),
+      );
+      playBtn?.click();
     });
 
     // ACT 4 (21.5s): VCT Map Veto Draft Simulator

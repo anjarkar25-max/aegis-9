@@ -107,14 +107,14 @@ export default function IntelSidebar({
   return (
     <aside className="intel-sidebar">
       <WhatIfSimulatorCard
-        mapName="ASCENT"
+        mapName={(operatorData?.map_name || "ASCENT")}
         onLaunchPlaybook={() => {
           const btn = Array.from(document.querySelectorAll("button")).find((b) =>
             /^playbook$/i.test((b.textContent || "").trim()),
           );
           btn?.click();
         }}
-        teamName="Cloud9"
+        teamName={(operatorData?.team || "Cloud9")}
       />
       <div className="panel-heading">
         <div>
