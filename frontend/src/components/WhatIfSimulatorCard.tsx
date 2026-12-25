@@ -5,7 +5,7 @@ import { playSfx } from "@/lib/sfx";
 
 interface WhatIfSimulatorCardProps {
   mapName?: string;
-  liveTeam?: string;
+  teamName?: string;
   baseWinPct?: number;
   onLaunchPlaybook?: () => void;
 }
@@ -46,34 +46,34 @@ const LEVERS: LeverDef[] = [
 
 export default function WhatIfSimulatorCard({
   mapName = "ASCENT",
-  liveTeam = "Cloud9",
+  teamName = "Cloud9",
   baseWinPct = 42.0,
   onLaunchPlaybook,
 }: WhatIfSimulatorCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [liveMap, setLiveMap] = useState(mapName);
-  const [liveTeam, setLiveTeam] = useState(liveTeam);
-
-  useEffect(() => {
-    setLiveMap(mapName);
-    setLiveTeam(liveTeam);
-  }, [mapName, liveTeam]);
-
-  useEffect(() => {
-    const onSync = (ev: Event) => {
-      const d = (ev as CustomEvent<{ mapName?: string; liveTeam?: string }>).detail;
-      if (d?.mapName) setLiveMap(d.mapName);
-      if (d?.liveTeam) setLiveTeam(d.liveTeam);
-    };
-    window.addEventListener("aegis-context-sync", onSync);
-    return () => window.removeEventListener("aegis-context-sync", onSync);
-  }, []);
+  const [liveTeam, setLiveTeam] = useState(teamName);
   const [active, setActive] = useState<Record<string, boolean>>({
     first_blood: true,
     smoke_op: false,
     full_buy: false,
     save_util: false,
   });
+
+  useEffect(() => {
+    setLiveMap(mapName);
+    setLiveTeam(teamName);
+  }, [mapName, teamName]);
+
+  useEffect(() => {
+    const onSync = (ev: Event) => {
+      const d = (ev as CustomEvent<{ mapName?: string; teamName?: string }>).detail;
+      if (d?.mapName) setLiveMap(d.mapName);
+      if (d?.teamName) setLiveTeam(d.teamName);
+    };
+    window.addEventListener("aegis-context-sync", onSync);
+    return () => window.removeEventListener("aegis-context-sync", onSync);
+  }, []);
 
   const deltaSum = LEVERS.reduce((acc, lv) => acc + (active[lv.id] ? lv.delta : 0), 0);
   const projected = Math.max(8, Math.min(94, Number((baseWinPct + deltaSum).toFixed(1))));
