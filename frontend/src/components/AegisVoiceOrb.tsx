@@ -62,6 +62,7 @@ export default function AegisVoiceOrb({ onExecuteCommand }: AegisVoiceOrbProps) 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [typedCmd, setTypedCmd] = useState("");
   const recRef = useRef<BrowserSpeechRecognition | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   const showToast = useCallback((msg: string, ms = 4200) => {
@@ -132,6 +133,25 @@ export default function AegisVoiceOrb({ onExecuteCommand }: AegisVoiceOrbProps) 
     }
   }, [status, runCommand, showToast]);
 
+  // Auto-close Quick Voice Console on outside click or Escape
+  useEffect(() => {
+    if (!paletteOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setPaletteOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPaletteOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    window.addEventListener("keydown", onEsc);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      window.removeEventListener("keydown", onEsc);
+    };
+  }, [paletteOpen]);
+
   // Hotkey: V triggers Voice Orb
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -147,7 +167,7 @@ export default function AegisVoiceOrb({ onExecuteCommand }: AegisVoiceOrbProps) 
   }, [handleOrbClick]);
 
   return (
-    <div className="aegis-voice-wrap">
+    <div className="aegis-voice-wrap" ref={wrapRef}>
       <button
         aria-label="AEGIS-9 Voice Command Orb"
         className={`aegis-voice-orb state-${status}`}

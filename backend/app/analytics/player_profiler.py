@@ -224,5 +224,57 @@ def get_players_profile(
         "team_filter": team or "all",
         "map_filter": map_name or "all",
         "count": len(records[:limit]),
-        "players": records[:limit],
+        "players": _enrich_agent_pools_sqlite(records)[:limit],
     }
+
+
+def _enrich_agent_pools_sqlite(players_list: list[dict]) -> list[dict]:
+    """Attach full multi-agent pools (top 5 distinct agents) & exact rounds/maps from stratos.sqlite."""
+    import sqlite3 as _sq
+    from collections import Counter as _Ctr, defaultdict as _dd
+    from pathlib import Path as _P
+
+    db_file = next(_P(".").rglob("stratos.sqlite"), None)
+    if not db_file or not players_list:
+        return players_list
+
+    con = _sq.connect(db_file)
+    try:
+        agent_counts: dict[str, _Ctr] = _dd(_Ctr)
+        rounds_seen: dict[str, set[tuple]] = _dd(set)
+        maps_seen: dict[str, set[str]] = _dd(set)
+
+        # Gather agents & round/map coverage from kills (killer + victim) and ability_casts
+        for sql in (
+            "SELECT killer, killer_agent, series_id, game_id, round_number, map_name FROM kills WHERE killer IS NOT NULL",
+            "SELECT victim, victim_agent, series_id, game_id, round_number, map_name FROM kills WHERE victim IS NOT NULL",
+            "SELECT player, agent, series_id, game_id, round_number, map_name FROM ability_casts WHERE player IS NOT NULL",
+        ):
+            try:
+                for p_name, ag_name, sid, gid, rnum, mname in con.execute(sql).fetchall():
+                    key = str(p_name).strip().lower()
+                    if ag_name and str(ag_name).strip():
+                        agent_counts[key][str(ag_name).strip()] += 1
+                    rounds_seen[key].add((str(sid), str(gid), int(rnum or 0)))
+                    if mname:
+                        maps_seen[key].add(str(mname).strip().lower())
+            except Exception:
+                continue
+
+        for item in players_list:
+            pname = str(item.get("player") or "").strip().lower()
+            ranked = [ag for ag, _ in agent_counts[pname].most_common(5)]
+            primary = str(item.get("primary_agent") or "").strip()
+            if primary and primary not in ranked:
+                ranked.insert(0, primary)
+            if ranked:
+                item["agent_pool"] = ranked[:5]
+                if not primary:
+                    item["primary_agent"] = ranked[0]
+            if rounds_seen[pname]:
+                item["rounds_played"] = max(int(item.get("rounds_played") or 0), len(rounds_seen[pname]))
+            if maps_seen[pname]:
+                item["maps_played"] = max(int(item.get("maps_played") or 0), len(maps_seen[pname]))
+    finally:
+        con.close()
+    return players_list

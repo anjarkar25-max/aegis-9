@@ -5318,3 +5318,109 @@ body.stratos-3d-active .canvas-wrap,
   font-weight: 800;
   cursor: pointer;
 }
+
+/* === DROP 5A: SINGLE-ROW MASTHEAD, TRUE FULL-3D & FLOATING REPLAY COCKPIT === */
+
+/* 1. Razor-Clean Single-Row Executive Masthead (zero 2-line wrapping!) */
+.masthead {
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  padding: 5px 12px !important;
+  min-height: 44px !important;
+  overflow: visible !important;
+}
+
+.masthead > * {
+  min-width: 0;
+}
+
+.masthead h1 {
+  font-size: clamp(14px, 1.35vw, 19px) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.masthead-actions,
+.masthead-right,
+.masthead-status,
+.header-controls,
+.masthead > div:last-child {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 5px !important;
+  flex-shrink: 0 !important;
+}
+
+.masthead button,
+.masthead .status-pill,
+.masthead .latency-pill,
+.aegis-director-btn,
+.aegis-drawer-btn,
+.aegis-cast-btn,
+.aegis-voice-orb {
+  white-space: nowrap !important;
+  font-size: 8.5px !important;
+  padding: 4px 7px !important;
+  line-height: 1.15 !important;
+}
+
+/* 2. True Full-Width 3D War Room when FULL 3D / [TAB] is active */
+.war-room.drawer-collapsed .aegis-main-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+.war-room.drawer-collapsed .tactical-panel {
+  grid-column: 1 / -1 !important;
+  width: 100% !important;
+}
+
+/* 3. Pinned In-Viewport Broadcast Replay Cockpit (ALWAYS 100% visible inside 100vh in 2D & 3D!) */
+.war-room.replay-cinema,
+body.stratos-3d-active .war-room {
+  max-height: 100vh !important;
+}
+
+.war-room.replay-cinema .tactical-panel,
+body.stratos-3d-active .tactical-panel {
+  position: relative !important;
+  height: calc(100vh - 116px) !important;
+  max-height: calc(100vh - 116px) !important;
+  min-height: 440px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+.war-room.cast-mode.replay-cinema .tactical-panel,
+body.stratos-3d-active .war-room.cast-mode .tactical-panel {
+  height: calc(100vh - 148px) !important;
+  max-height: calc(100vh - 148px) !important;
+}
+
+.war-room.replay-cinema .canvas-wrap,
+body.stratos-3d-active .canvas-wrap {
+  position: relative !important;
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+}
+
+.tactical-panel .replay-floating-dock {
+  position: absolute !important;
+  left: 10px !important;
+  right: 10px !important;
+  bottom: 10px !important;
+  z-index: 45 !important;
+  padding: 7px 10px !important;
+  border: 1px solid rgba(0, 216, 255, 0.5) !important;
+  background: rgba(4, 8, 17, 0.9) !important;
+  backdrop-filter: blur(16px) !important;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.78) !important;
+}
+
+.war-room.cast-mode .tactical-panel .replay-floating-dock {
+  bottom: 12px !important;
+}
