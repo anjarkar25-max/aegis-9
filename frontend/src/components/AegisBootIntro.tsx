@@ -8,14 +8,17 @@ interface AegisBootIntroProps {
 }
 
 export default function AegisBootIntro({ forceOpenToken = 0 }: AegisBootIntroProps) {
-  const [phase, setPhase] = useState<"active" | "wipe" | "done">(() => {
-    if (typeof window === "undefined") return "done";
+  const [phase, setPhase] = useState<"active" | "wipe" | "done">("done");
+
+  useEffect(() => {
     try {
-      return window.sessionStorage.getItem("aegis9_boot_seen") ? "done" : "active";
+      if (window.sessionStorage.getItem("aegis9_boot_seen")) return;
     } catch {
-      return "active";
+      // ignore storage errors
     }
-  });
+    const raf = window.requestAnimationFrame(() => setPhase("active"));
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
 
   useEffect(() => {
     if (forceOpenToken > 0) {
