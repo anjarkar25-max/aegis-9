@@ -770,7 +770,7 @@ export default function WarRoom() {
             <div className="brand-copy">
               <span>AEGIS-9 <i>{"//"}</i> GRID TELEMETRY</span>
               <strong>
-                {studioMode === "players" ? "CHAMPIONS PLAYERS STAGE" : studioMode === "playbook" ? `${(selectedMap || "VCT").toUpperCase()} PLAYBOOK STUDIO` : studioMode === "veto" ? "VCT MAP VETO SIMULATOR" : studioMode === "highlights" ? "BROADCAST HIGHLIGHT REELS" : studioMode === "brief" ? "COACHING MATCH BRIEF" : studioMode === "utility" ? `${(selectedMap || "VCT").toUpperCase()} UTILITY ENGINE` : studioMode === "matchup" ? `${(selectedMap || "VCT").toUpperCase()} MATCHUP RADAR` : `${(selectedMap || "ASCENT").toUpperCase()} WAR ROOM`}` : "TACTICAL WAR ROOM"}
+                {studioMode === "players" ? "CHAMPIONS PLAYERS STAGE" : studioMode === "playbook" ? `${(selectedMap || "VCT").toUpperCase()} PLAYBOOK STUDIO` : studioMode === "veto" ? "VCT MAP VETO SIMULATOR" : studioMode === "highlights" ? "BROADCAST HIGHLIGHT REELS" : studioMode === "brief" ? "COACHING MATCH BRIEF" : studioMode === "utility" ? `${(selectedMap || "VCT").toUpperCase()} UTILITY ENGINE` : studioMode === "matchup" ? `${(selectedMap || "VCT").toUpperCase()} MATCHUP RADAR` : selectedMap ? `${selectedMap.toUpperCase()} WAR ROOM` : "TACTICAL WAR ROOM"}
               </strong>
             </div>
             {opponentTeam && (

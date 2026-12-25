@@ -323,7 +323,10 @@ class StratCritiqueRequest(BaseModel):
 @app.post("/api/ai/critique-strat")
 def ai_critique_strat(payload: StratCritiqueRequest) -> dict[str, Any]:
     try:
-        return critique_drawn_strat(
+        _crit_res = critique_drawn_strat(
+    if isinstance(_crit_res, dict) and not isinstance(_crit_res.get('recommended_utility'), list):
+        _crit_res['recommended_utility'] = list(_crit_res.get('counter_utility') or _crit_res.get('utility') or [])
+    return _crit_res
             team=payload.team,
             map_name=payload.map_name,
             side=payload.side,
