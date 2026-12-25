@@ -2922,8 +2922,8 @@ export default function TacticalCanvas({
             replayTrails={replayTrails}
             stamps={stamps}
           />
-        <KillBannerOverlay playhead={playhead} replay={replay} />
         )}
+      <KillBannerOverlay playhead={playhead} replay={replay} />
         <div className="auto-cam-stage" style={{ ...drop1AutoCamStyle, opacity: view25D ? 0 : 1, pointerEvents: view25D ? "none" : "auto" }}>
           <canvas
             aria-label={`Interactive ${mapInfo?.name ?? "VALORANT"} tactical map.`}
