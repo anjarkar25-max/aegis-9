@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  getMaps,
   getPlayersProfile,
   type MapInfo,
   type PlayerDossier,
@@ -35,18 +36,19 @@ function normalizePlayer(raw: PlayerDossier): ChampionPlayer {
   const kd = asNum(rec.kd_ratio ?? rec.kd ?? rec.k_d, kills / Math.max(1, deaths));
   const openingKills = asNum(rec.opening_kills ?? rec.first_kills ?? rec.first_bloods ?? rec.fk, 0);
   const sniperKills = asNum(rec.sniper_kills ?? rec.op_kills ?? rec.operator_kills, 0);
-  const rounds = asNum(rec.rounds_played ?? rec.rounds ?? rec.sample_rounds, 0);
-  const mapsPlayed = asNum(rec.maps_played ?? rec.maps_count ?? rec.maps, 0);
+  const rounds = asNum(rec.rounds_played ?? rec.rounds_indexed ?? rec.total_rounds ?? rec.rounds ?? rec.sample_rounds ?? rec.round_count, 0);
+  const mapsPlayed = asNum(rec.maps_played ?? rec.maps_indexed ?? rec.unique_maps ?? rec.maps_count ?? (Array.isArray(rec.maps) ? rec.maps.length : rec.maps), 0);
 
   const primaryAgent = asStr(rec.primary_agent, "Jett");
   const candidateAgentSrc =
     rec.agent_pool ??
+    rec.agent_breakdown ??
     rec.agents ??
     rec.top_agents ??
     rec.played_agents ??
     rec.most_played_agents ??
     [];
-  const rawAgents = Array.isArray(candidateAgentSrc)
+  const rawAgents: string[] = Array.isArray(candidateAgentSrc)
     ? candidateAgentSrc
         .map((a) =>
           typeof a === "string"
@@ -58,7 +60,9 @@ function normalizePlayer(raw: PlayerDossier): ChampionPlayer {
               ),
         )
         .filter(Boolean)
-    : [];
+    : candidateAgentSrc && typeof candidateAgentSrc === "object"
+      ? Object.keys(candidateAgentSrc as Record<string, unknown>).filter(Boolean)
+      : [];
   const agentList = Array.from(new Set([primaryAgent, ...rawAgents]));
 
   const primaryWeapon = asStr(rec.primary_weapon ?? rec.signature_weapon ?? rec.top_weapon, "Vandal");
@@ -132,6 +136,7 @@ export default function PlayerDossierLab({ players, loading, riotAssets, onWatch
     loaded: false,
     items: [],
   });
+  const [fetchedMaps, setFetchedMaps] = useState<MapInfo[]>([]);
 
   const externalPlayers = players;
   const shouldFetch = !Array.isArray(externalPlayers) || externalPlayers.length === 0;
@@ -156,7 +161,20 @@ export default function PlayerDossierLab({ players, loading, riotAssets, onWatch
     return src.map(normalizePlayer);
   }, [externalPlayers, fetched.items]);
 
-  const resolvedMaps: MapInfo[] = [];
+  useEffect(() => {
+    let active = true;
+    getMaps()
+      .then((res) => {
+        const list = Array.isArray(res) ? res : (res as { maps?: MapInfo[] })?.maps ?? [];
+        if (active && list.length > 0) setFetchedMaps(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const resolvedMaps: MapInfo[] = fetchedMaps;
   const isLoading = Boolean(loading) || (shouldFetch && !fetched.loaded);
   
 

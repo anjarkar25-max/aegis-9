@@ -1,5 +1,24 @@
 from __future__ import annotations
 
+# === AEGIS-9 AUTO .ENV LOADER ===
+import os as _env_os
+from pathlib import Path as _EnvPath
+
+_AEGIS_ENV_LOADED = True
+for _cand_env in (_EnvPath(__file__).resolve().parents[2] / ".env", _EnvPath.cwd() / ".env"):
+    if _cand_env.exists():
+        for _raw_line in _cand_env.read_text(encoding="utf-8").splitlines():
+            _line = _raw_line.strip()
+            if not _line or _line.startswith("#") or "=" not in _line:
+                continue
+            _k, _v = _line.split("=", 1)
+            _k = _k.strip()
+            _v = _v.strip().strip('"').strip("'")
+            if _k and _v and not _env_os.environ.get(_k):
+                _env_os.environ[_k] = _v
+        break
+
+
 import re
 import time
 from typing import Any

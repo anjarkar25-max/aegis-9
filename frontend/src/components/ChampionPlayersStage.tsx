@@ -388,17 +388,43 @@ export default function ChampionPlayersStage({
   }
 
   function findMapSplash(mapName: string): string | null {
-    const low = mapName.toLowerCase();
-    const mapObj = maps.find((m) => m.name.toLowerCase() === low);
+    const low = mapName.trim().toLowerCase();
+    const mapObj = maps.find((m) => m.name.toLowerCase() === low) as unknown as Record<string, string | undefined> | undefined;
     if (mapObj?.splash_url) return mapObj.splash_url;
+    if (mapObj?.splash) return mapObj.splash;
+    if (mapObj?.list_view_icon) return mapObj.list_view_icon;
+
     const rawMaps = (riotAssets as unknown as { maps?: unknown } | null)?.maps;
-    const mapList: Array<{ name?: string; splash?: string }> = Array.isArray(rawMaps)
-      ? rawMaps
+    const mapList: Array<Record<string, string | undefined>> = Array.isArray(rawMaps)
+      ? (rawMaps as Array<Record<string, string | undefined>>)
       : rawMaps && typeof rawMaps === "object"
-        ? Object.values(rawMaps as Record<string, { name?: string; splash?: string }>)
+        ? Object.values(rawMaps as Record<string, Record<string, string | undefined>>)
         : [];
     const assetMap = mapList.find((m) => (m?.name || "").toLowerCase() === low);
-    return assetMap?.splash ?? mapObj?.display_image_url ?? null;
+    if (assetMap) {
+      return (
+        assetMap.splash ||
+        assetMap.splash_url ||
+        assetMap.list_view_icon ||
+        assetMap.stylized_background_image ||
+        assetMap.display_icon ||
+        null
+      );
+    }
+    const officialSplashes: Record<string, string> = {
+      abyss: "https://media.valorant-api.com/maps/224b0a95-48b9-f703-1bd8-67aca101a61f/splash.png",
+      ascent: "https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/splash.png",
+      bind: "https://media.valorant-api.com/maps/2c9d57ec-4431-9c5e-2939-8f9ef6dd5cba/splash.png",
+      breeze: "https://media.valorant-api.com/maps/2fb9a4fd-47b8-4e7d-a969-74b4046ebd53/splash.png",
+      fracture: "https://media.valorant-api.com/maps/b529448b-4d60-346e-e89e-00a4c527a405/splash.png",
+      haven: "https://media.valorant-api.com/maps/2bee0dc9-4ffe-519b-1cbd-7fbe763a6047/splash.png",
+      icebox: "https://media.valorant-api.com/maps/e2ad5c54-4114-a870-9641-8ea21279579a/splash.png",
+      lotus: "https://media.valorant-api.com/maps/2fe4ed3a-450a-948b-6d6b-e89a78e680a9/splash.png",
+      pearl: "https://media.valorant-api.com/maps/fd267378-4d1d-484f-ff52-77821ed10dc2/splash.png",
+      split: "https://media.valorant-api.com/maps/d960549e-485c-e861-8d71-aa9d1aed12a2/splash.png",
+      sunset: "https://media.valorant-api.com/maps/92584fbe-486a-b1b2-9faa-39b0f486b498/splash.png",
+    };
+    return officialSplashes[low] ?? mapObj?.display_image_url ?? null;
   }
 
   if (loading && players.length === 0) {
@@ -489,7 +515,7 @@ export default function ChampionPlayersStage({
               </div>
 
               <div className="champ-player-eyebrow">
-                {primary.rounds} ROUNDS &middot; {primary.mapsPlayed} MAPS INDEXED &middot; VERIFIED GRID SQLITE
+                {primary.rounds > 0 ? `${primary.rounds} ROUNDS` : `${primary.kills + primary.deaths} ENGAGEMENTS`} &middot; {primary.mapsPlayed > 0 ? `${primary.mapsPlayed} MAPS` : `${Math.max(1, primary.highlights.length)} HIGHLIGHT MAPS`} INDEXED &middot; VERIFIED GRID SQLITE
               </div>
               <h1 className="champ-hero-title">{primary.player.toUpperCase()}</h1>
 

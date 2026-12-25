@@ -564,12 +564,13 @@ export default function PlaybookStudio({
           ctx.fillText(`${tr.time.toFixed(1)}s`, ux, uy);
         } else if (tr.kind === "recon") {
           ctx.globalAlpha = isLive ? 1 : 0.26;
-          const pulse = t === 0 ? ((now * 0.00055) % 1) : ((t - tr.time) % 1.1) / 1.1;
+          const rawPulse = t === 0 ? ((now * 0.00055) % 1) : t >= tr.time ? (((t - tr.time) % 1.1) / 1.1) : 0;
+          const pulse = Math.max(0, Math.min(1, rawPulse));
           const maxR = 0.22 * Math.min(rect.width, rect.height);
           ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - pulse) * 0.9})`;
           ctx.lineWidth = 2.2;
           ctx.beginPath();
-          ctx.arc(ux, uy, 8 + pulse * maxR, 0, Math.PI * 2);
+          ctx.arc(ux, uy, Math.max(2, 8 + pulse * maxR), 0, Math.PI * 2);
           ctx.stroke();
           ctx.fillStyle = "rgba(14, 165, 233, 0.25)";
           ctx.beginPath();
@@ -605,7 +606,7 @@ export default function PlaybookStudio({
             ctx.strokeStyle = `rgba(251, 191, 36, ${(1 - p) * 0.8})`;
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.arc(ux, uy, 12 + p * 68, 0, Math.PI * 2);
+            ctx.arc(ux, uy, Math.max(2, 12 + Math.max(0, p) * 68), 0, Math.PI * 2);
             ctx.stroke();
           }
           ctx.fillStyle = "rgba(251, 191, 36, 0.38)";

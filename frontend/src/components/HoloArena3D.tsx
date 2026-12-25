@@ -87,7 +87,7 @@ function createArchitecturalFloorTexture(image: HTMLImageElement | null, mapName
       ctx.font = "bold 44px ui-monospace, monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(mapName.toUpperCase() || "STRATOS 3D", 512, 512);
+      ctx.fillText(mapName.toUpperCase() || "AEGIS-9 3D", 512, 512);
     }
   }
   const tex = new THREE.CanvasTexture(c);
@@ -441,7 +441,7 @@ export default function HoloArena3D({
 
     // Physically Lit Concrete/Slate Map Floor Slab (receives wall shadows!)
     const roughMap = createProceduralRoughnessMap();
-    const fallbackTex = createArchitecturalFloorTexture(null, "STRATOS");
+    const fallbackTex = createArchitecturalFloorTexture(null, "AEGIS-9");
     const slabMat = new THREE.MeshStandardMaterial({
       map: fallbackTex,
       roughnessMap: roughMap,
@@ -779,7 +779,7 @@ export default function HoloArena3D({
     disposeGroup(bundle.wallsGroup);
     const url = mapInfo?.display_image_url;
     if (!url) {
-      const fb = createArchitecturalFloorTexture(null, mapInfo?.name ?? "STRATOS");
+      const fb = createArchitecturalFloorTexture(null, mapInfo?.name ?? "AEGIS-9");
       bundle.slabMat.map?.dispose();
       bundle.slabMat.map = fb;
       bundle.slabMat.needsUpdate = true;
@@ -791,7 +791,7 @@ export default function HoloArena3D({
     img.crossOrigin = "anonymous";
     img.onload = () => {
       if (cancelled) return;
-      const floorTex = createArchitecturalFloorTexture(img, mapInfo?.name ?? "STRATOS");
+      const floorTex = createArchitecturalFloorTexture(img, mapInfo?.name ?? "AEGIS-9");
       bundle.slabMat.map?.dispose();
       bundle.slabMat.map = floorTex;
       bundle.slabMat.needsUpdate = true;
@@ -804,7 +804,7 @@ export default function HoloArena3D({
     };
     img.onerror = () => {
       if (cancelled) return;
-      const fb = createArchitecturalFloorTexture(null, mapInfo?.name ?? "STRATOS");
+      const fb = createArchitecturalFloorTexture(null, mapInfo?.name ?? "AEGIS-9");
       bundle.slabMat.map?.dispose();
       bundle.slabMat.map = fb;
       bundle.slabMat.needsUpdate = true;

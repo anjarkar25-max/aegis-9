@@ -5144,3 +5144,61 @@ body.stratos-3d-active .canvas-wrap {
   border-top: 1px solid rgba(148, 163, 184, 0.16);
   padding-top: 8px;
 }
+
+/* === DROP 4A: PINNED 100VH FLOATING REPLAY COCKPIT (2D & 3D) === */
+
+/* Ensure 3D Arena + Replay NEVER pushes the Replay Dock below the screen edge */
+body.stratos-3d-active .tactical-panel,
+.war-room.replay-cinema .tactical-panel {
+  position: relative !important;
+  height: calc(100vh - 108px) !important;
+  max-height: calc(100vh - 108px) !important;
+  min-height: 460px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+
+body.stratos-3d-active .canvas-wrap,
+.war-room.replay-cinema .canvas-wrap {
+  position: relative !important;
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: hidden !important;
+}
+
+/* Collapse bulky top bars during live replays so the 2D/3D Replay Arena commands the screen */
+.war-room.replay-cinema .kpi-strip,
+.war-room.replay-cinema .kpi-grid,
+.war-room.replay-cinema .quick-briefs,
+.war-room.replay-cinema .quick-briefs-row,
+.war-room.replay-cinema .quick-prompts,
+.war-room.replay-cinema .brief-strip {
+  display: none !important;
+}
+
+/* Pin the Broadcast Replay Dock cleanly at the bottom of the panel/canvas, always visible inside 100vh */
+.replay-floating-dock {
+  position: sticky !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: 30 !important;
+  flex: 0 0 auto !important;
+  padding: 6px 10px 8px !important;
+  background: linear-gradient(180deg, rgba(4, 8, 17, 0.9), rgba(4, 8, 17, 0.98)) !important;
+  backdrop-filter: blur(14px) !important;
+  border-top: 1px solid rgba(0, 216, 255, 0.45) !important;
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.65) !important;
+}
+
+/* Make 16:9 Cinema Reels splash artwork vivid & crisp on PLAYERS stage */
+.champ-reel-bg {
+  opacity: 0.62 !important;
+}
+
+.champ-reel-card:hover .champ-reel-bg {
+  opacity: 0.82 !important;
+}
