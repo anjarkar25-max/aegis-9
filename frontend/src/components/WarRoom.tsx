@@ -126,14 +126,6 @@ export default function WarRoom() {
   const [provenanceOpen, setProvenanceOpen] = useState(false);
   const [latencyHistory, setLatencyHistory] = useState<number[]>([385, 142, 11.4, 4.8, 3.2]);
 
-  useEffect(() => {
-    if (typeof apiLatencyMs === "number" && Number.isFinite(apiLatencyMs)) {
-      const id = window.requestAnimationFrame(() => {
-        setLatencyHistory((prev) => [...prev.slice(-17), apiLatencyMs]);
-      });
-      return () => window.cancelAnimationFrame(id);
-    }
-  }, [apiLatencyMs]);
 
   function handleVoiceCommand(spoken: string): string {
     const q = spoken.toLowerCase();
@@ -198,6 +190,15 @@ export default function WarRoom() {
   const [showHeatmap, setShowHeatmap] = useState(false);
   const [spotlightCallout, setSpotlightCallout] = useState<string | null>(null);
   const [apiLatencyMs, setApiLatencyMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (typeof apiLatencyMs === "number" && Number.isFinite(apiLatencyMs)) {
+      const id = window.requestAnimationFrame(() => {
+        setLatencyHistory((prev) => [...prev.slice(-17), apiLatencyMs]);
+      });
+      return () => window.cancelAnimationFrame(id);
+    }
+  }, [apiLatencyMs]);
   const [bootstrapLoading, setBootstrapLoading] = useState(true);
   const [analyticsLoadedKey, setAnalyticsLoadedKey] = useState("");
   const [matchupLoadedKey, setMatchupLoadedKey] = useState("");
