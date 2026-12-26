@@ -83,7 +83,10 @@ export default function VetoLab({
   }, [teams, defaultTeamA, defaultTeamB]);
 
   const [teamA, setTeamA] = useState(defaultTeamA || sortedTeams[0] || "Cloud9");
-  const [teamB, setTeamB];
+  const [teamB, setTeamB] = useState(
+    defaultTeamB || sortedTeams.find((t) => t !== (defaultTeamA || "Cloud9")) || "G2 Esports",
+  );
+
 
   // aegisMirrorGuard: prevent mirror Cloud9 vs Cloud9 drafts that hide veto map cards
   useEffect(() => {
@@ -92,9 +95,6 @@ export default function VetoLab({
       setTeamB(fallbackOpp);
     }
   }, [teamA, teamB]);
- = useState(
-    defaultTeamB || sortedTeams.find((t) => t !== (defaultTeamA || "Cloud9")) || "G2 Esports",
-  );
   const [format, setFormat] = useState<VetoFormat>("bo3");
   const [vetoState, setVetoState] = useState<{ key: string; data: VetoMatrixResponse | null }>({
     key: "",
