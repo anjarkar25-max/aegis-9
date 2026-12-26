@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getVetoMatrix, type RiotAssetBundle, type VetoMapEntry, type VetoMatrixResponse } from "@/lib/api";
 import { findMapAsset } from "@/lib/assets";
 import { playSfx } from "@/lib/sfx";
