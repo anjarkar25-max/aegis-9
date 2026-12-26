@@ -284,11 +284,19 @@ export default function WarRoom() {
 
     // ACT 4 (21.5s): VCT Map Veto Draft Simulator
     schedule(21500, () => {
+      // mirrorGuardAct4: guarantee distinct VCT opponent before launching Veto Lab
+      setOpponentTeam((prev: string) => {
+        const curTeam = (selectedTeam || "Cloud9").trim().toLowerCase();
+        if (!prev || prev.trim().toLowerCase() === curTeam || prev.trim().toLowerCase() === "solo") {
+          return curTeam === "nrg" ? "G2 Esports" : "NRG";
+        }
+        return prev;
+      });
       clickLeftRailStudio(/^veto$/i);
       setAutoDirector({ active: true, step: "ACT 4 / 5 // VCT MAP VETO SIMULATOR" });
       playSfx("ban");
       speakDirectorLine("Simulating VCT championship map veto drafts backed by historical GRID win rates.");
-      schedule(22400, () => {
+      schedule(22600, () => {
         const draftBtn = Array.from(document.querySelectorAll("button")).find((b) =>
           /auto-draft/i.test(b.textContent || ""),
         );
@@ -1055,7 +1063,7 @@ export default function WarRoom() {
           {!theaterMode && (
             <section className="metric-ticker" aria-label="Current sample telemetry ribbon">
               <div className="ticker-cell accent">
-                <div className="ticker-left">
+                <div data-aegis-replay-hide="true" className="ticker-left">
                   <span>OPERATOR SAMPLE</span>
                   <i>{operatorData?.sample_matches ?? "—"}M · {operatorData?.confidence_label.replace("_", " ") ?? "NO SAMPLE"}</i>
                 </div>

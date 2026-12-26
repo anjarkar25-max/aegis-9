@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useEffect, useState } from "react";
 import { getVetoMatrix, type RiotAssetBundle, type VetoMapEntry, type VetoMatrixResponse } from "@/lib/api";
 import { findMapAsset } from "@/lib/assets";
 import { playSfx } from "@/lib/sfx";
@@ -83,7 +83,16 @@ export default function VetoLab({
   }, [teams, defaultTeamA, defaultTeamB]);
 
   const [teamA, setTeamA] = useState(defaultTeamA || sortedTeams[0] || "Cloud9");
-  const [teamB, setTeamB] = useState(
+  const [teamB, setTeamB];
+
+  // aegisMirrorGuard: prevent mirror Cloud9 vs Cloud9 drafts that hide veto map cards
+  useEffect(() => {
+    if (teamA && (!teamB || teamA.trim().toLowerCase() === teamB.trim().toLowerCase())) {
+      const fallbackOpp = teamA.trim().toLowerCase() === "nrg" ? "G2 Esports" : "NRG";
+      setTeamB(fallbackOpp);
+    }
+  }, [teamA, teamB]);
+ = useState(
     defaultTeamB || sortedTeams.find((t) => t !== (defaultTeamA || "Cloud9")) || "G2 Esports",
   );
   const [format, setFormat] = useState<VetoFormat>("bo3");

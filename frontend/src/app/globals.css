@@ -6748,3 +6748,86 @@ body.aegis-replay-live .war-room .kpi-strip,
 body.aegis-replay-live .war-room .quick-briefs {
   display: none !important;
 }
+
+/* === DROP 8: DETERMINISTIC REPLAY CINEMA & ZERO-COLLISION MASTHEAD === */
+
+/* 1. Fix Masthead VS Matchup Badge overlapping ? API LIVE */
+.masthead {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  flex-wrap: nowrap !important;
+}
+
+.masthead > div:first-child {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+  overflow: hidden !important;
+}
+
+.masthead .vs-pill,
+.masthead .matchup-pill,
+.masthead .masthead-vs,
+.masthead .masthead-badge,
+.masthead .team-pill {
+  position: static !important;
+  max-width: 220px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  flex-shrink: 1 !important;
+}
+
+/* 2. Deterministic Leaf-Only Replay Top Bar Collapse (100% immune to workspace black-screen!) */
+body.aegis-replay-live [data-aegis-replay-hide="true"] {
+  display: none !important;
+}
+
+body.aegis-replay-live .war-room .aegis-main-grid {
+  height: calc(100vh - 52px) !important;
+  max-height: calc(100vh - 52px) !important;
+}
+
+body.aegis-replay-live .war-room.cast-mode .aegis-main-grid {
+  height: calc(100vh - 84px) !important;
+  max-height: calc(100vh - 84px) !important;
+}
+
+/* Hide redundant 3D hint bar during live replays so 5v5 VCT Scoreboard sits cleanly with zero overlap */
+body.aegis-replay-live .holo3d-hud-bar {
+  display: none !important;
+}
+
+body.aegis-replay-live .vct-replay-hud {
+  top: 8px !important;
+}
+
+/* Guarantee the Replay Scrubber sits cleanly visible at the bottom of .tactical-panel inside 100vh */
+body.aegis-replay-live .tactical-panel {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+}
+
+body.aegis-replay-live .tactical-panel .canvas-wrap {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+body.aegis-replay-live .tactical-panel .replay-floating-dock,
+body.aegis-replay-live .tactical-panel .aegis-replay-cockpit {
+  position: relative !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  padding: 6px 10px !important;
+  border-top: 1px solid rgba(0, 216, 255, 0.52) !important;
+  background: rgba(4, 8, 17, 0.96) !important;
+  z-index: 30 !important;
+}
