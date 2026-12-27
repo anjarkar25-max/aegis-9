@@ -6897,3 +6897,83 @@ body.aegis-replay-live .tactical-panel .canvas-wrap {
   min-height: 0 !important;
   max-height: calc(100vh - 138px) !important;
 }
+
+/* === DROP 10A: 100VH REPLAY CINEMA, ZERO-OVERLAP MASTHEAD & 3D PHYSICS PILLS === */
+
+/* 1. Collapse top 3 War Room strips reliably on BOTH body.aegis-replay-live AND .war-room.is-replay-live */
+.war-room.is-replay-live [data-aegis-replay-hide="true"],
+body.aegis-replay-live [data-aegis-replay-hide="true"],
+.war-room.is-replay-live .kpi-strip,
+.war-room.is-replay-live .quick-briefs,
+.war-room.is-replay-live .command-bar,
+.war-room.is-replay-live .filters-bar {
+  display: none !important;
+}
+
+.war-room.is-replay-live .aegis-main-grid,
+body.aegis-replay-live .war-room .aegis-main-grid {
+  height: calc(100vh - 50px) !important;
+  max-height: calc(100vh - 50px) !important;
+}
+
+.war-room.is-replay-live .tactical-panel .canvas-wrap,
+body.aegis-replay-live .tactical-panel .canvas-wrap {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: calc(100vh - 146px) !important;
+}
+
+.war-room.is-replay-live [data-aegis-replay-dock="true"],
+.war-room.is-replay-live .replay-floating-dock,
+.war-room.is-replay-live .aegis-replay-cockpit {
+  position: relative !important;
+  inset: auto !important;
+  transform: none !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  z-index: 40 !important;
+}
+
+/* 2. Guarantee Masthead VS badge NEVER overlaps ? API LIVE at any screen width */
+.masthead {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+
+.masthead [class*="vs"],
+.masthead [class*="matchup"],
+.masthead [class*="versus"] {
+  position: static !important;
+  left: auto !important;
+  right: auto !important;
+  transform: none !important;
+  max-width: 148px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  flex-shrink: 1 !important;
+}
+
+/* 3. Crisp 3D Physics & Chase-Cam HUD controls */
+.holo3d-hud-bar {
+  z-index: 36 !important;
+}
+
+.holo3d-cam-presets {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 4px !important;
+}
+
+.holo3d-cam-btn {
+  padding: 3px 6px !important;
+  font-size: 8.5px !important;
+  white-space: nowrap !important;
+}
