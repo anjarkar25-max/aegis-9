@@ -1,5 +1,5 @@
 "use client";
-import AbilityVfxStage, { type StageAbilityTrigger } from "@/components/AbilityVfxStage";
+import HeroStage3D from "@/components/HeroStage3D";
 import { resolveAgentCatalog } from "@/lib/valorantCatalog";
 /* eslint-disable @next/next/no-img-element */
 
@@ -461,25 +461,6 @@ export default function ChampionPlayersStage({
   maps,
   onLaunchHighlight,
 }: ChampionPlayersStageProps) {
-  const [vfxTrigger, setVfxTrigger] = useState<StageAbilityTrigger>(null);
-  const [inspect3DMode, setInspect3DMode] = useState(false);
-  const [stageTilt, setStageTilt] = useState({ rx: 0, ry: 0 });
-  const [ultBanner, setUltBanner] = useState<{ slot: string; label: string; accent: string } | null>(null);
-
-  function fireStageAbility(slot: "Q" | "E" | "X" | "3D", label: string, accentHex: string, agName: string) {
-    if (slot === "3D") {
-      setInspect3DMode((v) => !v);
-      playSfx("radar");
-      return;
-    }
-    const id = Date.now();
-    setVfxTrigger({ id, slot, label, accent: accentHex, agentName: agName });
-    setUltBanner({ slot, label, accent: accentHex });
-    playSfx(slot === "X" ? "ai" : "radar");
-    window.setTimeout(() => {
-      setUltBanner((cur) => (cur?.label === label ? null : cur));
-    }, slot === "X" ? 2300 : 1550);
-  }
 
   const [selectedName, setSelectedName] = useState<string>("");
   const [challengerName, setChallengerName] = useState<string>("");
@@ -837,39 +818,16 @@ export default function ChampionPlayersStage({
                   {effectiveAction === "ult" && <div aria-hidden="true" className="champ-ult-aura" />}
 
                   {primaryPortrait ? (
-                    <>
-                    <AbilityVfxStage
-                      accent={resolveAgentCatalog(activeAgentName).accent}
-                      inspect3D={inspect3DMode}
-                      trigger={vfxTrigger}
-                    />
-                    {ultBanner && (
-                      <div
-                        className={`champ-ult-banner slot-${ultBanner.slot.toLowerCase()}`}
-                        style={{ borderColor: ultBanner.accent, boxShadow: `0 0 28px ${ultBanner.accent}66` }}
-                      >
-                        <span className="champ-ult-slot" style={{ background: ultBanner.accent }}>
-                          {ultBanner.slot === "X" ? "ULTIMATE ACTIVATED" : `ABILITY [${ultBanner.slot}]`}
-                        </span>
-                        <strong>{ultBanner.label.toUpperCase()}</strong>
-                      </div>
-                    )}
-                    {inspect3DMode && (
-                      <div className="champ-3d-pins" aria-label="3D Holographic Inspect Pins">
-                        <div className="champ-3d-pin p1"><span>ROLE</span><strong>{resolveAgentCatalog(activeAgentName).role.toUpperCase()}</strong></div>
-                        <div className="champ-3d-pin p2"><span>K/D IMPACT</span><strong>{primary.kd.toFixed(2)}</strong></div>
-                        <div className="champ-3d-pin p3"><span>OPENING KILLS</span><strong>{primary.openingKills}</strong></div>
-                        <div className="champ-3d-pin p4"><span>SIGNATURE</span><strong>{(primary.primaryWeapon || "VANDAL").toUpperCase()}</strong></div>
-                      </div>
-                    )}
-                    <img
-                      alt={`${primary.player} as ${activeAgentName}`}
-                      className={`champ-fullbody-img${vfxTrigger ? ` vfx-anim-${vfxTrigger.slot.toLowerCase()}` : ""}${inspect3DMode ? " vfx-inspect-3d" : ""}`}
-                      onError={(e) => { (e.currentTarget as HTMLImageElement).src = resolveAgentCatalog(activeAgentName).faceCard; }}
-                      referrerPolicy="no-referrer"
-                      src={primaryPortrait}
-                    />
-                  </>
+                    <HeroStage3D
+              agentName={agentName || "Jett"}
+              kdRatio={Number(primary.kd) || 1.0}
+              openingKills={Number(primary.kills) || 0}
+              playerName={String(primary.player || "PRO")}
+              primaryWeapon={String(primary.primaryWeapon || "Vandal")}
+              roundsPlayed={Number(primary.rounds) || 24}
+              teamName={String(primary.team || "Cloud9")}
+              weaponIcon={weaponAsset?.display_icon || null}
+            />
                   ) : (
                     <div className="champ-no-art">{activeAgentName.toUpperCase()}</div>
                   )}
@@ -880,44 +838,7 @@ export default function ChampionPlayersStage({
               </div>
 
               {/* Signature Agent Ability Action Dock (Q / E / X / R) */}
-              <div className="champ-ability-dock">
-                <button
-                  className={`champ-ab-btn${effectiveAction === "leap" ? " active" : ""}`}
-                  onClick={() => triggerAbility("leap")}
-                  title="Keyboard shortcut: Q"
-                  type="button"
-                >
-                  <kbd>Q</kbd>
-                  <span>{kitTheme.qLabel}</span>
-                </button>
-                <button
-                  className={`champ-ab-btn${effectiveAction === "dash" ? " active" : ""}`}
-                  onClick={() => triggerAbility("dash")}
-                  title="Keyboard shortcut: E"
-                  type="button"
-                >
-                  <kbd>E</kbd>
-                  <span>{kitTheme.eLabel}</span>
-                </button>
-                <button
-                  className={`champ-ab-btn ult${effectiveAction === "ult" ? " active" : ""}`}
-                  onClick={() => triggerAbility("ult")}
-                  title="Keyboard shortcut: X"
-                  type="button"
-                >
-                  <kbd>X</kbd>
-                  <span>{kitTheme.xLabel}</span>
-                </button>
-                <button
-                  className={`champ-ab-btn${effectiveAction === "spin" ? " active" : ""}`}
-                  onClick={() => triggerAbility("spin")}
-                  title="Toggle 3D stage turntable"
-                  type="button"
-                >
-                  <kbd>3D</kbd>
-                  <span>INSPECT</span>
-                </button>
-              </div>
+              {/* Replaced by HeroStage3D authentic 28-agent dock */}
             </div>
 
             {/* RIGHT FLOATING INTEL WING (2-TAB CLEAN SWITCHER: WIDE 16:9 REELS & MORPHING RADAR) */}
