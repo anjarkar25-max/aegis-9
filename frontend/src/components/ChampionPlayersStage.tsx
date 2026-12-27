@@ -1,4 +1,6 @@
 "use client";
+import AbilityVfxStage, { type StageAbilityTrigger } from "@/components/AbilityVfxStage";
+import { resolveAgentCatalog } from "@/lib/valorantCatalog";
 /* eslint-disable @next/next/no-img-element */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -132,9 +134,12 @@ function resolveAgentChipIcon(asset: { display_icon?: string | null } | null, ag
   return OFFICIAL_AGENT_ICONS_STAGE[key] || asset?.display_icon || OFFICIAL_AGENT_ICONS_STAGE.jett;
 }
 
-function resolveGuaranteedFullPortrait(asset: { full_portrait?: string | null; bust_portrait?: string | null; display_icon?: string | null } | null, agentName: string): string {
-  const key = agentName.trim().toLowerCase();
-  return OFFICIAL_AGENT_FULLBODY[key] || asset?.full_portrait || asset?.bust_portrait || asset?.display_icon || OFFICIAL_AGENT_FULLBODY.jett;
+function resolveGuaranteedFullPortrait(
+  asset: { full_portrait?: string | null; bust_portrait?: string | null; display_icon?: string | null } | null,
+  agentName: string,
+): string {
+  const cat = resolveAgentCatalog(agentName);
+  return cat.fullPortrait || asset?.full_portrait || asset?.bust_portrait || cat.faceCard;
 }
 
 function getAgentKitTheme(agentName: string): AgentKitTheme {
@@ -456,6 +461,26 @@ export default function ChampionPlayersStage({
   maps,
   onLaunchHighlight,
 }: ChampionPlayersStageProps) {
+  const [vfxTrigger, setVfxTrigger] = useState<StageAbilityTrigger>(null);
+  const [inspect3DMode, setInspect3DMode] = useState(false);
+  const [stageTilt, setStageTilt] = useState({ rx: 0, ry: 0 });
+  const [ultBanner, setUltBanner] = useState<{ slot: string; label: string; accent: string } | null>(null);
+
+  function fireStageAbility(slot: "Q" | "E" | "X" | "3D", label: string, accentHex: string, agName: string) {
+    if (slot === "3D") {
+      setInspect3DMode((v) => !v);
+      playSfx("radar");
+      return;
+    }
+    const id = Date.now();
+    setVfxTrigger({ id, slot, label, accent: accentHex, agentName: agName });
+    setUltBanner({ slot, label, accent: accentHex });
+    playSfx(slot === "X" ? "ai" : "radar");
+    window.setTimeout(() => {
+      setUltBanner((cur) => (cur?.label === label ? null : cur));
+    }, slot === "X" ? 2300 : 1550);
+  }
+
   const [selectedName, setSelectedName] = useState<string>("");
   const [challengerName, setChallengerName] = useState<string>("");
   const [teamFilter, setTeamFilter] = useState<string>("ALL");
@@ -812,9 +837,34 @@ export default function ChampionPlayersStage({
                   {effectiveAction === "ult" && <div aria-hidden="true" className="champ-ult-aura" />}
 
                   {primaryPortrait ? (
+                    <AbilityVfxStage
+                      accent={resolveAgentCatalog(activeAgentName).accent}
+                      inspect3D={inspect3DMode}
+                      trigger={vfxTrigger}
+                    />
+                    {ultBanner && (
+                      <div
+                        className={`champ-ult-banner slot-${ultBanner.slot.toLowerCase()}`}
+                        style={{ borderColor: ultBanner.accent, boxShadow: `0 0 28px ${ultBanner.accent}66` }}
+                      >
+                        <span className="champ-ult-slot" style={{ background: ultBanner.accent }}>
+                          {ultBanner.slot === "X" ? "ULTIMATE ACTIVATED" : `ABILITY [${ultBanner.slot}]`}
+                        </span>
+                        <strong>{ultBanner.label.toUpperCase()}</strong>
+                      </div>
+                    )}
+                    {inspect3DMode && (
+                      <div className="champ-3d-pins" aria-label="3D Holographic Inspect Pins">
+                        <div className="champ-3d-pin p1"><span>ROLE</span><strong>{resolveAgentCatalog(activeAgentName).role.toUpperCase()}</strong></div>
+                        <div className="champ-3d-pin p2"><span>K/D IMPACT</span><strong>{primary.kdRatio.toFixed(2)}</strong></div>
+                        <div className="champ-3d-pin p3"><span>OPENING KILLS</span><strong>{primary.openingKills}</strong></div>
+                        <div className="champ-3d-pin p4"><span>SIGNATURE</span><strong>{(primary.primaryWeapon || "VANDAL").toUpperCase()}</strong></div>
+                      </div>
+                    )}
                     <img
                       alt={`${primary.player} as ${activeAgentName}`}
-                      className="champ-fullbody-img"
+                      className={`champ-fullbody-img${vfxTrigger ? ` vfx-anim-${vfxTrigger.slot.toLowerCase()}` : ""}${inspect3DMode ? " vfx-inspect-3d" : ""}`}
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).src = resolveAgentCatalog(activeAgentName).faceCard; }}
                       referrerPolicy="no-referrer"
                       src={primaryPortrait}
                     />

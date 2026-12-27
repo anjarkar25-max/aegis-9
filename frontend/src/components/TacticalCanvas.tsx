@@ -24,6 +24,7 @@ import { findAbilityAsset, findAgentAsset, findWeaponAsset } from "@/lib/assets"
 import { playSfx } from "@/lib/sfx";
 import KillBannerOverlay from "@/components/KillBannerOverlay";
 import VctReplayHud from "@/components/VctReplayHud";
+import MatchupFaceoffStrip from "@/components/MatchupFaceoffStrip";
 import HoloArena3D from "@/components/HoloArena3D";
 
 interface EmptyMapHint {
@@ -2924,6 +2925,13 @@ export default function TacticalCanvas({
             stamps={stamps}
           />
         )}
+      {!replay && matchupData && (
+        <MatchupFaceoffStrip
+          attackTeam={matchupData.attack_team || "Cloud9"}
+          defenseTeam={matchupData.defense_team || ""}
+          mapName={mapInfo?.name || matchupData.map_name || ""}
+        />
+      )}
       <VctReplayHud playhead={playhead} replay={replay} replayTrails={replayTrails} riotAssets={riotAssets} />
       <KillBannerOverlay playhead={playhead} replay={replay} />
         <div className="auto-cam-stage" style={{ ...drop1AutoCamStyle, opacity: view25D ? 0 : 1, pointerEvents: view25D ? "none" : "auto" }}>

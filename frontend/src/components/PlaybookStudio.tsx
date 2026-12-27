@@ -14,6 +14,7 @@ import {
   type PlaybookUtilityTrigger,
   type RiotAssetBundle,
 } from "@/lib/api";
+import { resolveAgentCatalog } from "@/lib/valorantCatalog";
 import { findAgentAsset } from "@/lib/assets";
 import { exportStageBinderPdf } from "@/lib/pdfExport";
 import { playSfx } from "@/lib/sfx";
@@ -127,6 +128,22 @@ function rayCircleDist(ox: number, oy: number, dx: number, dy: number, cx: numbe
   return null;
 }
 
+
+const PLAYBOOK_FACE_CACHE = new Map<string, HTMLImageElement>();
+function getPlaybookFaceImg(agentName: string, onLoadRedraw?: () => void): HTMLImageElement | null {
+  const cat = resolveAgentCatalog(agentName);
+  const existing = PLAYBOOK_FACE_CACHE.get(cat.key);
+  if (existing) return existing.complete && existing.naturalWidth > 0 ? existing : null;
+  if (typeof window === "undefined") return null;
+  const img = new window.Image();
+  img.crossOrigin = "anonymous";
+  img.referrerPolicy = "no-referrer";
+  img.onload = () => onLoadRedraw?.();
+  img.src = cat.faceCard;
+  PLAYBOOK_FACE_CACHE.set(cat.key, img);
+  return null;
+}
+
 export default function PlaybookStudio({
   maps,
   teams,
@@ -158,6 +175,7 @@ export default function PlaybookStudio({
   const [showVisionCones, setShowVisionCones] = useState(true);
   const [wallFogEnabled, setWallFogEnabled] = useState(true);
   const [execute3D, setExecute3D] = useState(false);
+  const [faceTick, setFaceTick] = useState(0);
   const [simTime, setSimTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);

@@ -6977,3 +6977,298 @@ body.aegis-replay-live .tactical-panel .canvas-wrap {
   font-size: 8.5px !important;
   white-space: nowrap !important;
 }
+
+/* === DROP 11: MASTER FACE CARDS, 5V5 COLLISION STRIP & RIOT ULTIMATE STAGE VFX === */
+
+/* 1. VCT 5v5 HEAD-TO-HEAD COLLISION SURFACE FACE-OFF STRIP */
+.h2h-faceoff-strip {
+  position: absolute;
+  top: 42px;
+  left: 10px;
+  right: 10px;
+  z-index: 28;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  padding: 5px 8px;
+  background: linear-gradient(180deg, rgba(5, 10, 22, 0.92), rgba(4, 8, 17, 0.78));
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-top: 2px solid #00d8ff;
+  backdrop-filter: blur(12px);
+  pointer-events: auto;
+}
+
+.h2h-roster {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.h2h-roster.def {
+  justify-content: flex-end;
+}
+
+.h2h-side-badge {
+  padding: 2px 6px;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.h2h-side-badge.atk {
+  background: rgba(0, 216, 255, 0.2);
+  color: #7ee0ff;
+  border-left: 2px solid #00d8ff;
+}
+
+.h2h-side-badge.def {
+  background: rgba(255, 70, 85, 0.2);
+  color: #fda4af;
+  border-right: 2px solid #ff4655;
+}
+
+.h2h-cards-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.h2h-face-card {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  background: rgba(10, 18, 34, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  min-width: 0;
+  transition: transform 140ms ease, border-color 140ms ease;
+}
+
+.h2h-face-card.atk {
+  border-bottom: 2px solid #00d8ff;
+}
+
+.h2h-face-card.def {
+  border-bottom: 2px solid #ff4655;
+}
+
+.h2h-face-card:hover {
+  transform: translateY(-2px);
+  border-color: #ffffff;
+}
+
+.h2h-face-card img {
+  width: 24px;
+  height: 24px;
+  object-fit: cover;
+  background: #040812;
+  flex-shrink: 0;
+}
+
+.h2h-face-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.05;
+}
+
+.h2h-face-meta strong {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.h2h-face-meta span {
+  font-family: var(--font-mono);
+  font-size: 7px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.h2h-vs-core {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  font-family: var(--font-mono);
+}
+
+.h2h-vs-core strong {
+  font-size: 13px;
+  font-weight: 900;
+  color: #fbbf24;
+  letter-spacing: 0.1em;
+}
+
+.h2h-vs-core span {
+  font-size: 7px;
+  color: #94a3b8;
+  letter-spacing: 0.08em;
+}
+
+/* 2. SIGNATURE UTILITY HABITS DUAL AGENT FACE CARD + ABILITY ICON */
+.aegis-util-dual-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+
+.aegis-util-face {
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  background: #060d1c;
+}
+
+.aegis-util-ab-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 17px;
+  height: 17px;
+  padding: 2px;
+  background: #040811;
+  border: 1px solid #00d8ff;
+  object-fit: contain;
+}
+
+/* 3. CHAMPIONS PLAYERS STAGE: RIOT-GRADE Q / E / X / 3D INSPECT ANIMATIONS */
+@keyframes aegisUpdraftLift {
+  0% { transform: translateY(0) scale(1); filter: drop-shadow(0 0 12px rgba(0, 216, 255, 0.5)); }
+  32% { transform: translateY(-34px) scale(1.06); filter: drop-shadow(0 28px 34px rgba(0, 216, 255, 0.95)); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes aegisTailwindDash {
+  0% { transform: translateX(0) skewX(0deg); }
+  22% { transform: translateX(36px) skewX(-12deg) scale(1.05); filter: drop-shadow(-26px 0 18px rgba(0, 216, 255, 0.95)); }
+  48% { transform: translateX(-14px) skewX(6deg); filter: drop-shadow(18px 0 16px rgba(56, 189, 248, 0.8)); }
+  100% { transform: translateX(0) skewX(0deg); }
+}
+
+@keyframes aegisUltimateSurge {
+  0% { transform: scale(1); filter: brightness(1); }
+  20% { transform: scale(1.12) translateY(-14px); filter: brightness(1.38) drop-shadow(0 0 42px rgba(251, 191, 36, 0.95)); }
+  55% { transform: scale(1.07) translateY(-8px); filter: brightness(1.22) drop-shadow(0 0 32px rgba(0, 216, 255, 0.9)); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+@keyframes aegisInspectFloat {
+  0%, 100% { transform: translateY(0) scale(1.05); filter: drop-shadow(0 0 26px rgba(0, 216, 255, 0.72)); }
+  50% { transform: translateY(-10px) scale(1.08); filter: drop-shadow(0 14px 36px rgba(0, 216, 255, 0.92)); }
+}
+
+.champ-fullbody-img.vfx-anim-q {
+  animation: aegisUpdraftLift 1.35s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.champ-fullbody-img.vfx-anim-e {
+  animation: aegisTailwindDash 1.15s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.champ-fullbody-img.vfx-anim-x {
+  animation: aegisUltimateSurge 2.1s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.champ-fullbody-img.vfx-inspect-3d {
+  animation: aegisInspectFloat 2.8s ease-in-out infinite !important;
+}
+
+.champ-ult-banner {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 24;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 24px;
+  background: rgba(4, 9, 20, 0.94);
+  border: 1.5px solid #00d8ff;
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  pointer-events: none;
+}
+
+.champ-ult-slot {
+  padding: 1px 8px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 900;
+  color: #040811;
+  letter-spacing: 0.14em;
+}
+
+.champ-ult-banner strong {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 0.14em;
+}
+
+.champ-3d-pins {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  pointer-events: none;
+}
+
+.champ-3d-pin {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  padding: 5px 9px;
+  background: rgba(5, 11, 24, 0.92);
+  border-left: 2px solid #00d8ff;
+  border-top: 1px solid rgba(56, 189, 248, 0.4);
+  font-family: var(--font-mono);
+  backdrop-filter: blur(8px);
+}
+
+.champ-3d-pin span {
+  font-size: 7.5px;
+  color: #7ee0ff;
+  letter-spacing: 0.1em;
+}
+
+.champ-3d-pin strong {
+  font-size: 11px;
+  color: #ffffff;
+}
+
+.champ-3d-pin.p1 { top: 20%; left: 10%; }
+.champ-3d-pin.p2 { top: 24%; right: 10%; border-left-color: #10b981; }
+.champ-3d-pin.p3 { bottom: 26%; left: 10%; border-left-color: #fbbf24; }
+.champ-3d-pin.p4 { bottom: 24%; right: 10%; border-left-color: #ff4655; }
+
+/* 4. Zero-Collision Masthead VS Badge (never overlaps ? API LIVE!) */
+.aegis-masthead-vs {
+  display: inline-flex !important;
+  position: static !important;
+  max-width: 136px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  margin-right: 6px !important;
+  flex-shrink: 1 !important;
+}

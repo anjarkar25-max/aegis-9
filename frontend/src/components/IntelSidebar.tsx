@@ -1,4 +1,5 @@
 "use client";
+import { resolveAbilityCatalog } from "@/lib/valorantCatalog";
 
 import WhatIfSimulatorCard from "@/components/WhatIfSimulatorCard";
 import { exportWarRoomDomBinder } from "@/lib/pdfExport";
@@ -873,7 +874,7 @@ function CoachIntel({
                 <div className="utility-habit-card" key={`${habit.agent}-${habit.ability_name}-${idx}`}>
                   {agentAsset?.display_icon ? (
                     <img
-                      alt={habit.agent ?? "Agent"}
+                      alt={habit.agent ?? resolveAbilityCatalog(habit.ability_name).agentName}
                       src={agentAsset.display_icon}
                       style={{ width: 26, height: 26, borderRadius: 3, border: `1px solid ${agentAsset.accent_color}` }}
                     />
@@ -894,7 +895,7 @@ function CoachIntel({
                       {habit.ability_name.replaceAll("-", " ")}
                     </div>
                     <div style={{ fontSize: 8.5, color: "#8b99af", fontFamily: "var(--font-mono)" }}>
-                      {habit.agent ?? "Agent"} · {habit.cast_rounds}/{habit.sample_rounds}R
+                      {habit.agent ?? resolveAbilityCatalog(habit.ability_name).agentName} · {habit.cast_rounds}/{habit.sample_rounds}R
                     </div>
                   </div>
                   <strong style={{ fontFamily: "var(--font-display)", fontSize: 19, color: "#38bdf8" }}>
