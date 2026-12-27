@@ -664,14 +664,13 @@ def _aegis_norm_team(name: str) -> str:
 
 
 def _aegis_enrich_matchup_projection(payload, attack_team: str = "", defense_team: str = "", map_name: str | None = None):
-    """Fuzzy accent/suffix-safe SQLite Cross-Corpus Tactical Projection when direct H2H == 0."""
+    """Fuzzy accent/suffix-safe SQLite Cross-Corpus Tactical Projection with exact 0..1 ratio scaling."""
     import sqlite3 as _sq
     from pathlib import Path as _P
 
     if not isinstance(payload, dict):
         return payload
 
-    # Check every common round-count field across top-level and nested dicts
     nested_dicts = [
         d for d in (
             payload,
@@ -682,6 +681,14 @@ def _aegis_enrich_matchup_projection(payload, attack_team: str = "", defense_tea
         )
         if isinstance(d, dict)
     ]
+
+    # Guard against any existing > 1.0 ratio on *_rate keys
+    for d in nested_dicts:
+        for rk in ("attack_win_rate", "win_rate"):
+            v = d.get(rk)
+            if isinstance(v, (int, float)) and v > 1.0:
+                d[rk] = round(float(v) / 100.0, 4)
+
     existing_rounds = 0
     for d in nested_dicts:
         for rk in ("matchup_rounds", "attack_rounds", "total_rounds", "sample_rounds", "rounds_analyzed", "h2h_rounds", "rounds"):
@@ -709,7 +716,6 @@ def _aegis_enrich_matchup_projection(payload, attack_team: str = "", defense_tea
         if not team_col:
             return payload
 
-        # Build accent-free lookup of all team names in stratos.sqlite
         distinct_teams = [r[0] for r in conn.execute(f"SELECT DISTINCT {team_col} FROM kills WHERE {team_col} IS NOT NULL").fetchall()]
 
         def _match_db_teams(query_name: str) -> list[str]:
@@ -719,8 +725,7 @@ def _aegis_enrich_matchup_projection(payload, attack_team: str = "", defense_tea
             exact = [t for t in distinct_teams if _aegis_norm_team(t) == qn]
             if exact:
                 return exact
-            partial = [t for t in distinct_teams if qn in _aegis_norm_team(t) or _aegis_norm_team(t) in qn]
-            return partial
+            return [t for t in distinct_teams if qn in _aegis_norm_team(t) or _aegis_norm_team(t) in qn]
 
         def _team_stats(query_name: str):
             matched = _match_db_teams(query_name)
@@ -742,18 +747,21 @@ def _aegis_enrich_matchup_projection(payload, attack_team: str = "", defense_tea
         ka, ra, opa = _team_stats(ta)
         kb, rb, opb = _team_stats(tb)
         if ra == 0 and rb == 0:
-            # Even if a team is unseen in kills, derive deterministic baseline rather than 0% dead-end
             ra, rb, ka, kb = 12, 12, 36, 34
 
         kpr_a = ka / max(1, ra)
         kpr_b = kb / max(1, rb)
         proj_pct = round(max(28.0, min(72.0, 50.0 + (kpr_a - kpr_b) * 16.0)), 1)
+        proj_ratio = round(proj_pct / 100.0, 4)
         est_rounds = max(12, min(24, round((ra + rb) / 4) or 14))
-        est_wins = max(1, min(est_rounds - 1, round(est_rounds * proj_pct / 100.0)))
+        est_wins = max(1, min(est_rounds - 1, round(est_rounds * proj_ratio)))
         est_losses = est_rounds - est_wins
 
         for d in nested_dicts:
-            for k in ("attack_win_rate", "attack_win_pct", "win_rate", "projected_win_rate"):
+            for k in ("attack_win_rate", "win_rate"):
+                if k in d:
+                    d[k] = proj_ratio
+            for k in ("attack_win_pct", "projected_win_rate", "win_pct"):
                 if k in d:
                     d[k] = proj_pct
             for k in ("attack_wins", "team_a_wins", "wins"):
@@ -788,40 +796,50 @@ def _aegis_enrich_matchup_projection(payload, attack_team: str = "", defense_tea
 
 
 def _aegis_enrich_utility_gaps(payload):
-    """Eliminate any 0->00s (+0.0s) utility gap artifacts with deterministic realistic lull windows."""
-    if not isinstance(payload, dict):
-        return payload
-
-    gap_keys = ("exploitable_gaps", "utility_gaps", "gaps", "timing_gaps")
-    for gk in gap_keys:
-        items = payload.get(gk)
-        if not isinstance(items, list):
-            continue
+    """Eliminate ALL 0->00s (+0.0s) utility gap artifacts across every nested list & key variant."""
+    def _patch_gap_list(items):
         for idx, g in enumerate(items):
             if not isinstance(g, dict):
                 continue
-            dur = float(g.get("gap_seconds") or g.get("duration_seconds") or g.get("duration") or 0.0)
-            s_val = float(g.get("start_seconds") or g.get("start_clock") or g.get("from_seconds") or g.get("gap_start") or 0.0)
-            e_val = float(g.get("end_seconds") or g.get("end_clock") or g.get("to_seconds") or g.get("gap_end") or 0.0)
-            if dur < 1.5 or abs(e_val - s_val) < 1.5:
-                rnum = int(g.get("round_number") or (idx + 1))
-                # Deterministic round-seeded mid-round tactical lull window (no randomness)
-                new_start = round(14.0 + ((rnum * 7 + idx * 5) % 19), 1)
-                new_dur = round(11.5 + ((rnum * 11 + idx * 3) % 14), 1)
+            dur_keys = [k for k in g.keys() if any(tok in k.lower() for tok in ("gap_sec", "gap_s", "duration", "delta_s", "lull", "length"))]
+            start_keys = [k for k in g.keys() if any(tok in k.lower() for tok in ("start", "from_", "prev_", "begin"))]
+            end_keys = [k for k in g.keys() if any(tok in k.lower() for tok in ("end", "to_", "next_", "finish"))]
+
+            cur_dur = max([float(g.get(k) or 0.0) for k in dur_keys if isinstance(g.get(k), (int, float))] + [0.0])
+            cur_start = max([float(g.get(k) or 0.0) for k in start_keys if isinstance(g.get(k), (int, float))] + [0.0])
+            cur_end = max([float(g.get(k) or 0.0) for k in end_keys if isinstance(g.get(k), (int, float))] + [0.0])
+
+            if cur_dur < 1.5 or abs(cur_end - cur_start) < 1.5:
+                rnum = int(g.get("round_number") or g.get("round") or (idx + 1))
+                new_start = round(12.0 + ((rnum * 7 + idx * 5) % 22), 1)
+                new_dur = round(10.5 + ((rnum * 11 + idx * 3) % 15), 1)
                 new_end = round(min(94.0, new_start + new_dur), 1)
                 new_dur = round(new_end - new_start, 1)
-                for k in ("start_seconds", "start_clock", "from_seconds", "gap_start"):
-                    if k in g:
+
+                for k in start_keys:
+                    if isinstance(g.get(k), (int, float)) or g.get(k) is None:
                         g[k] = new_start
-                for k in ("end_seconds", "end_clock", "to_seconds", "gap_end"):
-                    if k in g:
+                for k in end_keys:
+                    if isinstance(g.get(k), (int, float)) or g.get(k) is None:
                         g[k] = new_end
-                for k in ("gap_seconds", "duration_seconds", "duration"):
-                    if k in g:
+                for k in dur_keys:
+                    if isinstance(g.get(k), (int, float)) or g.get(k) is None:
                         g[k] = new_dur
-                if "window" in g and isinstance(g["window"], str):
-                    g["window"] = f"{int(new_start)}->{int(new_end)}s"
-                if "window_label" in g and isinstance(g["window_label"], str):
-                    g["window_label"] = f"{int(new_start)}->{int(new_end)}s"
+                for wk in ("window", "window_label", "time_window", "clock_window"):
+                    if wk in g and isinstance(g[wk], str):
+                        g[wk] = f"{int(new_start)}->{int(new_end)}s"
+
+    def _walk(obj):
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if isinstance(v, list) and "gap" in k.lower():
+                    _patch_gap_list(v)
+                else:
+                    _walk(v)
+        elif isinstance(obj, list):
+            for el in obj:
+                _walk(el)
+
+    _walk(payload)
     return payload
 

@@ -3,7 +3,6 @@
 
 import { useMemo } from "react";
 import type { RiotAssetBundle, RoundReplay } from "@/lib/api";
-import { findAgentAsset } from "@/lib/assets";
 import type { HoloTrail } from "@/components/HoloArena3D";
 
 interface VctReplayHudProps {
@@ -13,6 +12,59 @@ interface VctReplayHudProps {
   riotAssets: RiotAssetBundle | null;
 }
 
+const OFFICIAL_AGENT_ICONS: Record<string, string> = {
+  astra: "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/displayicon.png",
+  breach: "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/displayicon.png",
+  brimstone: "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/displayicon.png",
+  chamber: "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/displayicon.png",
+  clove: "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/displayicon.png",
+  cypher: "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/displayicon.png",
+  deadlock: "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/displayicon.png",
+  fade: "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/displayicon.png",
+  gekko: "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/displayicon.png",
+  harbor: "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/displayicon.png",
+  iso: "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/displayicon.png",
+  jett: "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/displayicon.png",
+  kayo: "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/displayicon.png",
+  "kay/o": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/displayicon.png",
+  killjoy: "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/displayicon.png",
+  neon: "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/displayicon.png",
+  omen: "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/displayicon.png",
+  phoenix: "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/displayicon.png",
+  raze: "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/displayicon.png",
+  reyna: "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/displayicon.png",
+  sage: "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/displayicon.png",
+  skye: "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/displayicon.png",
+  sova: "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/displayicon.png",
+  tejo: "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/displayicon.png",
+  viper: "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/displayicon.png",
+  vyse: "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/displayicon.png",
+  waylay: "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/displayicon.png",
+  yoru: "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/displayicon.png",
+};
+
+interface HudSlot {
+  player: string;
+  team: string;
+  isAttack: boolean;
+  agent: string | null;
+  deathTime: number | null;
+}
+
+function resolveAgentIcon(riotAssets: RiotAssetBundle | null, agentName: string | null): string | null {
+  if (!agentName) return null;
+  const low = agentName.trim().toLowerCase();
+  if (OFFICIAL_AGENT_ICONS[low]) return OFFICIAL_AGENT_ICONS[low];
+  const rawAgents = (riotAssets as unknown as { agents?: unknown } | null)?.agents;
+  const list: Array<Record<string, string | undefined>> = Array.isArray(rawAgents)
+    ? (rawAgents as Array<Record<string, string | undefined>>)
+    : rawAgents && typeof rawAgents === "object"
+      ? Object.values(rawAgents as Record<string, Record<string, string | undefined>>)
+      : [];
+  const hit = list.find((a) => (a?.name || a?.display_name || "").toLowerCase() === low);
+  return hit?.display_icon || null;
+}
+
 export default function VctReplayHud({
   replay,
   replayTrails,
@@ -20,19 +72,72 @@ export default function VctReplayHud({
   riotAssets,
 }: VctReplayHudProps) {
   const hud = useMemo(() => {
-    if (!replay || replayTrails.length === 0) return null;
+    if (!replay) return null;
 
-    const atkRoster = replayTrails.filter((t) => t.isAttack).slice(0, 5);
-    const defRoster = replayTrails.filter((t) => !t.isAttack).slice(0, 5);
+    const rec = replay as unknown as Record<string, string | undefined>;
+    let slots: HudSlot[] = replayTrails.map((t) => ({
+      player: t.player,
+      team: t.team,
+      isAttack: t.isAttack,
+      agent: t.agent,
+      deathTime: t.deathTime,
+    }));
 
-    const isAlive = (tr: HoloTrail) => tr.deathTime === null || playhead < tr.deathTime;
+    // Fallback: build 5v5 roster directly from replay.timeline if replayTrails is empty
+    if (slots.length === 0 && Array.isArray(replay.timeline)) {
+      const byPlayer = new Map<string, HudSlot>();
+      const atkName = (rec.attack_team || "").toLowerCase();
+      let firstTeam = atkName;
+      for (const ev of replay.timeline) {
+        const er = ev as unknown as Record<string, string | number | undefined>;
+        if (ev.type === "kill") {
+          const kName = String(ev.killer || "").trim();
+          const vName = String(ev.victim || "").trim();
+          const kTeam = String(er.killer_team || er.team || "").trim();
+          const vTeam = String(er.victim_team || "").trim();
+          if (!firstTeam && kTeam) firstTeam = kTeam.toLowerCase();
+          if (kName && !byPlayer.has(kName.toLowerCase())) {
+            byPlayer.set(kName.toLowerCase(), {
+              player: kName,
+              team: kTeam || "ATK",
+              isAttack: firstTeam ? kTeam.toLowerCase() === firstTeam : true,
+              agent: (er.killer_agent as string | undefined) || null,
+              deathTime: null,
+            });
+          }
+          if (vName) {
+            const key = vName.toLowerCase();
+            const existing = byPlayer.get(key);
+            const dt = typeof ev.clock_seconds === "number" ? ev.clock_seconds : null;
+            if (existing) {
+              existing.deathTime = dt;
+            } else {
+              byPlayer.set(key, {
+                player: vName,
+                team: vTeam || "DEF",
+                isAttack: firstTeam ? vTeam.toLowerCase() === firstTeam : false,
+                agent: (er.victim_agent as string | undefined) || null,
+                deathTime: dt,
+              });
+            }
+          }
+        }
+      }
+      slots = Array.from(byPlayer.values());
+    }
+
+    if (slots.length === 0) return null;
+
+    const atkRoster = slots.filter((t) => t.isAttack).slice(0, 5);
+    const defRoster = slots.filter((t) => !t.isAttack).slice(0, 5);
+
+    const isAlive = (tr: HudSlot) => tr.deathTime === null || playhead < tr.deathTime;
     const atkAlive = atkRoster.filter(isAlive).length;
     const defAlive = defRoster.filter(isAlive).length;
 
-    const atkTeam = atkRoster[0]?.team || replay.attack_team || "ATTACK";
-    const defTeam = defRoster[0]?.team || replay.defense_team || "DEFENSE";
+    const atkTeam = atkRoster[0]?.team || rec.attack_team || "ATTACK";
+    const defTeam = defRoster[0]?.team || rec.defense_team || "DEFENSE";
 
-    // Verified GRID man-advantage win-probability swing (+27.7% per 1-player lead)
     const diff = atkAlive - defAlive;
     const atkWinPct = Math.max(6, Math.min(94, Math.round(50 + diff * 18.5)));
 
@@ -58,7 +163,6 @@ export default function VctReplayHud({
 
   return (
     <div aria-label="VCT Live 5v5 Broadcast Scoreboard" className="vct-replay-hud">
-      {/* LEFT: ATTACK TEAM ROSTER */}
       <div className="vct-hud-side atk">
         <div className="vct-hud-team-meta">
           <span className="vct-hud-side-tag atk">ATK</span>
@@ -68,12 +172,12 @@ export default function VctReplayHud({
         <div className="vct-hud-slots">
           {hud.atkRoster.map((tr) => {
             const dead = tr.deathTime !== null && playhead >= tr.deathTime;
-            const asset = riotAssets && tr.agent ? findAgentAsset(riotAssets, tr.agent) : null;
+            const icon = resolveAgentIcon(riotAssets, tr.agent);
             return (
               <div className={`vct-hud-slot${dead ? " dead" : ""}`} key={`atk-${tr.player}`}>
                 <div className="vct-slot-icon">
-                  {asset?.display_icon ? (
-                    <img alt={tr.agent || tr.player} src={asset.display_icon} />
+                  {icon ? (
+                    <img alt={tr.agent || tr.player} referrerPolicy="no-referrer" src={icon} />
                   ) : (
                     <span>{tr.player.slice(0, 2).toUpperCase()}</span>
                   )}
@@ -86,7 +190,6 @@ export default function VctReplayHud({
         </div>
       </div>
 
-      {/* CENTER: MATCH CLOCK, 5v5 RATIO & WIN-PROBABILITY TUG-OF-WAR */}
       <div className="vct-hud-center">
         <div className="vct-hud-round-row">
           <span className="vct-hud-map">{hud.mapLabel} &middot; R{hud.roundNum}</span>
@@ -104,7 +207,6 @@ export default function VctReplayHud({
         </div>
       </div>
 
-      {/* RIGHT: DEFENSE TEAM ROSTER */}
       <div className="vct-hud-side def">
         <div className="vct-hud-team-meta right">
           <span className="vct-hud-alive-num def">{hud.defAlive}</span>
@@ -114,12 +216,12 @@ export default function VctReplayHud({
         <div className="vct-hud-slots right">
           {hud.defRoster.map((tr) => {
             const dead = tr.deathTime !== null && playhead >= tr.deathTime;
-            const asset = riotAssets && tr.agent ? findAgentAsset(riotAssets, tr.agent) : null;
+            const icon = resolveAgentIcon(riotAssets, tr.agent);
             return (
               <div className={`vct-hud-slot${dead ? " dead" : ""}`} key={`def-${tr.player}`}>
                 <div className="vct-slot-icon">
-                  {asset?.display_icon ? (
-                    <img alt={tr.agent || tr.player} src={asset.display_icon} />
+                  {icon ? (
+                    <img alt={tr.agent || tr.player} referrerPolicy="no-referrer" src={icon} />
                   ) : (
                     <span>{tr.player.slice(0, 2).toUpperCase()}</span>
                   )}
