@@ -456,6 +456,7 @@ export interface AbilityCastReplayEvent {
 }
 
 export interface KillReplayEvent {
+  is_sniper?: boolean;
   type: "kill";
   clock_seconds: number | null;
   occurred_at: string | null;

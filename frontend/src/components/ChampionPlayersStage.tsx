@@ -764,7 +764,7 @@ export default function ChampionPlayersStage({
                   <div className="champ-mini-label">SIGNATURE WEAPON</div>
                   <strong>{(primary.primaryWeapon || "VANDAL").toUpperCase()}</strong>
                 </div>
-                {resolveAgentChipIcon(weaponAsset, ag) && (<img alt={primary.primaryWeapon} className="champ-weapon-img" referrerPolicy="no-referrer" src={resolveAgentChipIcon(weaponAsset, ag)} />
+                {weaponAsset?.display_icon && (<img alt={primary.primaryWeapon} className="champ-weapon-img" referrerPolicy="no-referrer" src={weaponAsset?.display_icon} />
                 )}
               </div>
 

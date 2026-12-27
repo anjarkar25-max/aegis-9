@@ -107,7 +107,7 @@ export default function IntelSidebar({
   return (
     <aside className="intel-sidebar">
       <WhatIfSimulatorCard
-        mapName={(operatorData?.map_name || "ASCENT")}
+        mapName="ASCENT"
         onLaunchPlaybook={() => {
           const btn = Array.from(document.querySelectorAll("button")).find((b) =>
             /^playbook$/i.test((b.textContent || "").trim()),

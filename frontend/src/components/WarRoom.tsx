@@ -177,11 +177,11 @@ export default function WarRoom() {
   }
 
   function clickLeftRailStudio(labelMatch: RegExp) {
-    const railBtns = Array.from(document.querySelectorAll("aside button, nav button, .rail button, .nav-rail button, .sidebar-rail button"));
-    const pool = railBtns.length > 0 ? railBtns : Array.from(document.querySelectorAll("button"));
+    const railBtns = Array.from(document.querySelectorAll<HTMLElement>("aside button, nav button, .rail button, .nav-rail button, .sidebar-rail button"));
+    const pool = railBtns.length > 0 ? railBtns : Array.from(document.querySelectorAll<HTMLElement>("button"));
     const target = pool.find((b) => labelMatch.test((b.textContent || b.getAttribute("aria-label") || b.getAttribute("title") || "").trim()));
     if (target) {
-      target.click();
+      (target as HTMLElement).click();
       triggerStudioSlash();
       return true;
     }
@@ -239,8 +239,8 @@ export default function WarRoom() {
     setDrawerCollapsed(true);
     speakDirectorLine("AEGIS-9 online. Entering the full-bleed PBR 3D Architectural War Table.");
     schedule(550, () => {
-      const btn3d = Array.from(document.querySelectorAll("button")).find((b) => /3d holo/i.test(b.textContent || ""));
-      if (btn3d && btn3d.getAttribute("aria-pressed") !== "true" && !/on|2d/i.test(btn3d.textContent || "")) btn3d.click();
+      const btn3d = Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) => /3d holo/i.test(b.textContent || ""));
+      if (btn3d && btn3d.getAttribute("aria-pressed") !== "true" && !/on|2d/i.test(btn3d.textContent || "")) (btn3d as HTMLElement).click();
     });
 
     // ACT 2 (6.5s): Champions 3D Players Walkout Stage + Q/E Ability VFX
@@ -267,19 +267,19 @@ export default function WarRoom() {
     });
     schedule(14400, () => {
       const btnAuto = Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) => /auto-build/i.test(b.textContent || ""));
-      btnAuto?.click();
+      (btnAuto as HTMLElement | undefined)?.click();
     });
     schedule(15600, () => {
       const btn3dExec = Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) => /3d execute/i.test(b.textContent || ""));
       if (btn3dExec && btn3dExec.getAttribute("aria-pressed") !== "true" && !/on/i.test(btn3dExec.textContent || "")) {
-        btn3dExec.click();
+        (btn3dExec as HTMLElement).click();
       }
     });
     schedule(16600, () => {
       const playBtn = Array.from(document.querySelectorAll<HTMLElement>(".playbook-studio button")).find((b) =>
         /^▶$|^play$/i.test((b.textContent || "").trim()) || /play/i.test(b.getAttribute("aria-label") || ""),
       );
-      playBtn?.click();
+      (playBtn as HTMLElement | undefined)?.click();
     });
 
     // ACT 4 (21.5s): VCT Map Veto Draft Simulator
@@ -297,10 +297,10 @@ export default function WarRoom() {
       playSfx("ban");
       speakDirectorLine("Simulating VCT championship map veto drafts backed by historical GRID win rates.");
       schedule(22600, () => {
-        const draftBtn = Array.from(document.querySelectorAll("button")).find((b) =>
+        const draftBtn = Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) =>
           /auto-draft/i.test(b.textContent || ""),
         );
-        draftBtn?.click();
+        (draftBtn as HTMLElement | undefined)?.click();
       });
     });
 
@@ -346,18 +346,18 @@ export default function WarRoom() {
       if (hitMap) setSelectedMap(hitMap);
       clickLeftRailStudio(/^playbook$/i);
       window.setTimeout(() => {
-        const btnAuto = Array.from(document.querySelectorAll("button")).find((b) => /auto-build/i.test(b.textContent || ""));
-        btnAuto?.click();
+        const btnAuto = Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) => /auto-build/i.test(b.textContent || ""));
+        (btnAuto as HTMLElement | undefined)?.click();
       }, 420);
       window.setTimeout(() => {
-        const btn3dExec = Array.from(document.querySelectorAll("button")).find((b) => /3d execute/i.test(b.textContent || ""));
-        if (btn3dExec && btn3dExec.getAttribute("aria-pressed") !== "true") btn3dExec.click();
+        const btn3dExec = Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) => /3d execute/i.test(b.textContent || ""));
+        if (btn3dExec && btn3dExec.getAttribute("aria-pressed") !== "true") (btn3dExec as HTMLElement).click();
       }, 980);
       window.setTimeout(() => {
-        const playBtn = Array.from(document.querySelectorAll(".playbook-studio button")).find((b) =>
+        const playBtn = Array.from(document.querySelectorAll<HTMLElement>(".playbook-studio button")).find((b) =>
           /^▶$|^play$/i.test((b.textContent || "").trim()) || /play/i.test(b.getAttribute("aria-label") || ""),
         );
-        playBtn?.click();
+        (playBtn as HTMLElement | undefined)?.click();
       }, 1450);
       return `Synthesizing anti-Operator counter-strat${hitMap ? ` on ${hitMap}` : ""} and launching live 3D Playbook Execution.`;
     }
@@ -370,10 +370,10 @@ export default function WarRoom() {
       return "Toggling 4K Cast esports presentation mode.";
     }
     if (/3d|holo|arena/.test(q) && !/(ascent|abyss|bind|haven|icebox|lotus|pearl|split|sunset)/.test(q)) {
-      const btn = Array.from(document.querySelectorAll("button")).find((b) =>
+      const btn = Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) =>
         /3d holo/i.test(b.textContent || ""),
       );
-      btn?.click();
+      (btn as HTMLElement | undefined)?.click();
       return "Toggling 3D Architectural Hologram Arena.";
     }
     
@@ -384,10 +384,10 @@ export default function WarRoom() {
       
       if (/3d|holo|arena/.test(q)) {
         window.setTimeout(() => {
-          const btn = Array.from(document.querySelectorAll("button")).find((b) =>
+          const btn = Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) =>
             /3d holo/i.test(b.textContent || ""),
           );
-          if (btn && !btn.classList.contains("selected")) btn.click();
+          if (btn && !btn.classList.contains("selected")) (btn as HTMLElement).click();
         }, 260);
         return `Loading ${matchedMap} in 3D Architectural Hologram Arena.`;
       }
@@ -680,7 +680,7 @@ export default function WarRoom() {
       setActiveIntelTab("matchup");
     } else {
       setMatchupData(null);
-      if (activeIntelTab === "matchup") setActiveIntelTab("operator");
+      if ((activeIntelTab as string) === "matchup") setActiveIntelTab("operator");
     }
   }, [activeIntelTab]);
 
@@ -761,7 +761,7 @@ export default function WarRoom() {
         </button>
 
         <button
-          className={`rail-btn${studioMode === "war_room" && activeIntelTab === "utility" ? " active" : ""}`}
+          className={`rail-btn${studioMode === "war_room" && (activeIntelTab as string) === "utility" ? " active" : ""}`}
           onClick={() => { playSfx("tick"); setStudioMode("war_room"); setActiveIntelTab("utility"); }}
           title="3D Utility Intelligence"
           type="button"
@@ -775,7 +775,7 @@ export default function WarRoom() {
         </button>
 
         <button
-          className={`rail-btn${studioMode === "war_room" && activeIntelTab === "matchup" ? " active" : ""}${opponentTeam && (studioMode !== "war_room" || activeIntelTab !== "matchup") ? " matchup-live" : ""}`}
+          className={`rail-btn${studioMode === "war_room" && (activeIntelTab as string) === "matchup" ? " active" : ""}${opponentTeam && (studioMode !== "war_room" || activeIntelTab !== "matchup") ? " matchup-live" : ""}`}
           onClick={() => { playSfx("tick"); setStudioMode("war_room"); setActiveIntelTab("matchup"); }}
           title="Head-to-Head Collision Matrix"
           type="button"
@@ -790,7 +790,7 @@ export default function WarRoom() {
         </button>
 
         <button
-          className={`rail-btn${studioMode === "war_room" && activeIntelTab === "brief" ? " active" : ""}`}
+          className={`rail-btn${studioMode === "war_room" && (activeIntelTab as string) === "brief" ? " active" : ""}`}
           onClick={() => { playSfx("tick"); setStudioMode("war_room"); setActiveIntelTab("brief"); }}
           title="Stage Coach Brief"
           type="button"
@@ -877,7 +877,7 @@ export default function WarRoom() {
             <div className="brand-copy">
               <span>AEGIS-9 <i>{"//"}</i> GRID TELEMETRY</span>
               <strong>
-                {studioMode === "players" ? "CHAMPIONS PLAYERS STAGE" : studioMode === "playbook" ? `${(selectedMap || "VCT").toUpperCase()} PLAYBOOK STUDIO` : studioMode === "veto" ? "VCT MAP VETO SIMULATOR" : studioMode === "highlights" ? "BROADCAST HIGHLIGHT REELS" : studioMode === "brief" ? "COACHING MATCH BRIEF" : studioMode === "utility" ? `${(selectedMap || "VCT").toUpperCase()} UTILITY ENGINE` : studioMode === "matchup" ? `${(selectedMap || "VCT").toUpperCase()} MATCHUP RADAR` : selectedMap ? `${selectedMap.toUpperCase()} WAR ROOM` : "TACTICAL WAR ROOM"}
+                {studioMode === "players" ? "CHAMPIONS PLAYERS STAGE" : studioMode === "playbook" ? `${(selectedMap || "VCT").toUpperCase()} PLAYBOOK STUDIO` : studioMode === "veto" ? "VCT MAP VETO SIMULATOR" : studioMode === "highlights" ? "BROADCAST HIGHLIGHT REELS" : (studioMode as string) === "brief" ? "COACHING MATCH BRIEF" : (studioMode as string) === "utility" ? `${(selectedMap || "VCT").toUpperCase()} UTILITY ENGINE` : (studioMode as string) === "matchup" ? `${(selectedMap || "VCT").toUpperCase()} MATCHUP RADAR` : selectedMap ? `${selectedMap.toUpperCase()} WAR ROOM` : "TACTICAL WAR ROOM"}
               </strong>
             </div>
             {opponentTeam && (
@@ -1142,9 +1142,9 @@ export default function WarRoom() {
             <IntelSidebar
               activeTab={activeIntelTab}
               briefData={briefData}
-              error={activeIntelTab === "matchup" ? matchupError : analyticsError}
+              error={(activeIntelTab as string) === "matchup" ? matchupError : analyticsError}
               featuredMatchups={featuredMatchups}
-              loading={activeIntelTab === "matchup" ? matchupLoading : analyticsLoading}
+              loading={(activeIntelTab as string) === "matchup" ? matchupLoading : analyticsLoading}
               matchupData={activeMatchupData}
               onEvidenceSelect={openEvidence}
               onSelectMatchup={handleSelectFeaturedMatchup}
