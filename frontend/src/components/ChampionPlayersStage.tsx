@@ -837,6 +837,7 @@ export default function ChampionPlayersStage({
                   {effectiveAction === "ult" && <div aria-hidden="true" className="champ-ult-aura" />}
 
                   {primaryPortrait ? (
+                    <>
                     <AbilityVfxStage
                       accent={resolveAgentCatalog(activeAgentName).accent}
                       inspect3D={inspect3DMode}
@@ -856,7 +857,7 @@ export default function ChampionPlayersStage({
                     {inspect3DMode && (
                       <div className="champ-3d-pins" aria-label="3D Holographic Inspect Pins">
                         <div className="champ-3d-pin p1"><span>ROLE</span><strong>{resolveAgentCatalog(activeAgentName).role.toUpperCase()}</strong></div>
-                        <div className="champ-3d-pin p2"><span>K/D IMPACT</span><strong>{primary.kdRatio.toFixed(2)}</strong></div>
+                        <div className="champ-3d-pin p2"><span>K/D IMPACT</span><strong>{primary.kd.toFixed(2)}</strong></div>
                         <div className="champ-3d-pin p3"><span>OPENING KILLS</span><strong>{primary.openingKills}</strong></div>
                         <div className="champ-3d-pin p4"><span>SIGNATURE</span><strong>{(primary.primaryWeapon || "VANDAL").toUpperCase()}</strong></div>
                       </div>
@@ -868,6 +869,7 @@ export default function ChampionPlayersStage({
                       referrerPolicy="no-referrer"
                       src={primaryPortrait}
                     />
+                  </>
                   ) : (
                     <div className="champ-no-art">{activeAgentName.toUpperCase()}</div>
                   )}
