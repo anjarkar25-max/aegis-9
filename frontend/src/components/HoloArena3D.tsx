@@ -575,11 +575,20 @@ export default function HoloArena3D({
     replay,
     replayTrails,
     playbookSim,
+    mapName: mapInfo?.name ?? "ascent",
   });
 
   useEffect(() => {
-    liveRef.current = { playhead, autoCam, activeKillFocus, replay, replayTrails, playbookSim };
-  }, [playhead, autoCam, activeKillFocus, replay, replayTrails, playbookSim]);
+    liveRef.current = {
+      playhead,
+      autoCam,
+      activeKillFocus,
+      replay,
+      replayTrails,
+      playbookSim,
+      mapName: mapInfo?.name ?? "ascent",
+    };
+  }, [playhead, autoCam, activeKillFocus, replay, replayTrails, playbookSim, mapInfo?.name]);
 
   const sceneBundleRef = useRef<{
     scene: THREE.Scene;
@@ -628,7 +637,6 @@ export default function HoloArena3D({
       preserveDrawingBuffer: false,
       powerPreference: "high-performance",
     });
-    // Prevent synchronous ANGLE validateProgram false-positive console errors on Windows GPUs
     renderer.debug.checkShaderErrors = false;
     renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
     renderer.setSize(w0, h0);
@@ -734,9 +742,20 @@ export default function HoloArena3D({
     const ribbonsGroup = new THREE.Group();
     const replayGroup = new THREE.Group();
     const liveFxGroup = new THREE.Group();
-    scene.add(wallsGroup, beaconsGroup, heatGroup, staticGroup, ribbonsGroup, replayGroup, liveFxGroup, calloutGroup);
+    const throwArcsGroup = new THREE.Group();
+    scene.add(
+      wallsGroup,
+      beaconsGroup,
+      heatGroup,
+      staticGroup,
+      ribbonsGroup,
+      replayGroup,
+      liveFxGroup,
+      throwArcsGroup,
+      calloutGroup,
+    );
 
-    // Pre-allocate ALL live-FX geometries AND materials ONCE (zero shader churn at 15Hz/60Hz!)
+    // Pre-allocate ALL live-FX geometries AND materials ONCE (zero shader churn!)
     const sharedSmokeDomeGeo = new THREE.SphereGeometry(0.68, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2);
     const sharedSmokeWireGeo = new THREE.SphereGeometry(0.73, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2);
     const sharedFlashGeo = new THREE.SphereGeometry(0.32, 12, 12);
@@ -744,6 +763,9 @@ export default function HoloArena3D({
     const sharedRingGeo = new THREE.RingGeometry(0.84, 1.0, 24);
     const sharedDeathBarGeo = new THREE.BoxGeometry(0.55, 0.04, 0.1);
     const sharedSparkGeo = new THREE.BoxGeometry(0.06, 0.06, 0.16);
+    const sharedThrowOrbGeo = new THREE.SphereGeometry(0.095, 8, 8);
+    const sharedSpikeCoreGeo = new THREE.OctahedronGeometry(0.24, 0);
+    const sharedSpikeRingGeo = new THREE.RingGeometry(0.45, 0.58, 28);
 
     const sharedSmokeCoreMat = new THREE.MeshStandardMaterial({
       color: 0x4c1d95,
@@ -779,6 +801,36 @@ export default function HoloArena3D({
       opacity: 0.75,
     });
     const sharedDeathMat = new THREE.MeshBasicMaterial({ color: 0xff4655, transparent: true, opacity: 0.78 });
+
+    // Drop 9B: Shared Ballistic Utility Throw Arc + Spike Beacon Materials
+    const sharedArcSmokeMat = new THREE.LineBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.82 });
+    const sharedArcFlashMat = new THREE.LineBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92 });
+    const sharedArcReconMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.88 });
+    const sharedOrbSmokeMat = new THREE.MeshBasicMaterial({ color: 0xd8b4fe });
+    const sharedOrbFlashMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const sharedOrbReconMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
+    const sharedSpikeCoreMat = new THREE.MeshBasicMaterial({ color: 0xff4655 });
+    const sharedSpikeWireMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, wireframe: true });
+    const sharedSpikeRingMat = new THREE.MeshBasicMaterial({
+      color: 0xff4655,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.74,
+    });
+
+    // Dedicated reusable 3D Spike Beacon group (moved & toggled per frame with zero allocations!)
+    const spikeBeacon = new THREE.Group();
+    const spikeCore = new THREE.Mesh(sharedSpikeCoreGeo, sharedSpikeCoreMat);
+    spikeCore.position.y = 0.42;
+    const spikeWire = new THREE.Mesh(sharedSpikeCoreGeo, sharedSpikeWireMat);
+    spikeWire.position.y = 0.42;
+    spikeWire.scale.set(1.3, 1.3, 1.3);
+    const spikePulseRing = new THREE.Mesh(sharedSpikeRingGeo, sharedSpikeRingMat);
+    spikePulseRing.rotation.x = -Math.PI / 2;
+    spikePulseRing.position.y = 0.055;
+    spikeBeacon.add(spikeCore, spikeWire, spikePulseRing);
+    spikeBeacon.visible = false;
+    scene.add(spikeBeacon);
 
     sceneBundleRef.current = {
       scene,
@@ -889,6 +941,33 @@ export default function HoloArena3D({
     let raf = 0;
     const clock = new THREE.Clock();
 
+    const spawnThrowArc = (
+      kind: "smoke" | "flash" | "recon",
+      fromX: number,
+      fromZ: number,
+      toX: number,
+      toZ: number,
+      orbProg: number,
+    ) => {
+      const dist = Math.hypot(toX - fromX, toZ - fromZ);
+      const peakY = Math.max(1.25, Math.min(2.6, 0.9 + dist * 0.32));
+      const curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(fromX, 0.58, fromZ),
+        new THREE.Vector3((fromX + toX) / 2, peakY, (fromZ + toZ) / 2),
+        new THREE.Vector3(toX, 0.14, toZ),
+      );
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(16));
+      const lineMat =
+        kind === "flash" ? sharedArcFlashMat : kind === "recon" ? sharedArcReconMat : sharedArcSmokeMat;
+      const orbMat =
+        kind === "flash" ? sharedOrbFlashMat : kind === "recon" ? sharedOrbReconMat : sharedOrbSmokeMat;
+
+      const arcLine = new THREE.Line(lineGeo, lineMat);
+      const orb = new THREE.Mesh(sharedThrowOrbGeo, orbMat);
+      orb.position.copy(curve.getPoint(Math.max(0, Math.min(1, orbProg))));
+      throwArcsGroup.add(arcLine, orb);
+    };
+
     const spawn3DAbilityFx = (kind: "smoke" | "flash" | "recon", u: number, v: number, prog: number, spin: number) => {
       const pos = uvToWorld(u, v);
       if (kind === "smoke") {
@@ -964,11 +1043,21 @@ export default function HoloArena3D({
         }
       }
 
-      // MODE A: PLAYBOOK 3D EXECUTE MODE
+      // Spin & pulse live 3D Spike Beacon when active
+      if (spikeBeacon.visible) {
+        spikeCore.rotation.y = elapsed * 2.8;
+        spikeWire.rotation.y = -elapsed * 1.9;
+        const p = (elapsed * 1.15) % 1;
+        const sc = 0.55 + p * 2.15;
+        spikePulseRing.scale.set(sc, sc, 1);
+      }
+
+      // MODE A: PLAYBOOK 3D EXECUTE MODE (with 3D Ballistic Utility Throw Arcs + Live Spike Beacon!)
       if (bundle && live.playbookSim) {
         const pb = live.playbookSim;
         const t = pb.time;
         const seen = new Set<string>();
+        const atkPositions: Array<{ x: number; z: number }> = [];
 
         for (const tok of pb.tokens) {
           const key = `pb-${tok.id}`;
@@ -994,17 +1083,69 @@ export default function HoloArena3D({
           node.group.position.z += (world.z - node.group.position.z) * 0.3;
           node.fovCone.rotation.z = pos2d.angle;
           node.ring.rotation.z = elapsed * 2.1;
+          if (tok.team === "attack") {
+            atkPositions.push({ x: node.group.position.x, z: node.group.position.z });
+          }
         }
 
         for (const [k, node] of agentMeshes.entries()) {
           if (!seen.has(k)) node.group.visible = false;
         }
 
+        // Plant 3D Spike Beacon on nearest site once execute passes 4.5s
+        const beacons = MAP_SITE_BEACONS[live.mapName.toLowerCase()] ?? MAP_SITE_BEACONS.ascent;
+        const siteBeacons = beacons.filter((b) => b.label.includes("SITE"));
+        if (t >= 4.5 && siteBeacons.length > 0 && atkPositions.length > 0) {
+          const avgX = atkPositions.reduce((a, b) => a + b.x, 0) / atkPositions.length;
+          const avgZ = atkPositions.reduce((a, b) => a + b.z, 0) / atkPositions.length;
+          let best = siteBeacons[0];
+          let bestD = Infinity;
+          for (const sb of siteBeacons) {
+            const w = uvToWorld(sb.u, sb.v);
+            const dd = Math.hypot(w.x - avgX, w.z - avgZ);
+            if (dd < bestD) {
+              bestD = dd;
+              best = sb;
+            }
+          }
+          const sw = uvToWorld(best.u, best.v);
+          spikeBeacon.position.set(sw.x, 0.02, sw.z);
+          spikeBeacon.visible = true;
+        } else {
+          spikeBeacon.visible = false;
+        }
+
         const fxBucket = Math.floor(elapsed * 12);
         if (fxBucket !== lastFxBucket) {
           lastFxBucket = fxBucket;
           liveFxGroup.clear();
+          disposeGroup(throwArcsGroup, false, true);
+
           for (const tr of pb.triggers) {
+            const toW = uvToWorld(tr.u, tr.v);
+            // Nearest attacker throws this utility along a glowing parabolic 3D arc!
+            let fromX = toW.x;
+            let fromZ = toW.z + 1.8;
+            if (atkPositions.length > 0) {
+              let bestDist = Infinity;
+              for (const ap of atkPositions) {
+                const dd = Math.hypot(ap.x - toW.x, ap.z - toW.z);
+                if (dd < bestDist) {
+                  bestDist = dd;
+                  fromX = ap.x;
+                  fromZ = ap.z;
+                }
+              }
+            }
+
+            const throwKind: "smoke" | "flash" | "recon" =
+              tr.kind === "flash" ? "flash" : tr.kind === "recon" ? "recon" : "smoke";
+
+            if (t === 0 || (t >= tr.time - 1.3 && t <= tr.time + 2.2)) {
+              const orbProg = t === 0 ? (elapsed * 0.65) % 1 : Math.max(0, Math.min(1, (t - (tr.time - 1.3)) / 1.3));
+              spawnThrowArc(throwKind, fromX, fromZ, toW.x, toW.z, orbProg);
+            }
+
             if (tr.kind === "smoke" && (t === 0 || (t >= tr.time && t <= tr.time + 14))) {
               const prog = t === 0 ? 1 : Math.min(1, (t - tr.time) / 14);
               spawn3DAbilityFx("smoke", tr.u, tr.v, prog, elapsed * 0.8);
@@ -1017,10 +1158,11 @@ export default function HoloArena3D({
           }
         }
       } else if (bundle && live.replay && live.replayTrails.length > 0) {
-        // MODE B: LIVE SQLITE ROUND REPLAY
+        // MODE B: LIVE SQLITE ROUND REPLAY (with 3D Ballistic Utility Throw Arcs + Post-Plant Spike Beacon!)
         const curT = live.playhead;
         const seen = new Set<string>();
         const deadSpots: Array<{ u: number; v: number }> = [];
+        const atkPositions: Array<{ x: number; z: number }> = [];
 
         for (const trail of live.replayTrails) {
           const pts = trail.waypoints;
@@ -1079,16 +1221,43 @@ export default function HoloArena3D({
           node.lastX = node.group.position.x;
           node.lastZ = node.group.position.z;
           node.ring.rotation.z = elapsed * 2.0;
+          if (trail.isAttack) {
+            atkPositions.push({ x: node.group.position.x, z: node.group.position.z });
+          }
         }
 
         for (const [k, node] of agentMeshes.entries()) {
           if (!seen.has(k)) node.group.visible = false;
         }
 
+        // Show 3D Post-Plant Spike Beacon on site during mid/late round replays
+        const beacons = MAP_SITE_BEACONS[live.mapName.toLowerCase()] ?? MAP_SITE_BEACONS.ascent;
+        const siteBeacons = beacons.filter((b) => b.label.includes("SITE"));
+        if (curT >= 18 && siteBeacons.length > 0 && atkPositions.length > 0) {
+          const avgX = atkPositions.reduce((a, b) => a + b.x, 0) / atkPositions.length;
+          const avgZ = atkPositions.reduce((a, b) => a + b.z, 0) / atkPositions.length;
+          let best = siteBeacons[0];
+          let bestD = Infinity;
+          for (const sb of siteBeacons) {
+            const w = uvToWorld(sb.u, sb.v);
+            const dd = Math.hypot(w.x - avgX, w.z - avgZ);
+            if (dd < bestD) {
+              bestD = dd;
+              best = sb;
+            }
+          }
+          const sw = uvToWorld(best.u, best.v);
+          spikeBeacon.position.set(sw.x, 0.02, sw.z);
+          spikeBeacon.visible = true;
+        } else {
+          spikeBeacon.visible = false;
+        }
+
         const fxBucket = Math.floor(elapsed * 12);
         if (fxBucket !== lastFxBucket) {
           lastFxBucket = fxBucket;
           liveFxGroup.clear();
+          disposeGroup(throwArcsGroup, false, true);
 
           for (const ds of deadSpots) {
             const p = uvToWorld(ds.u, ds.v);
@@ -1108,6 +1277,24 @@ export default function HoloArena3D({
             const age = curT - evT;
             if (age < 0 || age > 10) continue;
             const ab = (ev.ability_name || "").toLowerCase();
+            const toW = uvToWorld(ev.position.u, ev.position.v);
+
+            // Spawn glowing 3D ballistic throw arc during the first 2.6s of the cast!
+            if (age <= 2.6) {
+              const casterKey = `rep-${(ev.player || "").toLowerCase()}`;
+              const casterNode = agentMeshes.get(casterKey);
+              const fromX = casterNode && casterNode.group.visible ? casterNode.group.position.x : toW.x * 0.72;
+              const fromZ = casterNode && casterNode.group.visible ? casterNode.group.position.z : toW.z * 0.72 + 1.1;
+              if (Math.hypot(toW.x - fromX, toW.z - fromZ) > 0.35) {
+                const kind: "smoke" | "flash" | "recon" = /flash|blind|paranoia|curveball|dizzy|fault|stun|leer/.test(ab)
+                  ? "flash"
+                  : /recon|haunt|drone|dart|eye|prowler|seeker|knife/.test(ab)
+                    ? "recon"
+                    : "smoke";
+                spawnThrowArc(kind, fromX, fromZ, toW.x, toW.z, Math.min(1, age / 1.2));
+              }
+            }
+
             if (/smoke|cover|ruse|nebula|cloud|orb|screen|cascade|wall/.test(ab) && age <= 10) {
               spawn3DAbilityFx("smoke", ev.position.u, ev.position.v, age / 10, elapsed * 0.75);
             } else if (/flash|blind|paranoia|curveball|dizzy|fault|stun|leer/.test(ab) && age <= 1.4) {
@@ -1189,8 +1376,10 @@ export default function HoloArena3D({
           }
         }
       } else {
+        spikeBeacon.visible = false;
         for (const node of agentMeshes.values()) node.group.visible = false;
         if (liveFxGroup.children.length > 0) liveFxGroup.clear();
+        if (throwArcsGroup.children.length > 0) disposeGroup(throwArcsGroup, false, true);
         if (activeReplayLaser && bundle) {
           bundle.replayGroup.remove(activeReplayLaser);
           disposeGroup(activeReplayLaser);
@@ -1242,6 +1431,7 @@ export default function HoloArena3D({
       renderer.domElement.removeEventListener("wheel", onWheel);
       onCanvasReadyRef.current?.(null);
       liveFxGroup.clear();
+      disposeGroup(throwArcsGroup, false, true);
       disposeGroup(wallsGroup);
       disposeGroup(beaconsGroup);
       disposeGroup(heatGroup);
@@ -1256,6 +1446,9 @@ export default function HoloArena3D({
       sharedRingGeo.dispose();
       sharedDeathBarGeo.dispose();
       sharedSparkGeo.dispose();
+      sharedThrowOrbGeo.dispose();
+      sharedSpikeCoreGeo.dispose();
+      sharedSpikeRingGeo.dispose();
       sharedSmokeCoreMat.dispose();
       sharedSmokeWireMat.dispose();
       sharedFlashNovaMat.dispose();
@@ -1263,6 +1456,15 @@ export default function HoloArena3D({
       sharedReconDomeMat.dispose();
       sharedReconRingMat.dispose();
       sharedDeathMat.dispose();
+      sharedArcSmokeMat.dispose();
+      sharedArcFlashMat.dispose();
+      sharedArcReconMat.dispose();
+      sharedOrbSmokeMat.dispose();
+      sharedOrbFlashMat.dispose();
+      sharedOrbReconMat.dispose();
+      sharedSpikeCoreMat.dispose();
+      sharedSpikeWireMat.dispose();
+      sharedSpikeRingMat.dispose();
       fallbackTex.dispose();
       roughMap.dispose();
       slabMat.dispose();
@@ -1363,7 +1565,7 @@ export default function HoloArena3D({
     };
   }, [mapInfo?.display_image_url, mapInfo?.name, recoveryKey]);
 
-  // 3D Floor Route Ribbons keyed strictly on playbookTokens (never simTime!)
+  // 3D Floor Route Ribbons keyed strictly on playbookTokens
   useEffect(() => {
     const bundle = sceneBundleRef.current;
     if (!bundle) return;
@@ -1608,8 +1810,8 @@ export default function HoloArena3D({
       <div className="holo3d-hud-bar">
         <span className="holo3d-hud-label">
           {playbookSim
-            ? "AEGIS-9 // 3D PLAYBOOK EXECUTE \u00b7 FLOOR ROUTE RIBBONS \u00b7 CLICK OPERATORS"
-            : "AEGIS-9 3D ENGINE // CLICK ARCS & OPERATORS TO INSPECT \u00b7 DRAG ORBIT"}
+            ? "AEGIS-9 // 3D PLAYBOOK EXECUTE \u00b7 BALLISTIC UTILITY ARCS \u00b7 LIVE SPIKE BEACON"
+            : "AEGIS-9 3D ENGINE // CLICK ARCS & OPERATORS \u00b7 DRAG ORBIT"}
         </span>
         <div className="holo3d-cam-presets">
           {(

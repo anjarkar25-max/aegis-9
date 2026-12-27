@@ -6831,3 +6831,69 @@ body.aegis-replay-live .tactical-panel .aegis-replay-cockpit {
   background: rgba(4, 8, 17, 0.96) !important;
   z-index: 30 !important;
 }
+
+/* === DROP 9B: 3D COUNTER CTA, ZERO-COLLISION MASTHEAD & GUARANTEED 100VH REPLAY === */
+
+.aegis-counter-3d-btn {
+  padding: 5px 9px;
+  border: 1px solid rgba(16, 185, 129, 0.72);
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.24), rgba(0, 216, 255, 0.24));
+  color: #a7f3d0;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.aegis-counter-3d-btn:hover {
+  background: linear-gradient(90deg, #10b981, #00d8ff);
+  color: #040811;
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.65);
+}
+
+/* Guarantee zero overlap between Masthead left title/VS pill and right status controls */
+.masthead {
+  display: grid !important;
+  grid-template-columns: minmax(160px, 1fr) auto !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+.masthead > :first-child {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.masthead > :first-child * {
+  min-width: 0 !important;
+}
+
+.masthead > :last-child {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 4px !important;
+  flex-shrink: 0 !important;
+}
+
+/* Guarantee the Replay Scrubber sits cleanly docked at the bottom inside 100vh */
+body.aegis-replay-live [data-aegis-replay-hide="true"] {
+  display: none !important;
+}
+
+body.aegis-replay-live .war-room .aegis-main-grid {
+  height: calc(100vh - 50px) !important;
+  max-height: calc(100vh - 50px) !important;
+}
+
+body.aegis-replay-live .tactical-panel .canvas-wrap {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  max-height: calc(100vh - 138px) !important;
+}

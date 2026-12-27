@@ -156,10 +156,36 @@ export default function WarRoom() {
       }
     };
     window.addEventListener("aegis-switch-map", onSwitchMap);
+    const onLaunch3DCounter = () => {
+      clickLeftRailStudio(/^playbook$/i);
+      playSfx("ai");
+      window.setTimeout(() => {
+        const btnAuto = Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) =>
+          /auto-build/i.test(b.textContent || ""),
+        );
+        btnAuto?.click();
+      }, 420);
+      window.setTimeout(() => {
+        const btn3d = Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) =>
+          /3d execute/i.test(b.textContent || ""),
+        );
+        if (btn3d && btn3d.getAttribute("aria-pressed") !== "true" && !/on/i.test(btn3d.textContent || "")) {
+          btn3d.click();
+        }
+      }, 980);
+      window.setTimeout(() => {
+        const playBtn = Array.from(document.querySelectorAll<HTMLElement>(".playbook-studio button")).find(
+          (b) => /^▶$|^play$/i.test((b.textContent || "").trim()) || /play/i.test(b.getAttribute("aria-label") || ""),
+        );
+        playBtn?.click();
+      }, 1480);
+    };
+    window.addEventListener("aegis-launch-3d-counter", onLaunch3DCounter);
     window.addEventListener("keydown", onFsKey);
     return () => {
       document.removeEventListener("fullscreenchange", onFsChange);
       window.removeEventListener("aegis-switch-map", onSwitchMap);
+      window.removeEventListener("aegis-launch-3d-counter", onLaunch3DCounter);
       window.removeEventListener("keydown", onFsKey);
     };
   }, []);
