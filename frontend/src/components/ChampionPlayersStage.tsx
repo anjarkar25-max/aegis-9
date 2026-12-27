@@ -819,7 +819,7 @@ export default function ChampionPlayersStage({
 
                   {primaryPortrait ? (
                     <HeroStage3D
-              agentName={agentName || "Jett"}
+              agentName={activeAgentName || "Jett"}
               kdRatio={Number(primary.kd) || 1.0}
               openingKills={Number(primary.kills) || 0}
               playerName={String(primary.player || "PRO")}
