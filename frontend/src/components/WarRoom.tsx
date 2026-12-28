@@ -1,4 +1,6 @@
 "use client";
+import VctTimeoutRoom from "@/components/VctTimeoutRoom";
+import { exportStageCoachingPdf } from "@/lib/stagePdfExport";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import CommandBar from "@/components/CommandBar";
@@ -99,6 +101,23 @@ function AnimatedNumber({
 }
 
 export default function WarRoom() {
+  const [timeoutRoomOpen, setTimeoutRoomOpen] = useState(false);
+  useEffect(() => {
+    const onExportPdf = (ev: Event) => {
+      const detail = (ev as CustomEvent<Record<string, unknown>>).detail || {};
+      exportStageCoachingPdf({
+        team: String(detail.team || selectedTeam || "Cloud9"),
+        opponent: String(detail.opponent || opponentTeam || "G2 Esports"),
+        mapName: String(detail.mapName || selectedMap || "Ascent"),
+        stratTitle: detail.stratTitle ? String(detail.stratTitle) : undefined,
+        survivalNote: detail.survivalNote ? String(detail.survivalNote) : undefined,
+      });
+    };
+    window.addEventListener("aegis-export-stage-pdf", onExportPdf);
+    return () => window.removeEventListener("aegis-export-stage-pdf", onExportPdf);
+  }, [selectedTeam, opponentTeam, selectedMap]);
+
+
   const [teams, setTeams] = useState<string[]>([]);
   const [maps, setMaps] = useState<MapInfo[]>([]);
   const [series, setSeries] = useState<SeriesRecord[]>([]);
@@ -944,6 +963,14 @@ export default function WarRoom() {
               {sfxOn ? "● SFX ON" : "○ SFX OFF"}
             </button>
             <button
+              className="aegis-timeout-trigger-btn"
+              onClick={() => setTimeoutRoomOpen(true)}
+              title="Open 60-Second VCT Tactical Timeout Room (SQLite + Gemini 2.5 Flash)"
+              type="button"
+            >
+              &#9201; 60s TIMEOUT
+            </button>
+            <button
               aria-pressed={autoDirector.active}
               className={`aegis-director-btn${autoDirector.active ? " active" : ""}`}
               onClick={startAutoDirector}
@@ -1217,6 +1244,14 @@ export default function WarRoom() {
           </div>
         </div>
       )}
+    
+      <VctTimeoutRoom
+        mapName={String(selectedMap || "Ascent")}
+        onClose={() => setTimeoutRoomOpen(false)}
+        open={timeoutRoomOpen}
+        opponent={String(opponentTeam || "G2 Esports")}
+        team={String(selectedTeam || "Cloud9")}
+      />
     </div>
   );
 }

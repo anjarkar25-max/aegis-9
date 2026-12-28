@@ -862,7 +862,7 @@ function CoachIntel({
           <span className="control-label">SCOUT BRIEF</span>
           <strong>{data.team} · {data.map_name}</strong>
         </div>
-        <button className="print-button" onClick={() => exportWarRoomDomBinder()} type="button">
+        <button className="print-button" onClick={() => window.dispatchEvent(new CustomEvent("aegis-export-stage-pdf"))} type="button">
           EXPORT PDF
         </button>
       </section>

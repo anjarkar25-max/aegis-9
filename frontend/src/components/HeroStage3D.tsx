@@ -39,6 +39,8 @@ export default function HeroStage3D({
   }, [kit.abilities, selectedSlot]);
 
   function handleAbilityClick(ab: AgentKitAbility) {
+    // Mutually exclusive with TACTICAL INSPECT so cards NEVER collide!
+    setInspectMode(false);
     if (selectedSlot === ab.key) {
       setSelectedSlot(null);
       return;
@@ -47,12 +49,30 @@ export default function HeroStage3D({
     setPulseKey((n) => n + 1);
   }
 
+  function handleToggleInspect() {
+    setInspectMode((prev) => {
+      const next = !prev;
+      if (next) setSelectedSlot(null);
+      return next;
+    });
+  }
+
+  const counterTip =
+    kit.archetype === "wind"
+      ? "Bait dash / vertical peek with early recon before committing rifles."
+      : kit.archetype === "seismic"
+        ? "Play anti-flash off-angles and hold default after initial stun wave fades."
+        : kit.archetype === "shadow"
+          ? "Exploit the 12-15s smoke cooldown lull between re-smokes."
+          : "Break recon utility immediately and deny passive early-round info.";
+
+  const fkPerRound = roundsPlayed > 0 ? Math.round((openingKills / roundsPlayed) * 100) : 14;
+
   return (
     <div
       className={`broadcast-hero-stage${inspectMode ? " is-inspect" : ""}${gridOverlay ? " is-grid" : ""}`}
       style={{ "--stage-accent": kit.accent, "--stage-accent-2": kit.secondaryAccent } as React.CSSProperties}
     >
-      {/* Subtle Riot Official Emblem Backdrop (Zero Duplicate Typography) */}
       <div aria-hidden="true" className="bhs-backdrop">
         <div className="bhs-spotlight" />
         <img
@@ -66,7 +86,6 @@ export default function HeroStage3D({
         {selectedAbility && <div className="bhs-ability-aura" key={`aura-${pulseKey}`} />}
       </div>
 
-      {/* Top Broadcast Header Ribbon */}
       <div className="bhs-top-bar">
         <div className="bhs-identity-pill">
           <span className="bhs-team">{teamName.toUpperCase()}</span>
@@ -89,16 +108,15 @@ export default function HeroStage3D({
           )}
           <button
             className={`bhs-mini-btn${inspectMode ? " active" : ""}`}
-            onClick={() => setInspectMode((v) => !v)}
+            onClick={handleToggleInspect}
             type="button"
           >
-            {inspectMode ? "EXIT INSPECT" : "TACTICAL INSPECT"}
+            {inspectMode ? "EXIT INSPECT" : "ANTI-STRAT INSPECT"}
           </button>
         </div>
       </div>
 
-      {/* Subtle VCT Broadcast Callout Strip on Selected Ability */}
-      {selectedAbility && (
+      {selectedAbility && !inspectMode && (
         <div className="bhs-callout-strip" key={`call-${kit.agentKey}-${selectedAbility.key}`}>
           <span className="bhs-callout-badge" style={{ background: kit.accent }}>
             {selectedAbility.key === "X" ? "ULTIMATE" : `SLOT ${selectedAbility.key}`}
@@ -111,7 +129,6 @@ export default function HeroStage3D({
         </div>
       )}
 
-      {/* Full-Scale Razor-Sharp HD Riot Portrait (Matching 1V1 Face-Off Sharpness) */}
       <div className="bhs-portrait-frame">
         <img
           alt={`${playerName} as ${kit.agentName}`}
@@ -126,36 +143,34 @@ export default function HeroStage3D({
         />
       </div>
 
-      {/* Clean Palantir/VCT Tactical Dossier Overlay (When TACTICAL INSPECT is ON) */}
-      {inspectMode && (
-        <div aria-label="Tactical Dossier Telemetry" className="bhs-dossier-grid">
+      {inspectMode && !selectedAbility && (
+        <div aria-label="Anti-Strat Tactical Inspection" className="bhs-dossier-grid">
           <div className="bhs-stat-card pos-tl" style={{ borderLeftColor: kit.accent }}>
-            <span>OPENING IMPACT</span>
-            <strong>{openingKills} FIRST BLOODS</strong>
-            <small>{roundsPlayed} INDEXED GRID ROUNDS</small>
+            <span>OPENING DUEL PRESSURE</span>
+            <strong>{openingKills} OPENING KILLS</strong>
+            <small>{fkPerRound}% first-contact share &middot; {roundsPlayed}R</small>
           </div>
           <div className="bhs-stat-card pos-tr" style={{ borderLeftColor: "#10B981" }}>
-            <span>COMBAT EFFICIENCY</span>
-            <strong>{kdRatio.toFixed(2)} K/D</strong>
-            <small>{kit.agentName.toUpperCase()} // {kit.role.toUpperCase()}</small>
+            <span>COACH ANTI-STRAT NOTE</span>
+            <strong>COUNTER {kit.agentName.toUpperCase()}</strong>
+            <small>{counterTip}</small>
           </div>
           <div className="bhs-stat-card pos-bl" style={{ borderLeftColor: "#FBBF24" }}>
-            <span>PRIMARY WEAPON</span>
+            <span>BUY-ROUND THREAT ({kdRatio.toFixed(2)} K/D)</span>
             <div className="bhs-weapon-row">
               {weaponIcon && <img alt={primaryWeapon} referrerPolicy="no-referrer" src={weaponIcon} />}
               <strong>{(primaryWeapon || "VANDAL").toUpperCase()}</strong>
             </div>
           </div>
           <div className="bhs-stat-card pos-br" style={{ borderLeftColor: "#38BDF8" }}>
-            <span>SIGNATURE UTILITY</span>
+            <span>SIGNATURE UTILITY TIMING</span>
             <strong>{kit.abilities[1].name.toUpperCase()}</strong>
             <small>{topAbilityNote || kit.abilities[1].tacticalNote}</small>
           </div>
         </div>
       )}
 
-      {/* Sleek Riot Tactical Kit Detail Card */}
-      {selectedAbility && (
+      {selectedAbility && !inspectMode && (
         <div className="bhs-kit-card" style={{ borderTopColor: kit.accent }}>
           <img alt={selectedAbility.name} className="bhs-kit-icon" referrerPolicy="no-referrer" src={selectedAbility.icon} />
           <div className="bhs-kit-copy">
@@ -182,7 +197,6 @@ export default function HeroStage3D({
         </div>
       )}
 
-      {/* Authentic 28-Agent Bottom Riot Dock */}
       <div className="bhs-dock">
         {kit.abilities.map((ab) => {
           const active = selectedSlot === ab.key;
@@ -207,11 +221,11 @@ export default function HeroStage3D({
 
         <button
           className={`bhs-dock-btn is-inspect${inspectMode ? " active" : ""}`}
-          onClick={() => setInspectMode((v) => !v)}
+          onClick={handleToggleInspect}
           type="button"
         >
           <span className="bhs-dock-key">INFO</span>
-          <span className="bhs-dock-name">{inspectMode ? "HIDE STATS" : "INSPECT"}</span>
+          <span className="bhs-dock-name">{inspectMode ? "HIDE" : "ANTI-STRAT"}</span>
         </button>
       </div>
     </div>

@@ -1044,7 +1044,7 @@ export default function PlaybookStudio({
             </button>
             <button
               className="holo-toggle-btn"
-              onClick={handleExportBinder}
+              onClick={() => window.dispatchEvent(new CustomEvent("aegis-export-stage-pdf"))}
               style={{ flex: 1 }}
               title="Export dark-mode 1-Page VCT Stage Coach PDF with live map embedded"
               type="button"
