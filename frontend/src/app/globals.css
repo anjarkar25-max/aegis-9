@@ -8315,3 +8315,416 @@ body.aegis-replay-live [data-aegis-replay-dock="true"],
   object-fit: cover !important;
   display: block !important;
 }
+
+/* === DROP 16: BROADCAST INTEL DESK & COMMAND LAYOUT OVERHAUL === */
+
+/* 1. Wider 56/44 Default Workspace Split -> Reclaims Dead Map Margins for INTEL DESK */
+[data-aegis-workspace="true"] {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.24fr) minmax(420px, 0.96fr) !important;
+  gap: 10px !important;
+  min-height: 0 !important;
+  flex: 1 1 auto !important;
+  transition: grid-template-columns 200ms ease !important;
+}
+
+/* WIDE Mode (62% Intel Desk with 2-Column Internal Bento Cards!) */
+body.aegis-desk-wide [data-aegis-workspace="true"] {
+  grid-template-columns: minmax(320px, 0.72fr) minmax(560px, 1.28fr) !important;
+}
+
+/* 2. Slim Top KPI Strip & Quick Briefs Bar -> +100px More Vertical Height for Map & Intel Desk! */
+[data-aegis-kpi-ticker="true"] {
+  padding: 4px 10px !important;
+  gap: 8px !important;
+  min-height: 32px !important;
+}
+
+[data-aegis-kpi-ticker="true"] > div,
+[data-aegis-kpi-ticker="true"] .kpi-card {
+  padding: 3px 10px !important;
+  min-height: 28px !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: baseline !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+
+[data-aegis-kpi-ticker="true"] strong,
+[data-aegis-kpi-ticker="true"] .kpi-value {
+  font-size: 14px !important;
+  line-height: 1.1 !important;
+}
+
+[data-aegis-briefs-bar="true"] {
+  padding: 4px 10px !important;
+  min-height: 30px !important;
+}
+
+/* 3. Intel Desk Header + SPLIT | WIDE | FULL Switcher */
+.intel-layout-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+}
+
+.intel-mode-btn {
+  padding: 2px 6px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(8, 16, 32, 0.9);
+  color: #94a3b8;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: all 130ms ease;
+}
+
+.intel-mode-btn:hover,
+.intel-mode-btn.active {
+  border-color: #00d8ff;
+  background: rgba(0, 216, 255, 0.2);
+  color: #ffffff;
+}
+
+.intel-mode-btn.is-full {
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #6ee7b7;
+}
+
+.intel-mode-btn.is-full:hover,
+.intel-mode-btn.is-full.active {
+  background: #10b981;
+  color: #040811;
+}
+
+/* Guarantee INTEL DESK Right Panel Gets 100% Full Height & Smooth Scroll */
+[data-aegis-workspace="true"] > aside,
+[data-aegis-workspace="true"] > :last-child {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  max-height: calc(100vh - 165px) !important;
+  overflow: hidden !important;
+}
+
+/* 2-Column Bento Internal Grid when WIDE mode is active */
+body.aegis-desk-wide .intel-sidebar .danger-list,
+body.aegis-desk-wide .intel-sidebar .utility-list,
+body.aegis-desk-wide .intel-sidebar .gaps-list,
+body.aegis-desk-wide .intel-sidebar .habits-list {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+
+/* 4. Collapsible Bottom WHAT-IF SIMULATOR Drawer (Only 32px When Collapsed!) */
+.intel-whatif-drawer {
+  flex: 0 0 auto;
+  margin-top: auto;
+  border-top: 1px solid rgba(0, 216, 255, 0.35);
+  background: rgba(5, 11, 24, 0.96);
+}
+
+.intel-whatif-toggle {
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: transparent;
+  border: none;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.1em;
+  color: #7ee0ff;
+  cursor: pointer;
+}
+
+.intel-whatif-toggle:hover {
+  background: rgba(0, 216, 255, 0.1);
+}
+
+.intel-whatif-toggle strong {
+  color: #10b981;
+  font-size: 8.5px;
+}
+
+.intel-whatif-content {
+  padding: 6px 8px 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+/* 5. Floating ?? DROP ANTI-OP SMOKE Quick-Pill on the Map Canvas */
+.aegis-floating-antiop-pill {
+  position: absolute;
+  top: 44px;
+  right: 12px;
+  z-index: 26;
+  padding: 5px 10px;
+  border: 1px solid rgba(168, 85, 247, 0.78);
+  background: linear-gradient(90deg, rgba(16, 12, 32, 0.92), rgba(76, 29, 149, 0.75));
+  color: #f3e8ff;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.aegis-floating-antiop-pill:hover {
+  background: linear-gradient(90deg, #10b981, #00d8ff);
+  border-color: #10b981;
+  color: #040811;
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.7);
+}
+
+/* 6. Full-Screen 3-Column Broadcast Command Dossier Overlay (? FULL) */
+.full-dossier-overlay {
+  position: fixed;
+  top: 48px;
+  left: 56px;
+  right: 0;
+  bottom: 0;
+  z-index: 95;
+  background: linear-gradient(180deg, #060d1c, #040811);
+  display: flex;
+  flex-direction: column;
+  padding: 14px 18px;
+  gap: 12px;
+  overflow: hidden;
+  font-family: var(--font-mono);
+}
+
+.full-dossier-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.28);
+}
+
+.full-dossier-kicker {
+  display: block;
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  color: #00d8ff;
+}
+
+.full-dossier-brand h2 {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 0.06em;
+}
+
+.full-dossier-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fd-btn-primary,
+.fd-btn-pdf,
+.fd-btn-close {
+  padding: 7px 12px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.fd-btn-primary {
+  background: linear-gradient(90deg, #10b981, #00d8ff);
+  color: #040811;
+}
+
+.fd-btn-pdf {
+  background: rgba(251, 191, 36, 0.16);
+  border-color: #fbbf24;
+  color: #fef08a;
+}
+
+.fd-btn-close {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(148, 163, 184, 0.4);
+  color: #e2e8f0;
+}
+
+.full-dossier-columns {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fd-col {
+  background: rgba(8, 15, 30, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.fd-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.fd-col-head span {
+  font-size: 8.5px;
+  color: #7ee0ff;
+  letter-spacing: 0.12em;
+}
+
+.fd-col-head strong {
+  font-size: 9.5px;
+  color: #ffffff;
+}
+
+.fd-sublist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fd-sublist-title {
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  color: #94a3b8;
+}
+
+.fd-vector-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  background: rgba(12, 22, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  font-size: 9.5px;
+  color: #cbd5e1;
+}
+
+.fd-vector-row strong { color: #ffffff; }
+
+.fd-tag {
+  padding: 2px 6px;
+  font-size: 8px;
+  font-weight: 800;
+  background: rgba(0, 216, 255, 0.15);
+  color: #7ee0ff;
+}
+
+.fd-tag.sniper {
+  background: rgba(255, 70, 85, 0.22);
+  color: #fda4af;
+}
+
+.fd-habits-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.fd-habit-tile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  background: rgba(12, 22, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.fd-habit-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fd-habit-meta strong {
+  font-size: 9.5px;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fd-habit-meta span {
+  font-size: 8px;
+  color: #94a3b8;
+}
+
+.fd-verdict-box {
+  padding: 12px;
+  background: rgba(0, 216, 255, 0.08);
+  border: 1px solid rgba(0, 216, 255, 0.35);
+  border-left: 3px solid #00d8ff;
+}
+
+.fd-verdict-kpi {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.fd-verdict-kpi span {
+  display: block;
+  font-size: 7.5px;
+  color: #7ee0ff;
+  letter-spacing: 0.1em;
+}
+
+.fd-verdict-kpi strong {
+  font-size: 20px;
+  color: #ffffff;
+}
+
+.fd-verdict-box p {
+  margin: 0;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: 11.5px;
+  line-height: 1.48;
+  color: #e2e8f0;
+}
+
+.fd-gap-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  cursor: pointer;
+  text-align: left;
+}
+
+.fd-gap-btn:hover {
+  background: rgba(16, 185, 129, 0.24);
+  border-color: #10b981;
+}
+
+.fd-gap-btn strong { display: block; font-size: 11px; color: #ffffff; }
+.fd-gap-btn span { font-size: 8px; color: #94a3b8; }
+.fd-gap-pill { color: #6ee7b7 !important; font-weight: 900; font-size: 8.5px !important; }
