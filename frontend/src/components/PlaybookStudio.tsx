@@ -14,7 +14,7 @@ import {
   type PlaybookUtilityTrigger,
   type RiotAssetBundle,
 } from "@/lib/api";
-import { resolveAgentCatalog } from "@/lib/valorantCatalog";
+import { resolveAbilityCatalog, resolveAgentCatalog } from "@/lib/valorantCatalog";
 import { findAgentAsset } from "@/lib/assets";
 import { exportStageBinderPdf } from "@/lib/pdfExport";
 import { playSfx } from "@/lib/sfx";
@@ -40,6 +40,12 @@ interface PlaybookStudioProps {
 }
 
 type SimTool = "move" | "waypoint" | "smoke" | "flash" | "recon";
+
+const UTILITY_ABILITY: Record<PlaybookUtilityTrigger["kind"], { icon: string; glyph: string; color: string }> = {
+  smoke: { icon: resolveAbilityCatalog("Dark Cover", "Omen").abilityIcon, glyph: "◉", color: "#c084fc" },
+  flash: { icon: resolveAbilityCatalog("FLASH/drive", "KAY/O").abilityIcon, glyph: "✦", color: "#fbbf24" },
+  recon: { icon: resolveAbilityCatalog("Recon Bolt", "Sova").abilityIcon, glyph: "⌖", color: "#38bdf8" },
+};
 
 const AGENT_POOL = [
   "Jett",
@@ -173,6 +179,8 @@ export default function PlaybookStudio({
   const [tool, setTool] = useState<SimTool>("move");
   const [showDangerZones, setShowDangerZones] = useState(true);
   const [showVisionCones, setShowVisionCones] = useState(true);
+  const [showRoleLabels, setShowRoleLabels] = useState(false);
+  const [hoveredTokenId, setHoveredTokenId] = useState<string | null>(null);
   const [wallFogEnabled, setWallFogEnabled] = useState(true);
   const [execute3D, setExecute3D] = useState(false);
   const [faceTick, setFaceTick] = useState(0);
@@ -294,6 +302,8 @@ export default function PlaybookStudio({
     tokens,
     triggers,
     selectedTokenId,
+    hoveredTokenId,
+    showRoleLabels,
     showDangerZones,
     showVisionCones,
     wallFogEnabled,
@@ -307,6 +317,8 @@ export default function PlaybookStudio({
       tokens,
       triggers,
       selectedTokenId,
+      hoveredTokenId,
+      showRoleLabels,
       showDangerZones,
       showVisionCones,
       wallFogEnabled,
@@ -314,7 +326,7 @@ export default function PlaybookStudio({
       activeMapName: activeMapInfo?.name ?? "",
       riotAssets,
     };
-  }, [tokens, triggers, selectedTokenId, showDangerZones, showVisionCones, wallFogEnabled, operatorData, activeMapInfo?.name, riotAssets]);
+  }, [tokens, triggers, selectedTokenId, hoveredTokenId, showRoleLabels, showDangerZones, showVisionCones, wallFogEnabled, operatorData, activeMapInfo?.name, riotAssets]);
 
   // 60fps Simulator Canvas Renderer (with Raycast Smoke-Occluded Vision Cones!)
   useEffect(() => {
@@ -335,6 +347,45 @@ export default function PlaybookStudio({
       img.src = url;
       iconCacheRef.current[url] = img;
       return null;
+    };
+
+    const drawUtilityIcon = (kind: PlaybookUtilityTrigger["kind"], x: number, y: number) => {
+      const utility = UTILITY_ABILITY[kind];
+      const icon = getAgentIcon(utility.icon);
+      ctx.save();
+      ctx.fillStyle = "rgba(4, 9, 18, 0.94)";
+      ctx.strokeStyle = utility.color;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(x, y, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      if (icon) {
+        ctx.beginPath();
+        ctx.arc(x, y, 8.5, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(icon, x - 8.5, y - 8.5, 17, 17);
+      } else {
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "bold 14px ui-sans-serif, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(utility.glyph, x, y + 0.5);
+      }
+      ctx.restore();
+    };
+
+    const drawUtilityClock = (clock: string, x: number, y: number) => {
+      ctx.save();
+      ctx.font = "bold 7px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const width = ctx.measureText(clock).width + 8;
+      ctx.fillStyle = "rgba(4, 9, 18, 0.82)";
+      ctx.fillRect(x - width / 2, y - 5, width, 10);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillText(clock, x, y);
+      ctx.restore();
     };
 
     const resize = () => {
@@ -578,11 +629,8 @@ export default function PlaybookStudio({
           ctx.arc(ux, uy, rPx, 0, Math.PI * 2);
           ctx.stroke();
           ctx.setLineDash([]);
-          ctx.fillStyle = "#E0F2FE";
-          ctx.font = "bold 8px ui-monospace, monospace";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(`${tr.time.toFixed(1)}s`, ux, uy);
+          drawUtilityIcon(tr.kind, ux, uy);
+          drawUtilityClock(`${tr.time.toFixed(1)}s`, ux, uy + 20);
         } else if (tr.kind === "recon") {
           ctx.globalAlpha = isLive ? 1 : 0.26;
           const rawPulse = t === 0 ? ((now * 0.00055) % 1) : t >= tr.time ? (((t - tr.time) % 1.1) / 1.1) : 0;
@@ -595,16 +643,13 @@ export default function PlaybookStudio({
           ctx.stroke();
           ctx.fillStyle = "rgba(14, 165, 233, 0.25)";
           ctx.beginPath();
-          ctx.arc(ux, uy, 9, 0, Math.PI * 2);
+          ctx.arc(ux, uy, 11, 0, Math.PI * 2);
           ctx.fill();
           ctx.strokeStyle = "#7EE0FF";
           ctx.lineWidth = 1.5;
           ctx.stroke();
-          ctx.fillStyle = "#E0F2FE";
-          ctx.font = "bold 7px ui-monospace, monospace";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText("SCAN", ux, uy);
+          drawUtilityIcon(tr.kind, ux, uy);
+          drawUtilityClock(`${tr.time.toFixed(1)}s`, ux, uy + 19);
         } else {
           const flashPop = t >= tr.time && t <= tr.time + 1.3;
           ctx.globalAlpha = isLive ? 1 : 0.28;
@@ -637,11 +682,8 @@ export default function PlaybookStudio({
           ctx.arc(ux, uy, 11, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = "#FEF3C7";
-          ctx.font = "bold 7.5px ui-monospace, monospace";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(`${tr.time.toFixed(1)}s`, ux, uy);
+          drawUtilityIcon(tr.kind, ux, uy);
+          drawUtilityClock(`${tr.time.toFixed(1)}s`, ux, uy + 19);
         }
         ctx.restore();
       }
@@ -671,38 +713,35 @@ export default function PlaybookStudio({
         const px = rect.x + pos.u * rect.width;
         const py = rect.y + pos.v * rect.height;
         const isSel = tok.id === st.selectedTokenId;
+        const isHovered = tok.id === st.hoveredTokenId;
         const color = tok.team === "attack" ? "#00AEEF" : "#FF4655";
         const blinded = activeFlashes.some(
           (fl) => Math.hypot(pos.u - fl.u, pos.v - fl.v) < 0.24 && tok.team === "defense",
         );
 
-        const asset = st.riotAssets ? findAgentAsset(st.riotAssets, tok.agent) : null;
-        const iconImg = asset?.display_icon ? getAgentIcon(asset.display_icon) : null;
+        const iconImg = getPlaybookFaceImg(tok.agent);
 
         ctx.save();
         if (isSel) {
-          ctx.strokeStyle = "#F8FAFC";
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#34d399";
+          ctx.lineWidth = 2.2;
+          ctx.shadowColor = "#fbbf24";
+          ctx.shadowBlur = 12;
           ctx.beginPath();
-          ctx.arc(px, py, 16, 0, Math.PI * 2);
+          ctx.arc(px, py, 17, 0, Math.PI * 2);
           ctx.stroke();
+          ctx.shadowBlur = 0;
         }
         ctx.beginPath();
-        ctx.arc(px, py, 12.5, 0, Math.PI * 2);
+        ctx.arc(px, py, 12.75, 0, Math.PI * 2);
         ctx.fillStyle = "#070b14";
         ctx.fill();
-        ctx.strokeStyle = blinded ? "#FBBF24" : color;
-        ctx.lineWidth = 2;
-        ctx.shadowColor = blinded ? "#FBBF24" : color;
-        ctx.shadowBlur = isSel ? 12 : 7;
-        ctx.stroke();
-        ctx.shadowBlur = 0;
 
         if (iconImg) {
           ctx.beginPath();
-          ctx.arc(px, py, 11, 0, Math.PI * 2);
+          ctx.arc(px, py, 11.2, 0, Math.PI * 2);
           ctx.clip();
-          ctx.drawImage(iconImg, px - 11, py - 11, 22, 22);
+          ctx.drawImage(iconImg, px - 11.2, py - 11.2, 22.4, 22.4);
         } else {
           ctx.fillStyle = "#F8FAFC";
           ctx.font = "bold 8px ui-monospace, monospace";
@@ -712,18 +751,51 @@ export default function PlaybookStudio({
         }
         ctx.restore();
 
-        // Nameplate pill under Agent token
         ctx.save();
-        ctx.font = "bold 8px ui-monospace, monospace";
-        const tag = blinded ? "BLINDED!" : tok.label.toUpperCase();
-        const tw = ctx.measureText(tag).width;
-        ctx.fillStyle = blinded ? "rgba(180, 83, 9, 0.92)" : "rgba(7, 10, 18, 0.88)";
-        ctx.fillRect(px - tw / 2 - 4, py + 14, tw + 8, 12);
-        ctx.fillStyle = blinded ? "#FEF3C7" : "#E2E8F0";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(tag, px, py + 20.5);
+        ctx.beginPath();
+        ctx.arc(px, py, 11.65, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(3, 7, 14, 0.98)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(px, py, 12.75, 0, Math.PI * 2);
+        ctx.strokeStyle = blinded ? "#FBBF24" : tok.team === "attack" ? "#00d8ff" : "#ff4655";
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = blinded ? "#FBBF24" : color;
+        ctx.shadowBlur = isSel || isHovered ? 10 : 4;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.translate(px, py);
+        ctx.rotate(pos.angle);
+        ctx.beginPath();
+        ctx.moveTo(11.5, -3.1);
+        ctx.lineTo(19, 0);
+        ctx.lineTo(11.5, 3.1);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.strokeStyle = "#07101c";
+        ctx.lineWidth = 1;
+        ctx.fill();
+        ctx.stroke();
         ctx.restore();
+
+        if (st.showRoleLabels || isSel || isHovered) {
+          ctx.save();
+          ctx.font = "bold 7.5px ui-monospace, monospace";
+          const tag = `${tok.agent.toUpperCase()} · ${tok.label.toUpperCase()}${blinded ? " · BLINDED" : ""}`;
+          const tw = ctx.measureText(tag).width;
+          ctx.fillStyle = blinded ? "rgba(120, 53, 15, 0.96)" : "rgba(4, 9, 18, 0.94)";
+          ctx.strokeStyle = isSel ? "rgba(52, 211, 153, 0.78)" : "rgba(148, 163, 184, 0.48)";
+          ctx.lineWidth = 1;
+          ctx.fillRect(px - tw / 2 - 5, py + 17, tw + 10, 13);
+          ctx.strokeRect(px - tw / 2 - 5, py + 17, tw + 10, 13);
+          ctx.fillStyle = blinded ? "#FEF3C7" : "#E2E8F0";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(tag, px, py + 23.5);
+          ctx.restore();
+        }
       }
 
       raf = window.requestAnimationFrame(draw);
@@ -816,7 +888,18 @@ export default function PlaybookStudio({
 
   function handlePointerMove(event: PointerEvent<HTMLCanvasElement>) {
     const dragId = dragTokenRef.current;
-    if (!dragId) return;
+    if (!dragId) {
+      const { x, y } = pointerToUv(event);
+      const r = rectRef.current;
+      const nextHoveredId = [...tokens].reverse().find((tok) => {
+        const pos = evalTokenPosition(tok, simTimeRef.current);
+        const px = r.x + pos.u * r.width;
+        const py = r.y + pos.v * r.height;
+        return Math.hypot(x - px, y - py) <= 18;
+      })?.id ?? null;
+      setHoveredTokenId((current) => current === nextHoveredId ? current : nextHoveredId);
+      return;
+    }
     const { u, v } = pointerToUv(event);
     const snapped = snapUvToWalkable(u, v, walkableGridRef.current);
     setTokens((prev) => prev.map((tok) => (tok.id === dragId ? { ...tok, u: snapped.u, v: snapped.v } : tok)));
@@ -953,6 +1036,11 @@ export default function PlaybookStudio({
   );
 
   const selectedToken = tokens.find((t) => t.id === selectedTokenId) ?? tokens[0];
+  const selectedAgentCatalog = resolveAgentCatalog(selectedToken?.agent);
+  const selectedAgentAsset = selectedToken ? findAgentAsset(riotAssets, selectedToken.agent) : null;
+  const activeTriggerCount = triggers.filter((trigger) =>
+    simTime === 0 || (simTime >= trigger.time && simTime <= trigger.time + (trigger.kind === "smoke" ? 14 : trigger.kind === "recon" ? 3.4 : 1.8)),
+  ).length;
 
   return (
     <section className="playbook-studio" aria-label="Interactive 5v5 Playbook Strat Simulator">
@@ -1152,9 +1240,15 @@ export default function PlaybookStudio({
               {label}
             </button>
           ))}
-          <span className="canvas-scale">
-            SELECTED: {selectedToken?.agent.toUpperCase()} ({selectedToken?.label})
-          </span>
+          <button
+            aria-pressed={showRoleLabels}
+            className={`layer-toggle playbook-label-toggle${showRoleLabels ? " selected" : ""}`}
+            onClick={() => setShowRoleLabels((visible) => !visible)}
+            title="Show role and agent labels for every token"
+            type="button"
+          >
+            LABELS {showRoleLabels ? "ON" : "OFF"}
+          </button>
         </div>
 
         <div className="survival-gauge-bar" title="Counterfactual Execute Survival computed live against SQLite opponent sightlines & danger zones">
@@ -1191,11 +1285,34 @@ export default function PlaybookStudio({
             aria-label="5v5 Playbook tactical simulator"
             className="tactical-canvas"
             onPointerDown={handlePointerDown}
+            onPointerLeave={() => setHoveredTokenId(null)}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             ref={canvasRef}
             style={{ cursor: tool === "move" ? "grab" : "crosshair", touchAction: "none" }}
           />
+
+          {selectedToken && (
+            <div className={`playbook-face-hud ${selectedToken.team}`}>
+              <span className="playbook-face-hud-portrait">
+                <span aria-hidden="true">{selectedToken.agent.slice(0, 1).toUpperCase()}</span>
+                <img
+                  alt=""
+                  onError={(event) => { event.currentTarget.style.display = "none"; }}
+                  src={selectedAgentAsset?.display_icon || selectedAgentCatalog.faceCard}
+                />
+              </span>
+              <span className="playbook-face-hud-copy">
+                <strong>{selectedToken.agent.toUpperCase()}</strong>
+                <small>{selectedAgentCatalog.role.toUpperCase()} <i>{selectedToken.team === "attack" ? "ATK" : "DEF"}</i></small>
+              </span>
+              <span className="playbook-face-hud-counts">
+                <b>{String(selectedToken.waypoints.length).padStart(2, "0")}</b> WPT
+                <i />
+                <b>{String(activeTriggerCount).padStart(2, "0")}</b> UTIL
+              </span>
+            </div>
+          )}
 
           <div className="replay-floating-dock">
             <button
