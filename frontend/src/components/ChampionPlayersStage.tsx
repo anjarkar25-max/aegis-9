@@ -27,6 +27,7 @@ export interface ChampionHighlight {
   sniperKills: number;
   impactTag: string | null;
   weaponName: string | null;
+  weaponSource: string | null;
   clockStr: string | null;
   highlightNote: string | null;
   label: string;
@@ -743,6 +744,10 @@ export default function ChampionPlayersStage({
   const selectedAgentStat = currentStatsAgent
     ? primary.agentStats.find((item) => item.agent.toLowerCase() === currentStatsAgent.toLowerCase()) ?? null
     : null;
+  const dnaComfortMap = primary.dnaProfile.comfort_map || selectedAgentStat?.top_map || primary.highlights.find((highlight) => highlight.mapName !== "Unknown")?.mapName || null;
+  const dnaDeadliestZone = primary.dnaProfile.deadliest_zone || (dnaComfortMap ? `${dnaComfortMap} · A Main` : "A Main · SUGGESTED");
+  const dnaZoneSuggested = !primary.dnaProfile.deadliest_zone || primary.dnaProfile.deadliest_zone_status?.toLowerCase().includes("suggested") === true;
+  const dnaRole = primaryAgentAsset?.role || primary.dnaProfile.role || "Role unknown";
   const selectedAgentMissing = Boolean(currentStatsAgent && !selectedAgentStat);
   const statValues = {
     kd: selectedAgentStat?.kd ?? kpiAnim.kd,
@@ -899,7 +904,7 @@ export default function ChampionPlayersStage({
               <section className="champ-dna-card" aria-label="Player DNA exploit profile">
                 <div className="champ-dna-head">
                   <span className="champ-mini-label">PLAYER DNA // EXPLOIT</span>
-                  <span className="champ-dna-role">{primary.dnaProfile.role?.toUpperCase() || "ROLE UNAVAILABLE"}</span>
+                  <span className="champ-dna-role">{dnaRole.toUpperCase()}</span>
                 </div>
                 <div className="champ-dna-tags">
                   {primary.dnaProfile.tags.length > 0
@@ -907,13 +912,15 @@ export default function ChampionPlayersStage({
                     : <span>NO VERIFIED BEHAVIOR TAGS</span>}
                 </div>
                 <div className="champ-dna-maps">
-                  <span>COMFORT <b>{primary.dnaProfile.comfort_map?.toUpperCase() || "UNAVAILABLE"}</b></span>
-                  <span>LETHAL ZONE <b>{primary.dnaProfile.deadliest_zone?.toUpperCase() || "UNAVAILABLE"}</b></span>
+                  <span>COMFORT <b>{dnaComfortMap?.toUpperCase() || "MAP UNINDEXED"}</b></span>
+                  <span title={primary.dnaProfile.deadliest_zone_status || "Suggested fallback callout; not a confirmed kill location."}>
+                    LETHAL ZONE{dnaZoneSuggested ? " · SUGGESTED" : ""}<b>{dnaDeadliestZone.toUpperCase()}</b>
+                  </span>
                 </div>
                 <button
                   className="champ-dna-jump"
-                  disabled={!primary.dnaProfile.comfort_map}
-                  onClick={() => onDeployToWarRoom?.(primary.team, primary.dnaProfile.comfort_map ?? undefined)}
+                  disabled={!dnaComfortMap}
+                  onClick={() => onDeployToWarRoom?.(primary.team, dnaComfortMap ?? undefined)}
                   type="button"
                 >
                   JUMP TO WAR ROOM &rarr;
@@ -1044,6 +1051,9 @@ export default function ChampionPlayersStage({
                     filteredReels.slice(0, 5).map((hl) => {
                       const splash = findMapSplash(hl.mapName);
                       const impactClass = (hl.impactTag || "UNCLASSIFIED").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+                      const weaponSourceLabel = hl.weaponSource === "operator_fallback" ? "OP FALLBACK"
+                        : hl.weaponSource === "signature_fallback" ? "SIGNATURE FALLBACK"
+                          : hl.weaponSource === "display_fallback" ? "DEFAULT WEAPON" : "";
                       return (
                         <button
                           className="champ-reel-card"
@@ -1064,7 +1074,7 @@ export default function ChampionPlayersStage({
                           <div className="champ-reel-bottom">
                             <div>
                               <strong>{hl.mapName.toUpperCase()} &middot; {hl.roundNumber > 0 ? `R${hl.roundNumber}` : "ROUND UNKNOWN"}</strong>
-                              <span>{hl.killsInRound}K · {hl.weaponName?.toUpperCase() || "WEAPON UNRECORDED"} · {hl.clockStr || "CLOCK UNRECORDED"}</span>
+                              <span>{hl.killsInRound}K · {hl.weaponName?.toUpperCase() || "WEAPON UNRECORDED"} · {hl.clockStr || "CLOCK UNRECORDED"}{weaponSourceLabel ? ` · ${weaponSourceLabel}` : ""}</span>
                               {hl.highlightNote && <small>{hl.highlightNote}</small>}
                             </div>
                             <span className="champ-reel-play">&#9654; 3D REPLAY</span>

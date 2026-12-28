@@ -9232,3 +9232,265 @@ body.aegis-replay-live [data-aegis-replay-dock="true"],
   .champ-dna-maps { align-items: flex-start; }
   .champ-vs-header { justify-content: center; }
 }
+
+.masthead.is-players .brand-lockup {
+  flex: 0 1 auto;
+  gap: 6px;
+}
+
+.masthead.is-players .brand-copy {
+  flex: 0 0 auto;
+}
+
+.masthead.is-players .brand-copy strong {
+  font-size: 15px;
+  letter-spacing: 0.035em;
+}
+
+.masthead.is-players .masthead-player-context {
+  gap: 4px;
+  padding: 3px 6px;
+}
+
+.masthead.is-players .masthead-player-context > span {
+  font-size: 6px;
+}
+
+.masthead.is-players .masthead-player-context strong {
+  font-size: 9px;
+}
+
+.masthead.is-players .masthead-player-context small {
+  font-size: 6px;
+}
+
+.masthead.is-players .masthead-matchup-tag {
+  gap: 4px;
+  margin-left: 2px;
+  padding: 3px 6px;
+  font-size: 11px;
+}
+
+.masthead.is-players .masthead-right {
+  gap: 6px;
+}
+
+@media (max-width: 1100px) {
+  .masthead.is-players .masthead-player-context small { display: none; }
+  .masthead.is-players .masthead-player-context > span { display: none; }
+  .masthead.is-players .aegis-timeout-trigger-btn,
+  .masthead.is-players .aegis-director-btn { display: none; }
+}
+
+/* Broadcast Minimalist masthead: protected title, centered matchup, four primary controls. */
+.masthead.masthead-grid {
+  position: relative;
+  z-index: 120;
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  justify-content: initial !important;
+  gap: 16px !important;
+  flex: 0 0 48px;
+  min-width: 0 !important;
+  min-height: 48px !important;
+  height: 48px;
+  overflow: visible !important;
+  padding: 0 16px !important;
+}
+
+.masthead.masthead-grid > .masthead-brand-zone {
+  display: flex !important;
+  flex: none !important;
+  align-items: center;
+  gap: 9px;
+  min-width: max-content !important;
+  overflow: visible !important;
+  white-space: nowrap;
+}
+
+.masthead-brand-zone .brand-copy {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.masthead-brand-zone .brand-copy span {
+  white-space: nowrap;
+  letter-spacing: 0.1em;
+}
+
+.masthead-brand-zone .brand-copy strong {
+  max-width: none !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
+  font-size: clamp(14px, 1.15vw, 18px) !important;
+  letter-spacing: 0.045em;
+}
+
+.masthead-grid .masthead-player-context {
+  flex: 0 0 auto;
+  gap: 5px;
+  padding: 4px 7px;
+}
+
+.masthead-grid .masthead-player-context > span { font-size: 6px; }
+.masthead-grid .masthead-player-context strong { font-size: 9px; }
+.masthead-grid .masthead-player-context small { font-size: 6px; }
+
+.masthead-matchup-zone {
+  justify-self: center;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.masthead-grid .masthead-matchup-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: none !important;
+  margin: 0;
+  padding: 5px 12px;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  text-transform: none;
+  font-size: 13px;
+}
+
+.masthead-matchup-vs,
+.masthead-matchup-solo {
+  color: #a7b3c5;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.masthead.masthead-grid > .masthead-right {
+  justify-self: end;
+  display: flex !important;
+  flex: none !important;
+  align-items: center;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  flex-wrap: nowrap !important;
+  white-space: nowrap;
+}
+
+.masthead-live-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.08);
+  color: #a7f3d0;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.masthead-live-button:hover {
+  border-color: rgba(16, 185, 129, 0.7);
+  background: rgba(16, 185, 129, 0.16);
+}
+
+.masthead-studio {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.masthead-studio-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  background: linear-gradient(135deg, rgba(20, 31, 49, 0.95), rgba(7, 12, 21, 0.96));
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.masthead-studio-trigger:hover,
+.masthead-studio-trigger.active {
+  border-color: rgba(56, 189, 248, 0.72);
+  color: #7dd3fc;
+}
+
+.masthead-studio-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 120;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(130px, 1fr));
+  gap: 6px;
+  width: 292px;
+  padding: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  background: rgba(5, 10, 19, 0.98);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72), 0 0 22px rgba(0, 174, 239, 0.12);
+  backdrop-filter: blur(18px);
+}
+
+.masthead-studio-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid rgba(71, 85, 105, 0.68);
+  background: rgba(15, 23, 42, 0.82);
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.masthead-studio-toggle > span:last-child {
+  color: #64748b;
+  font-size: 7px;
+}
+
+.masthead-studio-toggle:hover,
+.masthead-studio-toggle[aria-pressed="true"] {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(8, 47, 73, 0.68);
+  color: #e0f2fe;
+}
+
+.masthead-studio-toggle[aria-pressed="true"] > span:last-child { color: #67e8f9; }
+
+.masthead-studio-voice {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 34px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(71, 85, 105, 0.55);
+}
+
+@media (max-width: 1360px) {
+  .masthead.masthead-grid { padding-right: 12px !important; padding-left: 12px !important; }
+  .masthead-brand-zone .brand-copy strong { font-size: 14px !important; }
+  .masthead-grid .aegis-timeout-trigger-btn,
+  .masthead-grid .aegis-director-btn { padding-right: 7px; padding-left: 7px; font-size: 8px; }
+}

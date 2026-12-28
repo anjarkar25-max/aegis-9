@@ -788,11 +788,19 @@ export interface PlayerAbilityTiming {
   mid_pct: number;
   late_pct: number;
   total_casts: number;
+  estimated_total_casts?: number | null;
+  display_total_casts?: number | null;
   timed_casts?: number;
   untimed_casts?: number;
   gap_exceeded_casts?: number;
   sample_count?: number;
   small_sample_warning?: boolean;
+  ability_name?: string;
+  archetype?: string;
+  timing_estimated?: boolean;
+  timing_source?: string;
+  observed_pct?: { early: number; mid: number; late: number };
+  counter_callout?: string;
 }
 
 export interface PlayerAbilityIntel {
@@ -832,7 +840,9 @@ export interface PlayerCinemaReel {
   impact_tag: "OP MULTI-KILL" | "ENTRY FIRST BLOOD" | "CLUTCH" | "UTIL EXECUTE" | "MULTI-KILL" | string;
   kill_count: number;
   weapon_name: string | null;
+  weapon_source?: string;
   clock_str: string | null;
+  clock_source?: string | null;
   highlight_note: string;
   sample?: { rounds: number; matches: number; small_sample_warning: boolean };
   clutch_verified?: boolean;

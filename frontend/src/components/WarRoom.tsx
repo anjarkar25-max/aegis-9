@@ -3,7 +3,7 @@ import VctTimeoutRoom from "@/components/VctTimeoutRoom";
 import { exportStageCoachingPdf } from "@/lib/stagePdfExport";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import CommandBar from "@/components/CommandBar";
+import CommandBar, { teamMonogram } from "@/components/CommandBar";
 import IntelSidebar, { type IntelLayoutMode, type IntelTab } from "@/components/IntelSidebar";
 import TacticalCanvas from "@/components/TacticalCanvas";
 import PlayerDossierLab from "@/components/PlayerDossierLab";
@@ -102,7 +102,10 @@ function AnimatedNumber({
 
 export default function WarRoom() {
   const [timeoutRoomOpen, setTimeoutRoomOpen] = useState(false);
-const [teams, setTeams] = useState<string[]>([]);
+  const [studioMenuOpen, setStudioMenuOpen] = useState(false);
+  const studioMenuRef = useRef<HTMLDivElement>(null);
+  const studioMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const [teams, setTeams] = useState<string[]>([]);
   const [maps, setMaps] = useState<MapInfo[]>([]);
   const [series, setSeries] = useState<SeriesRecord[]>([]);
   const [riotAssets, setRiotAssets] = useState<RiotAssetBundle | null>(null);
@@ -118,6 +121,25 @@ const [teams, setTeams] = useState<string[]>([]);
       current?.player === player && current.team === team ? current : { player, team },
     );
   }, []);
+
+  useEffect(() => {
+    if (!studioMenuOpen) return;
+    const onOutsidePointerDown = (event: PointerEvent) => {
+      if (!studioMenuRef.current?.contains(event.target as Node)) setStudioMenuOpen(false);
+    };
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setStudioMenuOpen(false);
+      studioMenuButtonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onOutsidePointerDown);
+    window.addEventListener("keydown", onEscape);
+    return () => {
+      document.removeEventListener("pointerdown", onOutsidePointerDown);
+      window.removeEventListener("keydown", onEscape);
+    };
+  }, [studioMenuOpen]);
 
 useEffect(() => {
     const onExportPdf = (ev: Event) => {
@@ -151,7 +173,7 @@ useEffect(() => {
   const [theaterMode, setTheaterMode] = useState(false);
   const [castMode, setCastMode] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [compactHud, setCompactHud] = useState(true);
+  const [compactHud, setCompactHud] = useState(false);
 
   function toggleBrowserFullscreen() {
     if (typeof document === "undefined") return;
@@ -374,6 +396,7 @@ useEffect(() => {
     const onDrawerAndEsc = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (studioMenuRef.current?.contains(e.target as Node)) return;
       if (e.key === "Tab") {
         e.preventDefault();
         setDrawerCollapsed((v) => !v);
@@ -474,6 +497,23 @@ useEffect(() => {
   const [showHeatmap, setShowHeatmap] = useState(false);
   const [spotlightCallout, setSpotlightCallout] = useState<string | null>(null);
   const [apiLatencyMs, setApiLatencyMs] = useState<number | null>(null);
+  const [sqliteSizeMb, setSqliteSizeMb] = useState<number | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "http://127.0.0.1:8000";
+    fetch(`${apiBaseUrl}/api/provenance`, { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload: { db_size_mb?: unknown } | null) => {
+        if (typeof payload?.db_size_mb === "number" && Number.isFinite(payload.db_size_mb)) {
+          setSqliteSizeMb(payload.db_size_mb);
+        }
+      })
+      .catch(() => {
+        // Keep the live indicator usable when provenance is unavailable.
+      });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     if (typeof apiLatencyMs === "number" && Number.isFinite(apiLatencyMs)) {
@@ -924,12 +964,12 @@ useEffect(() => {
       </nav>
 
       <div className="cockpit-shell">
-        <header className="masthead">
-          <div className="brand-lockup">
+        <header className="masthead masthead-grid">
+          <div className="masthead-brand-zone">
             <div className="brand-copy">
               <span>AEGIS-9 <i>{"//"}</i> GRID TELEMETRY</span>
               <strong>
-                {studioMode === "players" ? "CHAMPIONS PLAYERS STAGE" : studioMode === "playbook" ? `${(selectedMap || "VCT").toUpperCase()} PLAYBOOK STUDIO` : studioMode === "veto" ? "VCT MAP VETO SIMULATOR" : studioMode === "highlights" ? "BROADCAST HIGHLIGHT REELS" : (studioMode as string) === "brief" ? "COACHING MATCH BRIEF" : (studioMode as string) === "utility" ? `${(selectedMap || "VCT").toUpperCase()} UTILITY ENGINE` : (studioMode as string) === "matchup" ? `${(selectedMap || "VCT").toUpperCase()} MATCHUP RADAR` : selectedMap ? `${selectedMap.toUpperCase()} WAR ROOM` : "TACTICAL WAR ROOM"}
+                {studioMode === "players" ? "CHAMPIONS PLAYERS" : studioMode === "playbook" ? `${(selectedMap || "VCT").toUpperCase()} PLAYBOOK` : studioMode === "veto" ? "MAP VETO LAB" : studioMode === "highlights" ? "HIGHLIGHTS" : (studioMode as string) === "brief" ? "COACHING MATCH BRIEF" : (studioMode as string) === "utility" ? `${(selectedMap || "VCT").toUpperCase()} UTILITY ENGINE` : (studioMode as string) === "matchup" ? `${(selectedMap || "VCT").toUpperCase()} MATCHUP RADAR` : `${(selectedMap || "VCT").toUpperCase()} WAR ROOM`}
               </strong>
             </div>
             {studioMode === "players" && inspectedPlayer && (
@@ -939,42 +979,36 @@ useEffect(() => {
                 <small>{inspectedPlayer.team.toUpperCase()}</small>
               </div>
             )}
-            {opponentTeam && (
-              <div className="masthead-matchup-tag">
-                <span style={{ color: "#38bdf8" }}>{selectedTeam}</span>
-                <span style={{ color: "#6b788f", fontSize: 11 }}>VS</span>
-                <span style={{ color: "#ff707d" }}>{opponentTeam}</span>
-              </div>
-            )}
+          </div>
+
+          <div className="masthead-matchup-zone">
+            <div
+              aria-label={opponentTeam ? `${selectedTeam} versus ${opponentTeam}` : `${selectedTeam || "VCT"} solo view`}
+              className="masthead-matchup-tag"
+              title={opponentTeam ? `${selectedTeam} vs ${opponentTeam}` : `${selectedTeam || "VCT"} · solo`}
+            >
+              <span style={{ color: "#38bdf8" }}>{teamMonogram(selectedTeam || "VCT")}</span>
+              {opponentTeam ? (
+                <>
+                  <span className="masthead-matchup-vs">vs</span>
+                  <span style={{ color: "#ff707d" }}>{teamMonogram(opponentTeam)}</span>
+                </>
+              ) : (
+                <span className="masthead-matchup-solo">· SOLO</span>
+              )}
+            </div>
           </div>
 
           <div className="masthead-right">
-            <div className="live-indicator">
-              <span className={apiConnected ? "status-light online" : "status-light"} />
-              <span>{bootstrapLoading ? "LINKING" : apiConnected ? "API LIVE" : "OFFLINE"}</span>
-            </div>
-            <span className="masthead-divider" />
-            <button className="aegis-sqlite-btn" onClick={() => { playSfx("radar"); setProvenanceOpen(true); }} title="Click or press [P] for Engineering Provenance & Verification Seal" type="button"><span className="masthead-time">
-              {apiLatencyMs != null ? `SQLITE ${apiLatencyMs.toFixed(1)} ms` : "60 FPS / UV"}
-            </span></button>
-            {riotAssets?.ready && (
-              <span style={{ color: "#4adea8", fontSize: 8 }}>
-                {riotAssets.counts.agents}A · {riotAssets.counts.weapons}W
-              </span>
-            )}
             <button
-              aria-pressed={sfxOn}
-              className={`sfx-pill${sfxOn ? " active" : ""}`}
-              onClick={() => {
-                const next = !sfxOn;
-                setSfxOn(next);
-                setSfxEnabled(next);
-                if (next) playSfx("tick");
-              }}
-              title="Toggle subtle Web Audio broadcast micro-SFX"
+              aria-label={apiConnected ? "API live; open SQLite provenance" : bootstrapLoading ? "API linking" : "API offline"}
+              className="masthead-live-button live-indicator"
+              onClick={() => { playSfx("radar"); setProvenanceOpen(true); }}
+              title={`SQLITE ${sqliteSizeMb !== null ? `${sqliteSizeMb.toFixed(1)} MB` : "SIZE UNAVAILABLE"} · ${riotAssets?.counts.agents ?? "—"}A · ${riotAssets?.counts.weapons ?? "—"}W${apiLatencyMs !== null ? ` · API ${apiLatencyMs.toFixed(1)} ms` : ""} · Open provenance`}
               type="button"
             >
-              {sfxOn ? "● SFX ON" : "○ SFX OFF"}
+              <span className={apiConnected ? "status-light online" : "status-light"} />
+              <span>{apiConnected ? "LIVE" : bootstrapLoading ? "LINKING" : "OFFLINE"}</span>
             </button>
             <button
               className="aegis-timeout-trigger-btn"
@@ -993,51 +1027,85 @@ useEffect(() => {
             >
               {autoDirector.active ? "■ STOP TOUR" : "▶ AUTO-DIRECTOR"}
             </button>
-            <button
-              aria-pressed={drawerCollapsed}
-              className={`aegis-drawer-btn${drawerCollapsed ? " active" : ""}`}
-              onClick={() => { playSfx("tick"); setDrawerCollapsed((v) => !v); }}
-              title="Expand 3D War Room to Full Width [Hotkey: TAB]"
-              type="button"
-            >
-              {drawerCollapsed ? "SHOW INTEL" : "FULL 3D"}
-            </button>
-            <AegisVoiceOrb onExecuteCommand={handleVoiceCommand} />
-            <button
-              aria-pressed={castMode}
-              className={`aegis-cast-btn${castMode ? " active" : ""}`}
-              onClick={() => { playSfx("radar"); setCastMode((v) => !v); }}
-              title="Toggle 4K Cast Esports Presentation Mode [Hotkey: C]"
-              type="button"
-            >
-              {castMode ? "● 4K CAST ON" : "4K CAST"}
-            </button>
-            <button
-              aria-pressed={!compactHud}
-              className="aegis-hud-btn"
-              onClick={() => { playSfx("tick"); setCompactHud((v) => !v); }}
-              title="Toggle Quick Briefs & Expanded KPI Strip"
-              type="button"
-            >
-              {compactHud ? "BRIEFS +" : "COMPACT"}
-            </button>
-            <button
-              aria-pressed={isFullscreen}
-              className={`aegis-fs-btn${isFullscreen ? " active" : ""}`}
-              onClick={toggleBrowserFullscreen}
-              title="Toggle True Edge-to-Edge Fullscreen [Hotkey: F]"
-              type="button"
-            >
-              {isFullscreen ? "✕ EXIT FULL" : "⛶ FULLSCREEN"}
-            </button>
-            <button
-              aria-pressed={theaterMode}
-              className={`theater-pill${theaterMode ? " active" : ""}`}
-              onClick={() => setTheaterMode((value) => !value)}
-              type="button"
-            >
-              {theaterMode ? "EXIT THEATER" : "THEATER MODE"}
-            </button>
+            <div className="masthead-studio" ref={studioMenuRef}>
+              <button
+                aria-controls="masthead-studio-menu"
+                aria-expanded={studioMenuOpen}
+                aria-haspopup="true"
+                className={`masthead-studio-trigger${studioMenuOpen ? " active" : ""}`}
+                onClick={() => setStudioMenuOpen((open) => !open)}
+                ref={studioMenuButtonRef}
+                type="button"
+              >
+                <span>⚙ STUDIO</span><span aria-hidden="true">▾</span>
+              </button>
+              {studioMenuOpen && (
+                <div aria-label="Studio controls" className="masthead-studio-menu" id="masthead-studio-menu">
+                  <button
+                    aria-pressed={sfxOn}
+                    className="masthead-studio-toggle"
+                    onClick={() => {
+                      const next = !sfxOn;
+                      setSfxOn(next);
+                      setSfxEnabled(next);
+                      if (next) playSfx("tick");
+                    }}
+                    title="Toggle subtle Web Audio broadcast micro-SFX"
+                    type="button"
+                  >
+                    <span>SFX</span><span>{sfxOn ? "ON" : "OFF"}</span>
+                  </button>
+                  <button
+                    aria-pressed={castMode}
+                    className="masthead-studio-toggle"
+                    onClick={() => { playSfx("radar"); setCastMode((value) => !value); }}
+                    title="Toggle 4K Cast Esports Presentation Mode [Hotkey: C]"
+                    type="button"
+                  >
+                    <span>4K CAST</span><span>{castMode ? "ON" : "OFF"}</span>
+                  </button>
+                  <button
+                    aria-pressed={drawerCollapsed}
+                    className="masthead-studio-toggle"
+                    onClick={() => { playSfx("tick"); setDrawerCollapsed((value) => !value); }}
+                    title="Expand the 3D War Room to full width or restore the intel drawer [Hotkey: TAB]"
+                    type="button"
+                  >
+                    <span>FULL 3D</span><span>{drawerCollapsed ? "ON" : "OFF"}</span>
+                  </button>
+                  <button
+                    aria-pressed={isFullscreen}
+                    className="masthead-studio-toggle"
+                    onClick={toggleBrowserFullscreen}
+                    title="Toggle true edge-to-edge stage fullscreen [Hotkey: F]"
+                    type="button"
+                  >
+                    <span>STAGE HD</span><span>{isFullscreen ? "ON" : "OFF"}</span>
+                  </button>
+                  <button
+                    aria-pressed={theaterMode}
+                    className="masthead-studio-toggle"
+                    onClick={() => setTheaterMode((value) => !value)}
+                    title="Toggle Broadcast Theater Mode"
+                    type="button"
+                  >
+                    <span>THEATER</span><span>{theaterMode ? "ON" : "OFF"}</span>
+                  </button>
+                  <button
+                    aria-pressed={compactHud}
+                    className="masthead-studio-toggle"
+                    onClick={() => { playSfx("tick"); setCompactHud((value) => !value); }}
+                    title={compactHud ? "Show the metric ribbon" : "Hide the metric ribbon"}
+                    type="button"
+                  >
+                    <span>HIDE</span><span>{compactHud ? "ON" : "OFF"}</span>
+                  </button>
+                  <div className="masthead-studio-voice">
+                    <AegisVoiceOrb onExecuteCommand={handleVoiceCommand} />
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
@@ -1128,7 +1196,7 @@ useEffect(() => {
             teams={teams}
           />
 
-          {!theaterMode && (
+          {!theaterMode && !compactHud && (
             <section data-aegis-replay-hide="true" className="metric-ticker" aria-label="Current sample telemetry ribbon">
               <div className="ticker-cell accent">
                 <div data-aegis-replay-hide="true" className="ticker-left">

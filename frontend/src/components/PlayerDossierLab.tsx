@@ -72,7 +72,9 @@ function normalizePlayer(raw: PlayerDossier): ChampionPlayer {
       : [];
   const agentList = Array.from(new Set([primaryAgent, ...rawAgents].filter(Boolean)));
 
-  const primaryWeapon = asStr(rec.primary_weapon ?? rec.signature_weapon ?? rec.top_weapon, "Vandal");
+  const rawPrimaryWeapon = asStr(rec.primary_weapon ?? rec.signature_weapon ?? rec.top_weapon);
+  const hasSignatureWeapon = rawPrimaryWeapon !== "" && !["unclassified", "unknown", "none", "n/a"].includes(rawPrimaryWeapon.toLowerCase());
+  const primaryWeapon = hasSignatureWeapon ? rawPrimaryWeapon : "Vandal";
 
   const cinemaReels = Array.isArray(rec.cinema_reels) ? (rec.cinema_reels as PlayerCinemaReel[]) : [];
   const candidateHlSrc =
@@ -97,6 +99,14 @@ function normalizePlayer(raw: PlayerDossier): ChampionPlayer {
     const gameId = asStr(h.game_id, "");
     const killsInRound = asNum(h.kill_count ?? h.kills_in_round ?? h.kills, 0);
     const sKills = asNum(h.sniper_kills ?? h.op_kills, 0);
+    const impactTag = asStr(h.impact_tag) || null;
+    const rawWeapon = asStr(h.weapon_name ?? h.weapon);
+    const missingWeapon = !rawWeapon || ["unclassified", "unknown", "none", "n/a"].includes(rawWeapon.toLowerCase());
+    const isOpReel = impactTag?.toUpperCase() === "OP MULTI-KILL";
+    const weaponName = missingWeapon ? (isOpReel ? "Operator" : primaryWeapon) : rawWeapon;
+    const weaponSource = missingWeapon
+      ? isOpReel ? "operator_fallback" : hasSignatureWeapon ? "signature_fallback" : "display_fallback"
+      : asStr(h.weapon_source, "round_kill");
     const label = asStr(
       h.highlight_note ?? h.summary ?? h.headline ?? h.label,
       asStr(h.impact_tag, `${killsInRound}K round evidence`),
@@ -110,8 +120,9 @@ function normalizePlayer(raw: PlayerDossier): ChampionPlayer {
       killsInRound,
       sniperKills: sKills,
       label,
-      impactTag: asStr(h.impact_tag) || null,
-      weaponName: asStr(h.weapon_name ?? h.weapon) || null,
+      impactTag,
+      weaponName,
+      weaponSource,
       clockStr: asStr(h.clock_str) || null,
       highlightNote: asStr(h.highlight_note ?? h.summary ?? h.headline) || null,
       raw: h,

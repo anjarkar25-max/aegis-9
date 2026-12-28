@@ -89,7 +89,7 @@ function orderedTeams(teams: string[]) {
   });
 }
 
-function teamMonogram(name: string) {
+export function teamMonogram(name: string) {
   const clean = name.replace(/\(.*?\)/g, "").trim();
   const lower = clean.toLowerCase();
   if (lower === "cloud9") return "C9";

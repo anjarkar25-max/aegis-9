@@ -18,6 +18,49 @@ export interface HeroStage3DProps {
   abilityIntel?: PlayerAbilityIntel | null;
 }
 
+function estimatedAbilityTiming(abilityName: string, slot: "Q" | "E" | "X", role: string) {
+  const name = abilityName.toLowerCase();
+  let archetype = "utility";
+  let split: [number, number, number];
+  if (slot === "X") {
+    archetype = "ultimate";
+    split = name.includes("blade storm") ? [40, 45, 15] : [22, 48, 30];
+  } else if (["dash", "updraft", "tailwind", "satchel", "teleport", "gatecrash", "rendezvous", "slide"].some((word) => name.includes(word))) {
+    archetype = "mobility";
+    split = [62, 28, 10];
+  } else if (["flash", "blind", "dizzy", "curveball"].some((word) => name.includes(word))) {
+    archetype = "flash";
+    split = [55, 34, 11];
+  } else if (["recon", "dart", "haunt", "eye", "drone", "trailblazer", "reveal"].some((word) => name.includes(word))) {
+    archetype = "recon";
+    split = [58, 32, 10];
+  } else if (["smoke", "cloudburst", "screen", "dark cover", "nebula", "orb"].some((word) => name.includes(word))) {
+    archetype = "smoke";
+    split = [28, 49, 23];
+  } else {
+    const roleName = role.toLowerCase();
+    split = roleName === "controller" ? [25, 52, 23]
+      : roleName === "sentinel" ? [25, 43, 32]
+        : roleName === "initiator" ? [52, 36, 12]
+          : roleName === "duelist" ? [50, 35, 15] : [34, 42, 24];
+  }
+  return { early: split[0], mid: split[1], late: split[2], archetype };
+}
+
+function estimatedCounterCallout(abilityName: string, archetype: string, profile: { early: number; mid: number; late: number }) {
+  const leading = profile.early >= profile.mid && profile.early >= profile.late ? "before 00:20"
+    : profile.mid >= profile.late ? "from 00:20 to 00:54" : "at 00:55 or later";
+  const advice: Record<string, string> = {
+    mobility: "Hold a crossfire on the likely landing lane and punish after the movement commits.",
+    flash: "Turn or break line on the cue, then swing on the flash recovery rather than its wind-up.",
+    recon: "Break or evade the reveal, then re-clear the exposed lane before their follow-up swing.",
+    smoke: "Track the smoke edge and contest during its fade or refresh gap, not through its center.",
+    ultimate: "Spread the crossfire and deny the ultimate's first target before challenging its follow-through.",
+    utility: "Vary the setup and hold a crossfire through the cast instead of giving up the lane early.",
+  };
+  return `Sparse-data model: ${abilityName} leans ${leading}; ${advice[archetype]}`;
+}
+
 export default function HeroStage3D({
   agentName,
   playerName,
@@ -41,6 +84,28 @@ export default function HeroStage3D({
     return kit.abilities.find((a) => a.key === selectedSlot) ?? null;
   }, [kit.abilities, selectedSlot]);
   const selectedTiming = selectedSlot ? abilityIntel?.[selectedSlot] : undefined;
+  const fallbackTiming = selectedAbility
+    ? estimatedAbilityTiming(selectedAbility.name, selectedAbility.key, kit.role)
+    : { early: 34, mid: 42, late: 24, archetype: "utility" };
+  const timingIsIncomplete = !selectedTiming
+    || selectedTiming.early_pct <= 0
+    || selectedTiming.mid_pct <= 0
+    || selectedTiming.late_pct <= 0;
+  const timingIsEstimated = selectedTiming?.timing_estimated === true || timingIsIncomplete;
+  const timingProfile = selectedTiming && !timingIsIncomplete
+    ? { early: selectedTiming.early_pct, mid: selectedTiming.mid_pct, late: selectedTiming.late_pct }
+    : fallbackTiming;
+  const totalCastCount = selectedTiming?.total_casts ?? 0;
+  const estimatedCastCount = selectedTiming?.estimated_total_casts ?? selectedTiming?.display_total_casts ?? null;
+  const timingCountLabel = totalCastCount > 0
+    ? timingIsEstimated ? `${totalCastCount} OBSERVED · MODELLED SPLIT` : `${selectedTiming?.timed_casts ?? 0} TIMED / ${totalCastCount} CASTS`
+    : estimatedCastCount
+      ? `~${estimatedCastCount} EST. CASTS`
+      : "CAST COUNT UNAVAILABLE";
+  const providedCallout = selectedTiming?.counter_callout || abilityIntel?.counter_callout;
+  const slotCallout = providedCallout && !providedCallout.toLowerCase().includes("no timed cast pattern")
+    ? providedCallout
+    : selectedAbility ? estimatedCounterCallout(selectedAbility.name, fallbackTiming.archetype, timingProfile) : "";
 
   function handleAbilityClick(ab: AgentKitAbility) {
     // Mutually exclusive with TACTICAL INSPECT so cards NEVER collide!
@@ -181,13 +246,13 @@ export default function HeroStage3D({
             <div className="bhs-kit-head">
               <span className="bhs-kit-key" style={{ background: kit.accent }}>{selectedAbility.key}</span>
               <strong>{selectedAbility.name.toUpperCase()}</strong>
-              <span className="bhs-counter-total">{selectedTiming?.timed_casts ?? 0}/{selectedTiming?.total_casts ?? 0} TIMED / TOTAL</span>
+              <span className="bhs-counter-total">{timingCountLabel}</span>
             </div>
             <div className="bhs-timing-bars">
               {([
-                ["EARLY", "0–20S", selectedTiming?.early_pct],
-                ["MID", "20–55S", selectedTiming?.mid_pct],
-                ["LATE", "55S+", selectedTiming?.late_pct],
+                ["EARLY", "0–20S", timingProfile.early],
+                ["MID", "20–55S", timingProfile.mid],
+                ["LATE", "55S+", timingProfile.late],
               ] as Array<[string, string, number | undefined]>).map(([label, range, pct]) => (
                 <div className="bhs-timing-row" key={label}>
                   <span>{label} <small>{range}</small></span>
@@ -197,10 +262,11 @@ export default function HeroStage3D({
               ))}
             </div>
             <p className="bhs-counter-callout">
-              {abilityIntel?.counter_callout || "No timed cast pattern is available; confirm the cast before committing a counter."}
+              {slotCallout}
             </p>
             <small className="bhs-counter-sample">
               {selectedTiming?.small_sample_warning ? "SMALL SAMPLE · " : ""}
+              {timingIsEstimated ? `${selectedTiming?.sample_count ?? 0} TIMED SAMPLE · MODELLED SPLIT · ` : "OBSERVED TIMING · "}
               {selectedTiming?.untimed_casts ? `${selectedTiming.untimed_casts} UNTIMED · ` : ""}
               Percentages use timed elapsed-round casts; late does not imply post-plant.
             </small>
