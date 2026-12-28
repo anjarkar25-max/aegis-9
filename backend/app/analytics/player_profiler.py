@@ -98,7 +98,7 @@ def get_players_profile(
             k_entry["kills"] += 1
             if row.get("killer_team"):
                 k_entry["teams"][str(row["killer_team"])] += 1
-            if weapon:
+            if weapon and weapon.casefold() not in {"unclassified", "unknown", "none", "n/a"}:
                 k_entry["weapons"][weapon] += 1
             k_entry["maps"][mname] += 1
             if is_sniper:

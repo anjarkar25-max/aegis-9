@@ -1,4 +1,4 @@
-const API_BASE_URL =
+export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "http://127.0.0.1:8000";
 
 let lastApiLatencyMs: number | null = null;
@@ -841,6 +841,7 @@ export interface PlayerCinemaReel {
   kill_count: number;
   weapon_name: string | null;
   weapon_source?: string;
+  tactical_subtitle?: string | null;
   clock_str: string | null;
   clock_source?: string | null;
   highlight_note: string;

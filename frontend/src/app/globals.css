@@ -3975,6 +3975,7 @@ body.stratos-3d-active .canvas-wrap {
 /* CENTER FULL-BODY HEAD-TO-BOOTS CHARACTER STAGE */
 .champ-center-showcase {
   position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -7765,6 +7766,8 @@ body.aegis-replay-live .tactical-panel .canvas-wrap {
 }
 
 .bhs-portrait-img {
+  position: relative;
+  z-index: 1;
   max-height: 100%;
   max-width: 96%;
   height: 365px;
@@ -7776,6 +7779,97 @@ body.aegis-replay-live .tactical-panel .canvas-wrap {
   user-select: none;
   pointer-events: none;
 }
+
+.bhs-portrait-loading {
+  position: absolute;
+  z-index: 0;
+  inset: 20px 14px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--stage-accent, #00d8ff) 45%, transparent);
+  background: linear-gradient(145deg, rgba(11, 24, 42, 0.96), rgba(4, 8, 17, 0.92));
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  text-align: center;
+}
+
+.bhs-portrait-loading strong { font-size: 19px; letter-spacing: 0.14em; }
+.bhs-portrait-loading span { color: #94a3b8; font-size: 9px; letter-spacing: 0.12em; }
+
+.bhs-portrait-fallback {
+  width: min(78%, 280px);
+  min-height: 220px;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--stage-accent, #00d8ff) 55%, transparent);
+  background: linear-gradient(145deg, rgba(11, 24, 42, 0.96), rgba(4, 8, 17, 0.92));
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  text-align: center;
+  box-shadow: inset 0 0 34px rgba(0, 216, 255, 0.08), 0 0 28px rgba(0, 0, 0, 0.45);
+}
+
+.bhs-portrait-fallback strong { font-size: 19px; letter-spacing: 0.14em; }
+.bhs-portrait-fallback span { color: #94a3b8; font-size: 9px; letter-spacing: 0.12em; }
+
+.champ-portrait-error {
+  min-width: 190px;
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--stage-accent, #00d8ff) 55%, transparent);
+  background: linear-gradient(145deg, rgba(11, 24, 42, 0.96), rgba(4, 8, 17, 0.92));
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  text-align: center;
+}
+
+.champ-portrait-error span { font-size: 17px; font-weight: 900; letter-spacing: 0.12em; }
+.champ-portrait-error small { color: #94a3b8; font-size: 8px; letter-spacing: 0.1em; }
+
+.champ-stage-portrait-slot {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 18px;
+}
+
+.champ-stage-portrait-slot img {
+  position: relative;
+  z-index: 1;
+}
+
+.champ-stage-portrait-loading {
+  position: absolute;
+  z-index: 0;
+  inset: 20px 14px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--stage-accent, #00d8ff) 45%, transparent);
+  background: linear-gradient(145deg, rgba(11, 24, 42, 0.96), rgba(4, 8, 17, 0.92));
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  text-align: center;
+}
+
+.champ-stage-portrait-loading strong { font-size: 18px; letter-spacing: 0.12em; }
+.champ-stage-portrait-loading small { color: #94a3b8; font-size: 8px; letter-spacing: 0.1em; }
 
 /* Tactical Inspect Overlay Cards */
 .bhs-dossier-grid {

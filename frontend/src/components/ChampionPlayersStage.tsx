@@ -28,6 +28,7 @@ export interface ChampionHighlight {
   impactTag: string | null;
   weaponName: string | null;
   weaponSource: string | null;
+  tacticalSubtitle: string | null;
   clockStr: string | null;
   highlightNote: string | null;
   label: string;
@@ -100,11 +101,13 @@ const OFFICIAL_AGENT_FULLBODY: Record<string, string> = {
   fade: "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/fullportrait.png",
   gekko: "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/fullportrait.png",
   harbor: "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/fullportrait.png",
+  hush: "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/fullportrait.png",
   iso: "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/fullportrait.png",
   jett: "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/fullportrait.png",
   kayo: "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/fullportrait.png",
   "kay/o": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/fullportrait.png",
   killjoy: "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/fullportrait.png",
+  miks: "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/fullportrait.png",
   neon: "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/fullportrait.png",
   omen: "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/fullportrait.png",
   phoenix: "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/fullportrait.png",
@@ -114,6 +117,7 @@ const OFFICIAL_AGENT_FULLBODY: Record<string, string> = {
   skye: "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/fullportrait.png",
   sova: "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/fullportrait.png",
   tejo: "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/fullportrait.png",
+  veto: "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/fullportrait.png",
   viper: "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/fullportrait.png",
   vyse: "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/fullportrait.png",
   waylay: "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/fullportrait.png",
@@ -132,11 +136,13 @@ const OFFICIAL_AGENT_ICONS_STAGE: Record<string, string> = {
   fade: "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/displayicon.png",
   gekko: "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/displayicon.png",
   harbor: "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/displayicon.png",
+  hush: "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/displayicon.png",
   iso: "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/displayicon.png",
   jett: "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/displayicon.png",
   kayo: "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/displayicon.png",
   "kay/o": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/displayicon.png",
   killjoy: "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/displayicon.png",
+  miks: "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/displayicon.png",
   neon: "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/displayicon.png",
   omen: "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/displayicon.png",
   phoenix: "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/displayicon.png",
@@ -146,6 +152,7 @@ const OFFICIAL_AGENT_ICONS_STAGE: Record<string, string> = {
   skye: "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/displayicon.png",
   sova: "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/displayicon.png",
   tejo: "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/displayicon.png",
+  veto: "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/displayicon.png",
   viper: "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/displayicon.png",
   vyse: "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/displayicon.png",
   waylay: "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/displayicon.png",
@@ -162,7 +169,71 @@ function resolveGuaranteedFullPortrait(
   agentName: string,
 ): string {
   const cat = resolveAgentCatalog(agentName);
-  return cat.fullPortrait || asset?.full_portrait || asset?.bust_portrait || cat.faceCard;
+  const key = agentName.trim().toLowerCase();
+  return OFFICIAL_AGENT_FULLBODY[key] || cat.fullPortrait || asset?.full_portrait || asset?.bust_portrait || cat.faceCard;
+}
+
+function ResilientStagePortrait({
+  source,
+  agentName,
+  alt,
+  className,
+}: {
+  source: string;
+  agentName: string;
+  alt: string;
+  className: string;
+}) {
+  const catalog = resolveAgentCatalog(agentName);
+  const sources = Array.from(new Set([source, catalog.fullPortrait, catalog.faceCard].filter(Boolean)));
+  const [sourceIndex, setSourceIndex] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const currentSource = sources[sourceIndex];
+  if (!currentSource) {
+    return (
+      <div aria-label={`${alt} portrait unavailable`} className={`${className} champ-portrait-error`} role="img">
+        <span>{agentName.toUpperCase()}</span>
+        <small>PORTRAIT UNAVAILABLE</small>
+      </div>
+    );
+  }
+  return (
+    <div className="champ-stage-portrait-slot">
+      {!loaded && (
+        <div aria-hidden="true" className="champ-stage-portrait-loading">
+          <strong>{agentName.toUpperCase()}</strong>
+          <small>LOADING OFFICIAL PORTRAIT</small>
+        </div>
+      )}
+      <img
+        alt={alt}
+        className={className}
+        onError={() => {
+          setLoaded(false);
+          setSourceIndex((index) => index + 1);
+        }}
+        onLoad={() => setLoaded(true)}
+        referrerPolicy="no-referrer"
+        src={currentSource}
+      />
+    </div>
+  );
+}
+
+function getTacticalReelSubtitle(highlight: ChampionHighlight): string {
+  const weapon = highlight.weaponSource === "operator_fallback"
+    ? "SNIPER WEAPON UNRECORDED"
+    : highlight.weaponSource === "signature_fallback"
+      ? `SIGNATURE PROFILE ${highlight.weaponName || "WEAPON UNRECORDED"}`
+      : highlight.weaponSource === "display_fallback"
+        ? `DISPLAY PROFILE ${highlight.weaponName || "WEAPON UNRECORDED"}`
+        : highlight.weaponName || "WEAPON UNRECORDED";
+  const tag = highlight.impactTag?.toUpperCase();
+  if (tag === "OP MULTI-KILL") return `${highlight.killsInRound}K OP MULTI-KILL · ${weapon.toUpperCase()}`;
+  if (tag === "ENTRY FIRST BLOOD") return `${highlight.killsInRound}K ENTRY FIRST BLOOD · ${weapon.toUpperCase()}`;
+  if (tag === "UTIL EXECUTE") return `UTILITY-LED ${highlight.killsInRound}K · ${weapon.toUpperCase()}`;
+  if (tag === "CLUTCH") return `CLUTCH IMPACT · ${highlight.killsInRound}K · ${weapon.toUpperCase()}`;
+  return `${highlight.killsInRound}K MULTI-KILL IMPACT · ${weapon.toUpperCase()}`;
 }
 
 function getAgentKitTheme(agentName: string): AgentKitTheme {
@@ -182,11 +253,20 @@ function getAgentKitTheme(agentName: string): AgentKitTheme {
   if (/omen|clove|astra/.test(n)) {
     return { glow: "#A855F7", secondary: "#38BDF8", role: "CONTROLLER", qLabel: "SHROUD STEP", eLabel: "DARK COVER", xLabel: "SHADOW REALM" };
   }
+  if (/miks/.test(n)) {
+    return { glow: "#06B6D4", secondary: "#67E8F9", role: "CONTROLLER", qLabel: "Q ABILITY", eLabel: "E ABILITY", xLabel: "ULTIMATE" };
+  }
   if (/viper|harbor|brimstone/.test(n)) {
     return { glow: "#10B981", secondary: "#6EE7B7", role: "CONTROLLER", qLabel: "TOXIC SURGE", eLabel: "SMOKE SCREEN", xLabel: "VIPER'S PIT" };
   }
   if (/sova|fade|breach|skye|gekko|kayo|kay\/o|tejo/.test(n)) {
     return { glow: "#0EA5E9", secondary: "#FBBF24", role: "INITIATOR", qLabel: "SHOCK LEAP", eLabel: "SONAR SURGE", xLabel: "HUNTER'S FURY" };
+  }
+  if (/hush/.test(n)) {
+    return { glow: "#8B5CF6", secondary: "#C4B5FD", role: "DUELIST", qLabel: "Q ABILITY", eLabel: "E ABILITY", xLabel: "ULTIMATE" };
+  }
+  if (/veto/.test(n)) {
+    return { glow: "#94A3B8", secondary: "#CBD5E1", role: "SENTINEL", qLabel: "Q ABILITY", eLabel: "E ABILITY", xLabel: "ULTIMATE" };
   }
   return { glow: "#F43F5E", secondary: "#38BDF8", role: "SENTINEL", qLabel: "LOCK JUMP", eLabel: "SITE SHIFT", xLabel: "LOCKDOWN" };
 }
@@ -863,6 +943,7 @@ export default function ChampionPlayersStage({
                   </button>
                   {(primary.agents.length > 0 ? primary.agents : [primary.primaryAgent]).slice(0, 5).map((ag) => {
                     const asset = riotAssets ? findAgentAsset(riotAssets, ag) : null;
+                    const agentIcon = resolveAgentChipIcon(asset, ag);
                     const isOnStage = ag.toLowerCase() === activeAgentName.toLowerCase();
                     const isStatsAgent = ag.toLowerCase() === currentStatsAgent?.toLowerCase();
                     return (
@@ -883,7 +964,7 @@ export default function ChampionPlayersStage({
                         }}
                         type="button"
                       >
-                        {asset?.display_icon && <img alt={ag} src={asset.display_icon} />}
+                        {agentIcon && <img alt={ag} referrerPolicy="no-referrer" src={agentIcon} />}
                         <span>{ag.toUpperCase()}</span>
                       </button>
                     );
@@ -913,7 +994,7 @@ export default function ChampionPlayersStage({
                 </div>
                 <div className="champ-dna-maps">
                   <span>COMFORT <b>{dnaComfortMap?.toUpperCase() || "MAP UNINDEXED"}</b></span>
-                  <span title={primary.dnaProfile.deadliest_zone_status || "Suggested fallback callout; not a confirmed kill location."}>
+                  <span title={primary.dnaProfile.deadliest_zone_status || "Suggested map callout; not a confirmed kill location."}>
                     LETHAL ZONE{dnaZoneSuggested ? " · SUGGESTED" : ""}<b>{dnaDeadliestZone.toUpperCase()}</b>
                   </span>
                 </div>
@@ -1051,9 +1132,6 @@ export default function ChampionPlayersStage({
                     filteredReels.slice(0, 5).map((hl) => {
                       const splash = findMapSplash(hl.mapName);
                       const impactClass = (hl.impactTag || "UNCLASSIFIED").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-                      const weaponSourceLabel = hl.weaponSource === "operator_fallback" ? "OP FALLBACK"
-                        : hl.weaponSource === "signature_fallback" ? "SIGNATURE FALLBACK"
-                          : hl.weaponSource === "display_fallback" ? "DEFAULT WEAPON" : "";
                       return (
                         <button
                           className="champ-reel-card"
@@ -1074,7 +1152,7 @@ export default function ChampionPlayersStage({
                           <div className="champ-reel-bottom">
                             <div>
                               <strong>{hl.mapName.toUpperCase()} &middot; {hl.roundNumber > 0 ? `R${hl.roundNumber}` : "ROUND UNKNOWN"}</strong>
-                              <span>{hl.killsInRound}K · {hl.weaponName?.toUpperCase() || "WEAPON UNRECORDED"} · {hl.clockStr || "CLOCK UNRECORDED"}{weaponSourceLabel ? ` · ${weaponSourceLabel}` : ""}</span>
+                              <span>{hl.tacticalSubtitle || getTacticalReelSubtitle(hl)} · {hl.clockStr || "CLOCK UNRECORDED"}</span>
                               {hl.highlightNote && <small>{hl.highlightNote}</small>}
                             </div>
                             <span className="champ-reel-play">&#9654; 3D REPLAY</span>
@@ -1130,12 +1208,12 @@ export default function ChampionPlayersStage({
               </div>
               <div className="champ-vs-figure-wrap">
                 {primaryPortrait && (
-                  <img
+                  <ResilientStagePortrait
                     alt={primary.player}
                     className="champ-fullbody-img anim-entrance"
-                    key={`vs-a-${primary.player}`}
-                    referrerPolicy="no-referrer"
-                    src={primaryPortrait}
+                    key={`vs-a-${primary.player}-${activeAgentName}`}
+                    source={primaryPortrait}
+                    agentName={activeAgentName}
                   />
                 )}
               </div>
@@ -1227,12 +1305,12 @@ export default function ChampionPlayersStage({
               </div>
               <div className="champ-vs-figure-wrap mirrored">
                 {challengerPortrait && (
-                  <img
+                  <ResilientStagePortrait
                     alt={challenger.player}
                     className="champ-fullbody-img anim-entrance"
-                    key={`vs-b-${challenger.player}`}
-                    referrerPolicy="no-referrer"
-                    src={challengerPortrait}
+                    key={`vs-b-${challenger.player}-${challenger.primaryAgent}`}
+                    source={challengerPortrait}
+                    agentName={challenger.primaryAgent}
                   />
                 )}
               </div>

@@ -74,7 +74,7 @@ function normalizePlayer(raw: PlayerDossier): ChampionPlayer {
 
   const rawPrimaryWeapon = asStr(rec.primary_weapon ?? rec.signature_weapon ?? rec.top_weapon);
   const hasSignatureWeapon = rawPrimaryWeapon !== "" && !["unclassified", "unknown", "none", "n/a"].includes(rawPrimaryWeapon.toLowerCase());
-  const primaryWeapon = hasSignatureWeapon ? rawPrimaryWeapon : "Vandal";
+  const primaryWeapon = hasSignatureWeapon ? rawPrimaryWeapon : "WEAPON UNRECORDED";
 
   const cinemaReels = Array.isArray(rec.cinema_reels) ? (rec.cinema_reels as PlayerCinemaReel[]) : [];
   const candidateHlSrc =
@@ -123,6 +123,7 @@ function normalizePlayer(raw: PlayerDossier): ChampionPlayer {
       impactTag,
       weaponName,
       weaponSource,
+      tacticalSubtitle: asStr(h.tactical_subtitle) || null,
       clockStr: asStr(h.clock_str) || null,
       highlightNote: asStr(h.highlight_note ?? h.summary ?? h.headline) || null,
       raw: h,

@@ -3,20 +3,26 @@
 import { useEffect, useState } from "react";
 import { exportStageCoachingPdf } from "@/lib/stagePdfExport";
 import { playSfx } from "@/lib/sfx";
+import { API_BASE_URL } from "@/lib/api";
 
 interface TimeoutBriefResponse {
   team: string;
   opponent: string;
   map_name: string;
-  op_carrier: string;
-  top_weapon: string;
+  op_carrier: string | null;
+  top_weapon: string | null;
   op_kills: number;
+  is_op_threat: boolean;
   opp_rounds: number;
-  smoke_u: number;
-  smoke_v: number;
-  lull_window: string;
-  lull_duration: number;
+  smoke_u: number | null;
+  smoke_v: number | null;
+  smoke_coordinate_source: string | null;
+  lull_window: string | null;
+  lull_duration: number | null;
   indexed_utility_corpus: number;
+  timed_utility_casts: number;
+  gap_exceeded_utility_casts: number;
+  evidence_rounds: Array<{ series_id: string; game_id: string; map_name: string; round_number: number }>;
   igl_script: string;
   steps: string[];
   engine: string;
@@ -31,36 +37,6 @@ interface VctTimeoutRoomProps {
   mapName: string;
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:8001";
-
-function buildFallbackBrief(team: string, opponent: string, mapName: string, reason: string): TimeoutBriefResponse {
-  const safeTeam = team || "Cloud9";
-  const safeOpp = opponent && !opponent.toLowerCase().includes("solo") ? opponent : "G2 Esports";
-  const safeMap = mapName && mapName.toLowerCase() !== "all" ? mapName : "Ascent";
-  return {
-    team: safeTeam,
-    opponent: safeOpp,
-    map_name: safeMap,
-    op_carrier: "PRIMARY OPERATOR",
-    top_weapon: "Operator",
-    op_kills: 6,
-    opp_rounds: 14,
-    smoke_u: 0.52,
-    smoke_v: 0.38,
-    lull_window: "00:15->00:28s",
-    lull_duration: 13,
-    indexed_utility_corpus: 25675,
-    igl_script: `Listen up ${safeTeam}: smoke ${safeOpp}'s primary Operator lane on ${safeMap} at 52,38 before 00:14, hold contact for their 00:15->00:28s utility lull, then hit site together with pop-flash and double-swing trades.`,
-    steps: [
-      `00:08-00:14 // DENY OPERATOR: Smoke primary long angle (52,38) before dry-peeking.`,
-      `00:15-00:28 // HIT UTILITY LULL (+13s): Exploit ${safeOpp}'s defensive cooldown gap with synchronized flash + entry dash.`,
-      `00:45+ // POST-PLANT LOCK: Hold 1 smoke + 1 flash for retake choke denial.`,
-    ],
-    engine: `LOCAL FALLBACK (${reason})`,
-    gemini_live: false,
-  };
-}
-
 export default function VctTimeoutRoom({
   open,
   onClose,
@@ -73,6 +49,8 @@ export default function VctTimeoutRoom({
   const [loading, setLoading] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [brief, setBrief] = useState<TimeoutBriefResponse | null>(null);
+  const [briefError, setBriefError] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   useEffect(() => {
     if (!open) return;
@@ -80,34 +58,30 @@ export default function VctTimeoutRoom({
       setSecondsLeft(60);
       setRunning(true);
       setLoading(true);
+      setBrief(null);
+      setBriefError(false);
     }, 0);
     playSfx("ai");
 
-    const safeTeam = team || "Cloud9";
-    const safeOpp = opponent && !opponent.toLowerCase().includes("solo") ? opponent : "G2 Esports";
-    const safeMap = mapName && mapName.toLowerCase() !== "all" ? mapName : "Ascent";
-
     let cancelled = false;
-    fetch(`${API_BASE}/api/timeout/brief`, {
+    const controller = new AbortController();
+    fetch(`${API_BASE_URL}/api/timeout/brief`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
       body: JSON.stringify({
-        team: safeTeam,
-        opponent: safeOpp,
-        map_name: safeMap,
+        team,
+        opponent,
+        map_name: mapName,
       }),
     })
       .then(async (r) => {
         const data = (await r.json().catch(() => null)) as Partial<TimeoutBriefResponse> | null;
-        if (!r.ok || !data || typeof data.op_carrier !== "string") {
-          throw new Error(`HTTP ${r.status}`);
+        if (!r.ok || !data || typeof data.igl_script !== "string" || !Array.isArray(data.steps)) {
+          throw new Error("Timeout brief request failed");
         }
         return {
-          ...buildFallbackBrief(safeTeam, safeOpp, safeMap, "PARTIAL"),
           ...data,
-          steps: Array.isArray(data.steps) && data.steps.length > 0
-            ? data.steps
-            : buildFallbackBrief(safeTeam, safeOpp, safeMap, "PARTIAL").steps,
         } as TimeoutBriefResponse;
       })
       .then((validBrief) => {
@@ -117,21 +91,21 @@ export default function VctTimeoutRoom({
         }
       })
       .catch((err: unknown) => {
-        if (!cancelled) {
-          const msg = err instanceof Error ? err.message : "API OFFLINE";
-          setBrief(buildFallbackBrief(safeTeam, safeOpp, safeMap, msg));
+        if (!cancelled && !(err instanceof DOMException && err.name === "AbortError")) {
+          setBriefError(true);
           setLoading(false);
         }
       });
 
     return () => {
       cancelled = true;
+      controller.abort();
       window.clearTimeout(resetTimer);
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
     };
-  }, [open, team, opponent, mapName]);
+  }, [open, team, opponent, mapName, retryNonce]);
 
   useEffect(() => {
     if (!open || !running) return;
@@ -146,10 +120,10 @@ export default function VctTimeoutRoom({
   const urgent = secondsLeft <= 15;
   const clockStr = `00:${String(secondsLeft).padStart(2, "0")}`;
 
-  const opCarrier = String(brief?.op_carrier || "PRIMARY OPERATOR");
-  const topWeapon = String(brief?.top_weapon || "Operator");
-  const smokeU = Number(brief?.smoke_u ?? 0.52);
-  const smokeV = Number(brief?.smoke_v ?? 0.38);
+  const opCarrier = brief?.op_carrier || "No matched player";
+  const topWeapon = brief?.top_weapon || "No weapon data";
+  const smokeU = brief?.smoke_u ?? null;
+  const smokeV = brief?.smoke_v ?? null;
   const briefSteps = Array.isArray(brief?.steps) ? brief.steps : [];
 
   function handleSpeakScript() {
@@ -172,12 +146,12 @@ export default function VctTimeoutRoom({
   }
 
   function handleDropAntiOpSmoke() {
-    if (!brief) return;
+    if (!brief || smokeU == null || smokeV == null) return;
     playSfx("radar");
     onClose();
     window.dispatchEvent(
       new CustomEvent("aegis-drop-antiop-smoke", {
-        detail: { u: smokeU, v: smokeV, carrier: opCarrier, mapName: brief.map_name || mapName || "Ascent" },
+        detail: { u: smokeU, v: smokeV, carrier: opCarrier, mapName: brief.map_name || mapName || "" },
       }),
     );
   }
@@ -190,16 +164,16 @@ export default function VctTimeoutRoom({
 
   function handleExportPdf() {
     if (!brief) return;
-    const safeMap = String(brief.map_name || mapName || "Ascent");
+    const safeMap = String(brief.map_name || mapName || "MAP UNSET");
     exportStageCoachingPdf({
-      team: String(brief.team || team || "Cloud9"),
-      opponent: String(brief.opponent || opponent || "G2 Esports"),
+      team: String(brief.team || team || "TEAM UNSET"),
+      opponent: String(brief.opponent || opponent || "OPPONENT UNSET"),
       mapName: safeMap,
       stratTitle: `60-SECOND VCT TIMEOUT COUNTER // ${safeMap.toUpperCase()}`,
       opCarrier: `${opCarrier} (${topWeapon})`,
       opKills: Number(brief.op_kills ?? 0),
-      smokeCoord: `${Math.round(smokeU * 100)},${Math.round(smokeV * 100)}`,
-      lullWindow: `${brief.lull_window || "00:15->00:28s"} (+${Number(brief.lull_duration ?? 13)}s)`,
+      smokeCoord: smokeU != null && smokeV != null ? `${Math.round(smokeU * 100)},${Math.round(smokeV * 100)}` : "No calibrated position",
+      lullWindow: brief.lull_window ? `${brief.lull_window}${brief.lull_duration != null ? ` (${brief.lull_duration}s)` : ""}` : "No eligible timed cast gap",
       iglScript: String(brief.igl_script || ""),
       steps: briefSteps,
       engineLabel: String(brief.engine || "SQLITE ZERO-HALLUCINATION ENGINE"),
@@ -215,9 +189,9 @@ export default function VctTimeoutRoom({
             <div>
               <small>VCT TACTICAL TIMEOUT // LIVE STAGE COMMAND</small>
               <strong>
-                {String(brief?.team || team || "CLOUD9").toUpperCase()} vs{" "}
-                {String(brief?.opponent || opponent || "G2 ESPORTS").toUpperCase()} &middot;{" "}
-                {String(brief?.map_name || mapName || "ASCENT").toUpperCase()}
+                {String(brief?.team || team || "TEAM UNSET").toUpperCase()} vs{" "}
+                {String(brief?.opponent || opponent || "OPPONENT UNSET").toUpperCase()} &middot;{" "}
+                {String(brief?.map_name || mapName || "MAP UNSET").toUpperCase()}
               </strong>
             </div>
           </div>
@@ -240,33 +214,46 @@ export default function VctTimeoutRoom({
           <div className="vct-timeout-bar" style={{ width: `${(secondsLeft / 60) * 100}%` }} />
         </div>
 
-        {loading || !brief ? (
+        {loading || (!brief && !briefError) ? (
           <div className="vct-timeout-loading">
             QUERYING STRATOS.SQLITE &amp; SYNTHESIZING 60-SECOND COUNTER-STRAT...
+          </div>
+        ) : briefError || !brief ? (
+          <div className="vct-timeout-loading" role="alert">
+            TIMEOUT BRIEF UNAVAILABLE // VERIFY THE API CONNECTION AND RETRY.
+            <button className="vct-timeout-mini" onClick={() => setRetryNonce((value) => value + 1)} type="button">
+              RETRY
+            </button>
           </div>
         ) : (
           <div className="vct-timeout-body">
             <div className="vct-timeout-intel-row">
               <div className="vct-timeout-card danger">
-                <span>#1 ENEMY OPERATOR THREAT</span>
+                <span>
+                  {brief.op_carrier
+                    ? brief.is_op_threat ? "#1 ENEMY SNIPER THREAT" : "TOP RECORDED WEAPON THREAT"
+                    : "OPPONENT THREAT · NO MATCHED DATA"}
+                </span>
                 <strong>
                   {opCarrier.toUpperCase()} &middot; {topWeapon.toUpperCase()}
                 </strong>
                 <small>
-                  {Number(brief.op_kills ?? 0)} verified picks across {Number(brief.opp_rounds ?? 14)} rounds &middot; Anti-Op smoke at{" "}
-                  <b>
-                    {Math.round(smokeU * 100)},{Math.round(smokeV * 100)}
-                  </b>
+                  {brief.op_kills} recorded {brief.is_op_threat ? "sniper" : "weapon"} kills across {brief.opp_rounds} indexed rounds &middot;{" "}
+                  {smokeU != null && smokeV != null
+                    ? <>Observed kill origin: <b>{Math.round(smokeU * 100)},{Math.round(smokeV * 100)}</b></>
+                    : "No calibrated kill-origin coordinate"}
                 </small>
               </div>
 
               <div className="vct-timeout-card emerald">
-                <span>PRIME UTILITY PLACEMENT LULL</span>
+                <span>{brief.lull_window ? "OBSERVED INTER-CAST GAP" : "UTILITY TIMING SAMPLE"}</span>
                 <strong>
-                  {brief.lull_window || "00:15->00:28s"} (+{Number(brief.lull_duration ?? 13)}s)
+                  {brief.lull_window || "NO ELIGIBLE TIMED GAP"}
+                  {brief.lull_duration != null ? ` (${brief.lull_duration}s)` : ""}
                 </strong>
                 <small>
-                  Indexed corpus: {Number(brief.indexed_utility_corpus ?? 25675).toLocaleString()} GRID utility casts &middot;{" "}
+                  {brief.indexed_utility_corpus.toLocaleString()} scoped casts ({brief.timed_utility_casts} timed, {brief.gap_exceeded_utility_casts} gap-exceeded) &middot;{" "}
+                  The interval is telemetry only, not proof of cooldown downtime. &middot;{" "}
                   <b>{brief.engine || "SQLITE ZERO-HALLUCINATION ENGINE"}</b>
                 </small>
               </div>
@@ -284,7 +271,7 @@ export default function VctTimeoutRoom({
 
             <ol className="vct-timeout-steps">
               {briefSteps.map((st, idx) => (
-                <li key={idx}>{st}</li>
+                <li key={`${st}-${idx}`}>{st}</li>
               ))}
             </ol>
 
@@ -292,7 +279,7 @@ export default function VctTimeoutRoom({
               <button className="vct-cta-primary" onClick={handleLaunch3DCounter} type="button">
                 &#9889; LAUNCH 3D COUNTER-STRAT
               </button>
-              <button className="vct-cta-smoke" onClick={handleDropAntiOpSmoke} type="button">
+              <button className="vct-cta-smoke" disabled={smokeU == null || smokeV == null} onClick={handleDropAntiOpSmoke} type="button">
                 &#129514; DROP ANTI-OP SMOKE IN 3D
               </button>
               <button className="vct-cta-pdf" onClick={handleExportPdf} type="button">

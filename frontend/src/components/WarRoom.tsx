@@ -125,7 +125,7 @@ export default function WarRoom() {
   useEffect(() => {
     if (!studioMenuOpen) return;
     const onOutsidePointerDown = (event: PointerEvent) => {
-      if (!studioMenuRef.current?.contains(event.target as Node)) setStudioMenuOpen(false);
+      if (!(event.target instanceof Node && studioMenuRef.current?.contains(event.target))) setStudioMenuOpen(false);
     };
     const onEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -311,7 +311,7 @@ useEffect(() => {
     setAutoDirector({ active: true, step: "ACT 1 / 5 // FULL-BLEED 3D ARCHITECTURAL WAR TABLE" });
     clickLeftRailStudio(/^sniper$|war room/i);
     setDrawerCollapsed(true);
-    speakDirectorLine("AEGIS-9 online. Entering the full-bleed PBR 3D Architectural War Table.");
+    speakDirectorLine("Ay-jis Nine online. Entering the full-bleed physically based rendered three-D architectural war table.");
     schedule(550, () => {
       const btn3d = Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) => /3d holo/i.test(b.textContent || ""));
       if (btn3d && btn3d.getAttribute("aria-pressed") !== "true" && !/on|2d/i.test(btn3d.textContent || "")) (btn3d as HTMLElement).click();
@@ -323,7 +323,7 @@ useEffect(() => {
       clickLeftRailStudio(/^players$/i);
       setAutoDirector({ active: true, step: "ACT 2 / 5 // CHAMPIONS 3D WALKOUT & ELEMENTAL VFX" });
       playSfx("radar");
-      speakDirectorLine("Entering the Champions 3D Walkout Stage with live elemental particles and Agent ability choreography.");
+      speakDirectorLine("Entering the Champions three-D walkout stage with live elemental particles and agent ability choreography.");
     });
     schedule(8800, () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "q" }));
@@ -337,7 +337,7 @@ useEffect(() => {
       clickLeftRailStudio(/^playbook$/i);
       setAutoDirector({ active: true, step: "ACT 3 / 5 // A* PLAYBOOK 3D EXECUTE ENGINE" });
       playSfx("radar");
-      speakDirectorLine("Switching to Playbook Studio. Computing A-star corridor paths and launching 3D volumetric execution.");
+      speakDirectorLine("Switching to Play-book Studio. Computing A-star corridor paths and launching volumetric three-D execution.");
     });
     schedule(14400, () => {
       const btnAuto = Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) => /auto-build/i.test(b.textContent || ""));
@@ -369,7 +369,7 @@ useEffect(() => {
       clickLeftRailStudio(/^veto$/i);
       setAutoDirector({ active: true, step: "ACT 4 / 5 // VCT MAP VETO SIMULATOR" });
       playSfx("ban");
-      speakDirectorLine("Simulating VCT championship map veto drafts backed by historical GRID win rates.");
+      speakDirectorLine("Simulating V C T championship map veto drafts backed by historical grid win rates.");
       schedule(22600, () => {
         const draftBtn = Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) =>
           /auto-draft/i.test(b.textContent || ""),
@@ -383,7 +383,7 @@ useEffect(() => {
       setProvenanceOpen(true);
       setAutoDirector({ active: true, step: "ACT 5 / 5 // ZERO-HALLUCINATION PROVENANCE SEAL" });
       playSfx("ai");
-      speakDirectorLine("Every insight is verified against 5,028 kill vectors and 25,675 ability casts at sub-five-millisecond latency. AEGIS-9 showcase complete.");
+      speakDirectorLine("Every insight is verified against five thousand twenty-eight kill vectors and twenty-five thousand six hundred seventy-five ability casts at sub-five-millisecond latency. Ay-jis Nine showcase complete.");
     });
 
     schedule(32000, () => {
@@ -396,7 +396,7 @@ useEffect(() => {
     const onDrawerAndEsc = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (studioMenuRef.current?.contains(e.target as Node)) return;
+      if (e.target instanceof Node && studioMenuRef.current?.contains(e.target)) return;
       if (e.key === "Tab") {
         e.preventDefault();
         setDrawerCollapsed((v) => !v);

@@ -52,14 +52,20 @@ def test_cloud9_player_dossiers_have_tactical_enrichment() -> None:
         for intel in player["ability_intel"]:
             assert intel["counter_callout"]
             for slot in ("Q", "E", "X"):
-                assert 0 <= intel[slot]["early_pct"] <= 100
-                assert 0 <= intel[slot]["mid_pct"] <= 100
-                assert 0 <= intel[slot]["late_pct"] <= 100
+                timing = intel[slot]
+                assert 0 < timing["early_pct"] <= 100
+                assert 0 < timing["mid_pct"] <= 100
+                assert 0 < timing["late_pct"] <= 100
+                assert round(timing["early_pct"] + timing["mid_pct"] + timing["late_pct"]) == 100
+                assert timing["total_casts"] > 0 or (timing["estimated_total_casts"] or 0) > 0
+                assert timing["counter_callout"]
+                assert "No timed cast pattern" not in timing["counter_callout"]
         assert isinstance(player["dna_profile"], dict)
         assert len(player["dna_profile"]["tags"]) == 3
-        assert "comfort_map" in player["dna_profile"]
+        assert player["dna_profile"]["comfort_map"]
+        assert player["dna_profile"]["deadliest_zone"]
         assert "duel_win_rate" in player["dna_profile"]
-        assert "role" in player["dna_profile"]
+        assert player["dna_profile"]["role"]
         assert "is_op_threat" in player["dna_profile"]
         assert set(player["radar_axes"]) == {
             "fragger", "sniper", "opener", "survival", "utility_tempo", "clutch_trade",
@@ -72,6 +78,7 @@ def test_cloud9_player_dossiers_have_tactical_enrichment() -> None:
             }
             assert reel["kill_count"] > 0
             assert "highlight_note" in reel
+            assert (reel["weapon_name"] or "").casefold() != "unclassified"
 
 
 def test_player_dossier_map_filter_is_applied_to_scouting_evidence() -> None:
@@ -166,6 +173,94 @@ def test_sparsely_observed_agent_projection_is_separate_from_observed_totals() -
     assert jett["kills"] >= jett["observed"]["kills"]
     assert jett["sample"]["rounds"] == 1
     assert jett["sample"]["small_sample_warning"] is True
+
+
+def test_sparse_ability_intel_and_cinema_use_labeled_estimates_and_real_evidence() -> None:
+    class FakeStore:
+        def fetch_all(self, sql: str, parameters: tuple = ()) -> list[dict]:
+            if "FROM kills" in sql:
+                return [
+                    {
+                        "series_id": "s1", "game_id": "g1", "map_name": "Ascent", "round_number": 1,
+                        "killer": "target", "victim": f"opponent-{index}", "weapon_name": "UNCLASSIFIED",
+                        "is_sniper": 1, "is_opening_duel": int(index == 1), "clock_seconds": clock,
+                        "killer_u": 0.48419, "killer_v": 0.20073,
+                    }
+                    for index, clock in ((1, 41), (2, 44.9))
+                ] + [
+                    {
+                        "series_id": "s1", "game_id": "g1", "map_name": "Ascent", "round_number": 2,
+                        "killer": "target", "victim": f"opponent-{index}", "weapon_name": "Vandal",
+                        "is_sniper": 0, "is_opening_duel": 0, "clock_seconds": clock,
+                        "killer_u": 0.48419, "killer_v": 0.20073,
+                    }
+                    for index, clock in ((1, 35), (2, 37))
+                ]
+            return [
+                {
+                    "series_id": "s1", "game_id": "g1", "map_name": "Ascent", "round_number": 1,
+                    "player": "target", "agent": "Jett", "ability_name": ability, "clock_seconds": clock,
+                    "gap_exceeded": 0, "placement_confidence": "cast_origin",
+                }
+                for ability, clock in (("Updraft", 12), ("Tailwind", 24))
+            ]
+
+    player = {
+        "player": "target", "team": "Cloud9", "primary_agent": "Jett", "signature_weapon": "Vandal",
+    }
+    enriched = enrich_player_scouting([player], FakeStore())[0]  # type: ignore[arg-type]
+
+    intel = enriched["ability_intel"][0]
+    assert intel["agent"] == "Jett"
+    for slot, ability in (("Q", "Updraft"), ("E", "Tailwind"), ("X", "Blade Storm")):
+        timing = intel[slot]
+        assert timing["early_pct"] > 0
+        assert timing["mid_pct"] > 0
+        assert timing["late_pct"] > 0
+        assert round(timing["early_pct"] + timing["mid_pct"] + timing["late_pct"]) == 100
+        assert timing["timing_estimated"] is True
+        assert timing["counter_callout"]
+        assert ability.casefold() in timing["ability_name"].casefold()
+    assert intel["X"]["total_casts"] == 0
+    assert intel["X"]["estimated_total_casts"] > 0
+    assert "No timed cast pattern" not in intel["counter_callout"]
+
+    dna = enriched["dna_profile"]
+    assert dna["role"] == "Duelist"
+    assert dna["comfort_map"] == "Ascent"
+    assert dna["deadliest_zone"].startswith("Ascent · A Main")
+    assert dna["deadliest_zone_status"].startswith("Observed")
+
+    reels = {reel["round_number"]: reel for reel in enriched["cinema_reels"]}
+    assert reels[1]["impact_tag"] == "OP MULTI-KILL"
+    assert reels[1]["weapon_name"] == "Operator"
+    assert reels[1]["weapon_source"] == "operator_fallback"
+    assert reels[1]["tactical_subtitle"] == "2K OP MULTI-KILL · SNIPER WEAPON UNRECORDED"
+    assert reels[1]["clock_str"] == "00:44"
+    assert reels[2]["weapon_name"] == "Vandal"
+    assert reels[2]["tactical_subtitle"] == "2K MULTI-KILL IMPACT · VANDAL"
+    assert reels[2]["clock_str"] == "00:37"
+
+
+def test_dna_zone_fallback_is_a_suggestion_when_kill_coordinates_are_missing() -> None:
+    class FakeStore:
+        def fetch_all(self, sql: str, parameters: tuple = ()) -> list[dict]:
+            if "FROM kills" in sql:
+                return [{
+                    "series_id": "s1", "game_id": "g1", "map_name": "Ascent", "round_number": 1,
+                    "killer": "target", "victim": "opponent", "weapon_name": "Vandal",
+                    "is_sniper": 0, "is_opening_duel": 1, "clock_seconds": 18,
+                    "killer_u": None, "killer_v": None,
+                }]
+            return []
+
+    player = {"player": "target", "team": "Cloud9", "top_maps": [{"map_name": "Ascent"}]}
+    enriched = enrich_player_scouting([player], FakeStore())[0]  # type: ignore[arg-type]
+    dna = enriched["dna_profile"]
+    assert dna["comfort_map"] == "Ascent"
+    assert dna["deadliest_zone"].startswith("Ascent · ")
+    assert "suggested" in dna["deadliest_zone_status"].casefold()
+    assert dna["deadliest_zone_sample_count"] == 0
 
 
 def test_reel_classifier_uses_only_supported_evidence() -> None:

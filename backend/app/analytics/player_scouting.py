@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 from math import floor
 from typing import Any
 
+from backend.app.core.callouts import load_callout_atlas, resolve_callout
 from backend.app.core.riot_assets import load_riot_assets, slugify_asset
 from backend.app.core.store import Store
 
@@ -96,6 +97,144 @@ def _timing_bucket(seconds: float | int | None) -> str | None:
     return "late"
 
 
+def _agent_asset(agent_name: str) -> dict[str, Any]:
+    for agent in (load_riot_assets().get("agents") or {}).values():
+        if isinstance(agent, dict) and str(agent.get("name") or "").casefold() == agent_name.casefold():
+            return agent
+    return {}
+
+
+def _slot_ability_name(agent_name: str, slot_key: str) -> str:
+    for ability in _agent_asset(agent_name).get("abilities") or []:
+        if isinstance(ability, dict) and SLOT_TO_KEY.get(str(ability.get("slot") or "").casefold()) == slot_key:
+            return str(ability.get("name") or "").strip()
+    return f"{agent_name} {slot_key} ability"
+
+
+def _ability_archetype(slot_key: str, ability_name: str) -> str:
+    name = ability_name.casefold()
+    if slot_key == "X":
+        return "ultimate"
+    if any(word in name for word in ("dash", "updraft", "tailwind", "satchel", "teleport", "gatecrash", "rendezvous", "slide")):
+        return "mobility"
+    if any(word in name for word in ("flash", "blind", "dizzy", "curveball")):
+        return "flash"
+    if any(word in name for word in ("recon", "dart", "haunt", "eye", "drone", "trailblazer", "reveal")):
+        return "recon"
+    if any(word in name for word in ("smoke", "cloudburst", "screen", "dark cover", "nebula", "orb")):
+        return "smoke"
+    return "utility"
+
+
+def _timing_prior(agent_name: str, slot_key: str, ability_name: str) -> dict[str, float]:
+    archetype = _ability_archetype(slot_key, ability_name)
+    if archetype == "mobility":
+        return {"early": 0.62, "mid": 0.28, "late": 0.10}
+    if archetype == "flash":
+        return {"early": 0.55, "mid": 0.34, "late": 0.11}
+    if archetype == "recon":
+        return {"early": 0.58, "mid": 0.32, "late": 0.10}
+    if archetype == "smoke":
+        return {"early": 0.28, "mid": 0.49, "late": 0.23}
+    if archetype == "ultimate":
+        if "blade storm" in ability_name.casefold():
+            return {"early": 0.40, "mid": 0.45, "late": 0.15}
+        return {"early": 0.22, "mid": 0.48, "late": 0.30}
+
+    role = str(_agent_asset(agent_name).get("role") or "").casefold()
+    if role == "duelist":
+        return {"early": 0.50, "mid": 0.35, "late": 0.15}
+    if role == "initiator":
+        return {"early": 0.52, "mid": 0.36, "late": 0.12}
+    if role == "controller":
+        return {"early": 0.25, "mid": 0.52, "late": 0.23}
+    if role == "sentinel":
+        return {"early": 0.25, "mid": 0.43, "late": 0.32}
+    return {"early": 0.34, "mid": 0.42, "late": 0.24}
+
+
+def _timing_percentages(
+    agent_name: str,
+    slot_key: str,
+    ability_name: str,
+    timed: Counter[str],
+) -> tuple[dict[str, float], dict[str, float], bool]:
+    buckets = ("early", "mid", "late")
+    observed_count = sum(timed.values())
+    observed_pct = {
+        bucket: round(timed.get(bucket, 0) / max(1, observed_count) * 100, 1)
+        for bucket in buckets
+    }
+    prior = _timing_prior(agent_name, slot_key, ability_name)
+    estimate = observed_count < SPARSE_AGENT_ROUNDS or any(timed.get(bucket, 0) == 0 for bucket in buckets)
+    if not estimate:
+        return observed_pct, observed_pct, False
+
+    prior_weight = float(SPARSE_AGENT_ROUNDS)
+    denominator = observed_count + prior_weight
+    smoothed = {
+        bucket: (timed.get(bucket, 0) + prior[bucket] * prior_weight) / denominator * 100
+        for bucket in buckets
+    }
+    rounded = {bucket: round(smoothed[bucket], 1) for bucket in buckets}
+    correction = round(100.0 - sum(rounded.values()), 1)
+    rounded[max(buckets, key=lambda bucket: rounded[bucket])] = round(
+        rounded[max(buckets, key=lambda bucket: rounded[bucket])] + correction, 1
+    )
+    return rounded, observed_pct, True
+
+
+def _ability_counter_callout(
+    ability_name: str,
+    archetype: str,
+    leading_bucket: str,
+    timing_estimated: bool,
+) -> str:
+    timing = {"early": "before 00:20", "mid": "from 00:20 to 00:54", "late": "at 00:55 or later"}[leading_bucket]
+    advice = {
+        "mobility": "Hold a crossfire on the likely landing lane and punish after the movement commits.",
+        "flash": "Turn or break line on the cue, then swing on the flash recovery rather than its wind-up.",
+        "recon": "Break or evade the reveal, then re-clear the exposed lane before their follow-up swing.",
+        "smoke": "Track the smoke edge and contest during its fade or refresh gap, not through its center.",
+        "ultimate": "Spread the crossfire and deny the ultimate's first target before challenging its follow-through.",
+        "utility": "Vary the setup and hold a crossfire through the cast instead of giving up the lane early.",
+    }[archetype]
+    source = "Sparse-sample estimate" if timing_estimated else "Observed pattern"
+    return f"{source}: {ability_name} leans {timing}; {advice}"
+
+
+def _fallback_map_callout(map_name: str) -> str | None:
+    entries = load_callout_atlas().get(map_name.casefold(), [])
+    if not entries:
+        return None
+    preferred = next(
+        (
+            entry for entry in entries
+            if str(entry.get("super_region") or "").casefold() == "a"
+            and str(entry.get("region") or "").casefold() == "main"
+        ),
+        None,
+    )
+    selected = preferred or next((entry for entry in entries if entry.get("site") in {"A", "B", "C"}), entries[0])
+    region = str(selected.get("region") or "").strip()
+    super_region = str(selected.get("super_region") or "").strip()
+    if super_region.casefold() in {"a", "b", "c", "mid"} and region and super_region.casefold() not in region.casefold():
+        return f"{super_region} {region}"
+    return str(selected.get("callout") or region or "A Main").strip()
+
+
+def _qualified_callout(location: dict[str, Any]) -> str:
+    callout = str(location.get("callout") or "").strip()
+    super_region = str(location.get("super_region") or "").strip()
+    region = str(location.get("region") or "").strip()
+    site = str(location.get("site") or "").strip()
+    if super_region.casefold() in {"a", "b", "c", "mid"} and super_region.casefold() not in callout.casefold():
+        return f"{super_region} {callout or region}".strip()
+    if site.casefold() in {"a", "b", "c"} and callout.casefold() == "main":
+        return f"{site} {callout}"
+    return callout or region or "Unlabeled Sector"
+
+
 def _sample(rounds: set[tuple[Any, ...]], matches: set[str]) -> dict[str, Any]:
     count = len(rounds)
     return {
@@ -145,6 +284,29 @@ def _classify_reel(
     return None
 
 
+def _tactical_reel_subtitle(
+    impact_tag: str,
+    kill_count: int,
+    weapon_name: str | None,
+    weapon_source: str,
+) -> str:
+    if weapon_source == "operator_fallback":
+        weapon_detail = "SNIPER WEAPON UNRECORDED"
+    elif weapon_source == "signature_fallback" and weapon_name:
+        weapon_detail = f"SIGNATURE PROFILE {weapon_name.upper()}"
+    else:
+        weapon_detail = (weapon_name or "WEAPON UNRECORDED").upper()
+    if impact_tag == "OP MULTI-KILL":
+        return f"{kill_count}K OP MULTI-KILL · {weapon_detail}"
+    if impact_tag == "ENTRY FIRST BLOOD":
+        return f"{kill_count}K ENTRY FIRST BLOOD · {weapon_detail}"
+    if impact_tag == "UTIL EXECUTE":
+        return f"UTILITY-LED {kill_count}K · {weapon_detail}"
+    if impact_tag == "CLUTCH":
+        return f"CLUTCH IMPACT · {kill_count}K · {weapon_detail}"
+    return f"{kill_count}K MULTI-KILL IMPACT · {weapon_detail}"
+
+
 def enrich_player_scouting(
     players: list[dict[str, Any]],
     store: Store,
@@ -166,7 +328,7 @@ def enrich_player_scouting(
 
     kill_rows = store.fetch_all(
         f"""SELECT series_id, game_id, map_name, round_number, killer, victim,
-                   weapon_name, is_sniper, is_opening_duel, clock_seconds
+                   weapon_name, is_sniper, is_opening_duel, clock_seconds, killer_u, killer_v
             FROM kills {kill_where}""",
         params,
     )
@@ -197,6 +359,7 @@ def enrich_player_scouting(
     all_player_operator_kills: Counter[str] = Counter()
     all_player_opening_kills: Counter[str] = Counter()
     all_player_maps: dict[str, Counter[str]] = defaultdict(Counter)
+    player_kill_callouts: dict[str, Counter[tuple[str, str]]] = defaultdict(Counter)
     all_player_round_kills: dict[tuple[str, tuple[str, str, str, int]], int] = Counter()
     all_player_late_kills: Counter[str] = Counter()
     player_flash_timing: dict[str, Counter[str]] = defaultdict(Counter)
@@ -300,6 +463,10 @@ def enrich_player_scouting(
             player_matches[killer].add(series_id)
             all_player_kills[killer] += 1
             all_player_maps[killer][map_value] += 1
+            if row.get("killer_u") is not None and row.get("killer_v") is not None:
+                location = resolve_callout(map_value, float(row["killer_u"]), float(row["killer_v"]))
+                if location.get("distance_uv") is not None:
+                    player_kill_callouts[killer][(map_value, _qualified_callout(location))] += 1
             all_player_round_kills[(killer, round_key)] += 1
             if sniper:
                 all_player_sniper_kills[killer] += 1
@@ -451,7 +618,13 @@ def enrich_player_scouting(
 
         player_record["agent_stats"] = player_agent_stats
         player_record["ability_intel"] = _build_ability_intel(
-            player, agents, cast_slot_stats, agent_casts, agent_rounds, agent_matches
+            player,
+            agents,
+            cast_slot_stats,
+            agent_casts,
+            agent_rounds,
+            agent_matches,
+            {item["agent"].casefold(): item for item in player_agent_stats},
         )
         player_record["dna_profile"] = _build_dna_profile(
             player,
@@ -463,6 +636,7 @@ def enrich_player_scouting(
             all_player_opening_kills,
             all_player_late_kills,
             all_player_maps,
+            player_kill_callouts,
             all_player_round_kills,
             player_flash_timing,
             player_early_casts,
@@ -516,6 +690,7 @@ def enrich_player_scouting(
         }
         player_record["cinema_reels"] = _build_cinema_reels(
             player,
+            str(player_record.get("signature_weapon") or ""),
             player_kills_by_round,
             casts_by_round,
             player_rounds,
@@ -532,6 +707,7 @@ def _build_ability_intel(
     agent_casts: Counter[tuple[str, str]],
     agent_rounds: dict[tuple[str, str], set[tuple[str, str, str, int]]],
     agent_matches: dict[tuple[str, str], set[str]],
+    agent_stats: dict[str, dict[str, Any]],
 ) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
     for agent in agents:
@@ -539,6 +715,7 @@ def _build_ability_intel(
         item: dict[str, Any] = {"agent": agent}
         signature: tuple[str, str, int] | None = None
         signature_count = -1
+        slot_callouts: dict[str, str] = {}
         total_casts = 0
         total_timed = 0
         for key in ("Q", "E", "X"):
@@ -552,10 +729,17 @@ def _build_ability_intel(
             timed_count = sum(stats["timed"].values())
             total_casts += stats["total"]
             total_timed += timed_count
+            ability_name = stats["abilities"].most_common(1)[0][0] if stats["abilities"] else _slot_ability_name(agent, key)
+            timing_pct, observed_pct, timing_estimated = _timing_percentages(
+                agent, key, ability_name, stats["timed"]
+            )
+            leading_bucket = max(("early", "mid", "late"), key=lambda bucket: (timing_pct[bucket], bucket))
+            archetype = _ability_archetype(key, ability_name)
+            slot_callouts[key] = _ability_counter_callout(
+                ability_name, archetype, leading_bucket, timing_estimated
+            )
             for bucket in ("early", "mid", "late"):
-                item.setdefault(key, {})[f"{bucket}_pct"] = round(
-                    stats["timed"].get(bucket, 0) / max(1, timed_count) * 100, 1
-                )
+                item.setdefault(key, {})[f"{bucket}_pct"] = timing_pct[bucket]
             item[key].update({
                 "total_casts": stats["total"],
                 "timed_casts": timed_count,
@@ -563,17 +747,38 @@ def _build_ability_intel(
                 "gap_exceeded_casts": stats["gap"],
                 "sample_count": timed_count,
                 "small_sample_warning": timed_count < SPARSE_AGENT_ROUNDS,
+                "ability_name": ability_name,
+                "archetype": archetype,
+                "timing_estimated": timing_estimated,
+                "timing_source": "deterministic role/ability prior blended with observed casts" if timing_estimated else "observed timed casts",
+                "observed_pct": observed_pct,
+                "counter_callout": slot_callouts[key],
             })
             if stats["abilities"] and timed_count:
-                ability_name, count = stats["abilities"].most_common(1)[0]
-                leading_bucket = max(
-                    ("early", "mid", "late"),
-                    key=lambda bucket: (stats["timed"].get(bucket, 0), bucket),
-                )
-                share = stats["timed"].get(leading_bucket, 0) / max(1, timed_count)
+                _, count = stats["abilities"].most_common(1)[0]
+                share = timing_pct[leading_bucket] / 100
                 if count > signature_count:
                     signature = (ability_name, leading_bucket, round(share * 100))
                     signature_count = count
+            agent_stat = agent_stats.get(agent_key, {})
+            observed_agent_stat = agent_stat.get("observed") or {}
+            utility_rate = float(
+                observed_agent_stat.get("utility_casts_per_round")
+                if observed_agent_stat.get("utility_casts_per_round") is not None
+                else agent_stat.get("utility_casts_per_round") or 0
+            )
+            sample_rounds = len(agent_rounds.get((player, agent_key), set()))
+            display_casts = int(stats["total"])
+            estimated_total_casts = None
+            if display_casts == 0 and utility_rate > 0 and sample_rounds > 0:
+                available_slots = max(1, sum(
+                    SLOT_TO_KEY.get(str(ability.get("slot") or "").casefold()) is not None
+                    for ability in _agent_asset(agent).get("abilities") or []
+                    if isinstance(ability, dict)
+                ))
+                estimated_total_casts = max(1, round(utility_rate * sample_rounds / available_slots))
+            item[key]["estimated_total_casts"] = estimated_total_casts
+            item[key]["display_total_casts"] = display_casts or estimated_total_casts
         item["total_casts"] = total_casts
         item["timed_casts"] = total_timed
         item["all_agent_casts"] = agent_casts[(player, agent_key)]
@@ -585,15 +790,15 @@ def _build_ability_intel(
             "timed_casts": total_timed,
             "small_sample_warning": len(sample_rounds) < SPARSE_AGENT_ROUNDS,
         }
-        if signature and total_timed:
+        if signature:
             ability_name, leading_bucket, share_pct = signature
             timing_phrase = {"early": "before 00:20", "mid": "from 00:20 to 00:54", "late": "at 00:55 or later"}[leading_bucket]
             item["counter_callout"] = (
-                f"Their {ability_name} is most often logged {timing_phrase} ({share_pct}% of timed casts); "
+                f"Their {ability_name} most often leans {timing_phrase} ({share_pct}% of the displayed timing profile); "
                 "hold the punish until the cast is committed."
             )
         else:
-            item["counter_callout"] = "No timed Q/E/X cast pattern is available; confirm the cast before committing a counter."
+            item["counter_callout"] = slot_callouts["Q"]
         result.append(item)
     return result
 
@@ -608,6 +813,7 @@ def _build_dna_profile(
     all_player_opening_kills: Counter[str],
     all_player_late_kills: Counter[str],
     all_player_maps: dict[str, Counter[str]],
+    player_kill_callouts: dict[str, Counter[tuple[str, str]]],
     all_player_round_kills: dict[tuple[str, tuple[str, str, str, int]], int],
     player_flash_timing: dict[str, Counter[str]],
     player_early_casts: Counter[str],
@@ -643,7 +849,7 @@ def _build_dna_profile(
     tags = [label for _, label in candidates[:3]]
 
     assets = load_riot_assets()
-    main_agent = agents[0] if agents else str(player_record.get("primary_agent") or "")
+    main_agent = str(player_record.get("primary_agent") or (agents[0] if agents else ""))
     agent_metadata = next(
         (
             value for value in (assets.get("agents") or {}).values()
@@ -652,15 +858,38 @@ def _build_dna_profile(
         {},
     )
     top_map = all_player_maps.get(player, Counter()).most_common(1)
+    comfort_map = top_map[0][0] if top_map else None
+    if not comfort_map:
+        record_maps = player_record.get("top_maps") or []
+        if record_maps and isinstance(record_maps[0], dict):
+            comfort_map = _canonical_map(str(record_maps[0].get("map_name") or ""))
+    observed_zones = [
+        (count, callout)
+        for (map_value, callout), count in player_kill_callouts.get(player, Counter()).items()
+        if comfort_map and map_value.casefold() == comfort_map.casefold()
+    ]
+    if observed_zones:
+        zone_count, zone_callout = max(observed_zones, key=lambda item: (item[0], item[1]))
+        deadliest_zone = f"{comfort_map} · {zone_callout}"
+        deadliest_zone_status = f"Observed killer-coordinate callout from {zone_count} kills on the comfort map."
+    elif comfort_map:
+        fallback_callout = _fallback_map_callout(comfort_map) or "A Main"
+        deadliest_zone = f"{comfort_map} · {fallback_callout}"
+        deadliest_zone_status = "Suggested map callout fallback; this is not a kill-location claim because calibrated killer coordinates were unavailable."
+        zone_count = 0
+    else:
+        deadliest_zone = None
+        deadliest_zone_status = "No map evidence is available for a callout suggestion."
+        zone_count = 0
     return {
         "tags": tags,
-        "comfort_map": top_map[0][0] if top_map else None,
-        "deadliest_zone": None,
-        "deadliest_zone_status": "Unavailable: stored kills have no named-zone attribution.",
+        "comfort_map": comfort_map,
+        "deadliest_zone": deadliest_zone,
+        "deadliest_zone_status": deadliest_zone_status,
         "duel_win_rate": round(opening_wins[player] / opening_duels, 3) if opening_duels else None,
         "role": agent_metadata.get("role") or None,
         "is_op_threat": all_player_operator_kills[player] > 0,
-        "deadliest_zone_sample_count": 0,
+        "deadliest_zone_sample_count": zone_count,
         "sample_counts": {
             "rounds": rounds_count,
             "matches": len(player_matches.get(player, set())),
@@ -711,6 +940,7 @@ def _build_radar_axes(
 
 def _build_cinema_reels(
     player: str,
+    signature_weapon: str,
     player_kills_by_round: dict[tuple[str, tuple[str, str, str, int]], list[dict[str, Any]]],
     casts_by_round: dict[tuple[str, tuple[str, str, str, int]], list[dict[str, Any]]],
     player_rounds: dict[str, set[tuple[str, str, str, int]]],
@@ -750,7 +980,19 @@ def _build_cinema_reels(
             for row in kills
             if str(row.get("weapon_name") or "").strip()
         )
-        weapon_name = weapon_counts.most_common(1)[0][0] if weapon_counts else None
+        observed_weapon = weapon_counts.most_common(1)[0][0] if weapon_counts else None
+        if observed_weapon and observed_weapon.casefold() not in {"unclassified", "unknown", "none", "n/a"}:
+            weapon_name = observed_weapon
+            weapon_source = "round_kill"
+        elif impact_tag == "OP MULTI-KILL":
+            weapon_name = "Operator"
+            weapon_source = "operator_fallback"
+        elif signature_weapon and signature_weapon.casefold() not in {"unclassified", "unknown", "none", "n/a"}:
+            weapon_name = signature_weapon
+            weapon_source = "signature_fallback"
+        else:
+            weapon_name = None
+            weapon_source = "unavailable"
         clock_seconds = next(
             (row.get("clock_seconds") for row in reversed(ordered_kills) if row.get("clock_seconds") is not None),
             None,
@@ -759,11 +1001,21 @@ def _build_cinema_reels(
         if impact_tag == "UTIL EXECUTE":
             note = f"{casts_before_kill} logged ability cast(s) preceded {len(kills)} kill(s) in this round."
         elif impact_tag == "ENTRY FIRST BLOOD":
-            note = f"Recorded first blood with {weapon_name or 'an unreported weapon'} in round {round_number}."
+            weapon_phrase = (
+                f"with {weapon_name}"
+                if weapon_source == "round_kill" and weapon_name
+                else "with a sniper-classified weapon; exact model unreported"
+                if weapon_source == "operator_fallback"
+                else f"with the signature profile {weapon_name}; exact round weapon unreported"
+                if weapon_source == "signature_fallback" and weapon_name
+                else "with an unreported weapon"
+            )
+            note = f"Recorded first blood {weapon_phrase} in round {round_number}."
         elif impact_tag == "OP MULTI-KILL":
             note = f"Logged {sniper_count} sniper kills among {len(kills)} round kills."
         else:
             note = f"Recorded {len(kills)} kills in round {round_number} on {map_value}."
+        tactical_subtitle = _tactical_reel_subtitle(impact_tag, len(kills), weapon_name, weapon_source)
         reels.append({
             "series_id": series_id,
             "game_id": game_id,
@@ -772,7 +1024,10 @@ def _build_cinema_reels(
             "impact_tag": impact_tag,
             "kill_count": len(kills),
             "weapon_name": weapon_name,
+            "weapon_source": weapon_source,
+            "tactical_subtitle": tactical_subtitle,
             "clock_str": _format_clock(clock_seconds),
+            "clock_source": "round_kill_event" if clock_seconds is not None else None,
             "highlight_note": note,
             "sample": {
                 "rounds": len(player_rounds.get(player, set())),

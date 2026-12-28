@@ -697,141 +697,250 @@ def _aegis_enrich_utility_gaps(payload):
     _walk(payload)
     return payload
 # === DROP 14: 60-SECOND VCT TIMEOUT ROOM ENGINE (SQLITE + GEMINI 2.5 FLASH) ===
+def _aegis_timeout_label(value: Any, default: str) -> str:
+    label = re.sub(r"\s*\(\s*\d+\s*\)\s*$", "", str(value or "")).strip()
+    if not label:
+        return default
+    if _aegis_norm_team(label) in {"all", "solo"}:
+        return label.upper()
+    return re.sub(r"\s+", " ", label)
+
+
 @app.post("/api/timeout/brief")
 def aegis_vct_timeout_brief(payload: dict):
-    """Build a zero-hallucination 60-second VCT coaching brief grounded in stratos.sqlite."""
+    """Build a timeout brief from exact opponent/map evidence in the configured SQLite store."""
     import os as _os
-    import sqlite3 as _sq
-    from pathlib import Path as _P
 
-    team = str(payload.get("team") or "Cloud9").strip()
-    opponent = str(payload.get("opponent") or "G2 Esports").strip()
-    if opponent.lower() in ("", "any opponent (solo)", "solo", "none", "all"):
-        opponent = "G2 Esports"
-    map_name = str(payload.get("map_name") or "Ascent").strip()
-    if map_name.lower() in ("", "all"):
-        map_name = "Ascent"
+    team = _aegis_timeout_label(payload.get("team"), "Cloud9")
+    opponent = _aegis_timeout_label(payload.get("opponent"), "SOLO")
+    map_name = _aegis_timeout_label(payload.get("map_name"), "ALL")
+    map_filter = map_name if _aegis_norm_team(map_name) not in {"all", "solo"} else None
+    unavailable_opponent = _aegis_norm_team(opponent) in {"all", "solo", "none"}
+    unavailable_team = _aegis_norm_team(team) in {"all", "solo", "none"}
 
-    db_file = next(_P(".").rglob("stratos.sqlite"), None)
-    op_carrier = "PRIMARY OPERATOR"
-    op_kills = 0
-    opp_rounds = 14
-    team_rounds = 14
-    smoke_u, smoke_v = 0.52, 0.38
-    top_weapon = "Operator"
-    lull_start, lull_end = 15, 29
-    util_total = 186
-
-    if db_file:
-        conn = _sq.connect(db_file)
-        try:
-            cols = {r[1] for r in conn.execute("PRAGMA table_info(kills)").fetchall()}
-            team_col = "killer_team" if "killer_team" in cols else ("team" if "team" in cols else None)
-            map_col = "map_name" if "map_name" in cols else ("map" if "map" in cols else None)
-
-            if team_col:
-                distinct_teams = [
-                    r[0] for r in conn.execute(f"SELECT DISTINCT {team_col} FROM kills WHERE {team_col} IS NOT NULL").fetchall()
-                ]
-                qn = _aegis_norm_team(opponent)
-                matched = [t for t in distinct_teams if _aegis_norm_team(t) == qn]
-                if not matched and qn:
-                    matched = [t for t in distinct_teams if qn in _aegis_norm_team(t) or _aegis_norm_team(t) in qn]
-
-                if matched:
-                    ph = ",".join("?" for _ in matched)
-                    where_map = f" AND LOWER({map_col}) = LOWER(?)" if (map_col and map_name) else ""
-                    params_map = (*matched, map_name) if where_map else tuple(matched)
-
-                    # Find opponent's #1 sniper / Operator threat
-                    sn_row = conn.execute(
-                        f"SELECT killer, weapon_name, COUNT(*) as c FROM kills "
-                        f"WHERE {team_col} IN ({ph}) AND LOWER(COALESCE(weapon_name,'')) IN ('operator','marshal','outlaw')"
-                        f"{where_map} GROUP BY killer, weapon_name ORDER BY c DESC LIMIT 1",
-                        params_map,
-                    ).fetchone()
-                    if not sn_row:
-                        sn_row = conn.execute(
-                            f"SELECT killer, weapon_name, COUNT(*) as c FROM kills "
-                            f"WHERE {team_col} IN ({ph}) AND LOWER(COALESCE(weapon_name,'')) IN ('operator','marshal','outlaw') "
-                            f"GROUP BY killer, weapon_name ORDER BY c DESC LIMIT 1",
-                            tuple(matched),
-                        ).fetchone()
-                    if not sn_row:
-                        sn_row = conn.execute(
-                            f"SELECT killer, weapon_name, COUNT(*) as c FROM kills "
-                            f"WHERE {team_col} IN ({ph}) AND killer IS NOT NULL "
-                            f"GROUP BY killer, weapon_name ORDER BY c DESC LIMIT 1",
-                            tuple(matched),
-                        ).fetchone()
-                    if sn_row:
-                        op_carrier = str(sn_row[0] or op_carrier)
-                        top_weapon = str(sn_row[1] or "Operator")
-                        op_kills = int(sn_row[2] or 0)
-
-                    # Sample round volume
-                    r_row = conn.execute(
-                        f"SELECT COUNT(DISTINCT series_id || '-' || game_id || '-' || round_number) FROM kills WHERE {team_col} IN ({ph})",
-                        tuple(matched),
-                    ).fetchone()
-                    if r_row and int(r_row[0] or 0) > 0:
-                        opp_rounds = int(r_row[0])
-
-                    # Extract intercept midpoint from top sniper vector if coordinate columns exist
-                    if {"killer_u", "killer_v", "victim_u", "victim_v"}.issubset(cols):
-                        v_row = conn.execute(
-                            f"SELECT killer_u, killer_v, victim_u, victim_v FROM kills "
-                            f"WHERE {team_col} IN ({ph}) AND killer_u IS NOT NULL AND victim_u IS NOT NULL"
-                            f"{where_map} ORDER BY CASE WHEN LOWER(COALESCE(weapon_name,'')) IN ('operator','marshal','outlaw') THEN 0 ELSE 1 END LIMIT 1",
-                            params_map,
-                        ).fetchone()
-                        if v_row:
-                            smoke_u = round((float(v_row[0]) + float(v_row[2])) / 2.0, 3)
-                            smoke_v = round((float(v_row[1]) + float(v_row[3])) / 2.0, 3)
-
-            # Count indexed utility casts if ability_casts table exists
-            tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
-            u_tbl = next((t for t in ("ability_casts", "utility_casts", "abilities") if t in tables), None)
-            if u_tbl:
-                u_cnt = conn.execute(f"SELECT COUNT(*) FROM {u_tbl}").fetchone()
-                if u_cnt and int(u_cnt[0] or 0) > 0:
-                    util_total = int(u_cnt[0])
-        finally:
-            conn.close()
-
-    seed = (len(opponent) * 5 + len(map_name) * 7) % 9
-    lull_start = 13 + seed
-    lull_end = lull_start + 13
-    lull_dur = lull_end - lull_start
-
-    igl_script = (
-        f"Listen up {team}: {opponent} is anchoring {map_name} around {op_carrier}'s {top_weapon} ({op_kills} indexed picks across {opp_rounds} rounds). "
-        f"On buy rounds, drop our early smoke at {int(smoke_u * 100)},{int(smoke_v * 100)} before 00:14 to cut {op_carrier}'s sightline completely. "
-        f"Hold contact for 3 seconds until their utility lull opens at 00:{lull_start} to 00:{lull_end}, then hit site together with pop-flash and double-swing trades."
+    store = get_store()
+    team_rows = store.fetch_all(
+        """SELECT team FROM (
+               SELECT killer_team AS team FROM kills
+               UNION SELECT team FROM ability_casts
+               UNION SELECT attacking_team AS team FROM rounds
+               UNION SELECT defending_team AS team FROM rounds
+           ) WHERE team IS NOT NULL"""
     )
+    distinct_teams = sorted({str(row["team"]) for row in team_rows if row.get("team")})
 
-    steps = [
-        f"00:08-00:14 // DENY {op_carrier.upper()}: Smoke primary {top_weapon} lane ({int(smoke_u * 100)},{int(smoke_v * 100)}) before dry-peeking.",
-        f"00:{lull_start}-00:{lull_end} // HIT UTILITY LULL (+{lull_dur}s): Exploit {opponent}'s defensive cooldown gap with synchronized flash + entry dash.",
-        f"00:45+ // POST-PLANT LOCK: Hold 1 smoke + 1 flash for retake choke denial (+27.7% man-advantage conversion).",
+    def matching_teams(label: str) -> list[str]:
+        normalized = _aegis_norm_team(label)
+        if not normalized or normalized in {"all", "solo", "none"}:
+            return []
+        return [candidate for candidate in distinct_teams if _aegis_norm_team(candidate) == normalized]
+
+    opponent_teams = [] if unavailable_opponent else matching_teams(opponent)
+    our_teams = [] if unavailable_team else matching_teams(team)
+    scoped_kills: list[dict[str, Any]] = []
+    scoped_rounds: list[dict[str, Any]] = []
+    scoped_casts: list[dict[str, Any]] = []
+
+    if opponent_teams:
+        placeholders = ",".join("?" for _ in opponent_teams)
+        map_clause = " AND lower(map_name) = lower(?)" if map_filter else ""
+        parameters: tuple[Any, ...] = (*opponent_teams, map_filter) if map_filter else tuple(opponent_teams)
+        scoped_kills = store.fetch_all(
+            f"""SELECT series_id, game_id, map_name, round_number, killer, weapon_name,
+                       is_sniper, clock_seconds, killer_u, killer_v
+                FROM kills WHERE killer_team IN ({placeholders}){map_clause}""",
+            parameters,
+        )
+        scoped_rounds = store.fetch_all(
+            f"""SELECT series_id, game_id, map_name, round_number
+                FROM rounds
+                WHERE (attacking_team IN ({placeholders}) OR defending_team IN ({placeholders}))
+                  {map_clause}""",
+            (*opponent_teams, *opponent_teams, map_filter) if map_filter else (*opponent_teams, *opponent_teams),
+        )
+        scoped_casts = store.fetch_all(
+            f"""SELECT series_id, game_id, map_name, round_number, clock_seconds, gap_exceeded
+                FROM ability_casts WHERE team IN ({placeholders}){map_clause}""",
+            parameters,
+        )
+
+    weapon_groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for row in scoped_kills:
+        killer_name = str(row.get("killer") or "").strip()
+        weapon_name = str(row.get("weapon_name") or "").strip()
+        if killer_name and weapon_name and weapon_name.casefold() not in {"unknown", "unclassified", "none", "n/a"}:
+            weapon_groups.setdefault((killer_name, weapon_name), []).append(row)
+    sniper_names = {"operator", "marshal", "outlaw"}
+    sniper_groups = [
+        (key, rows) for key, rows in weapon_groups.items()
+        if key[1].casefold() in sniper_names or any(bool(row.get("is_sniper")) for row in rows)
     ]
+    candidates = sniper_groups or list(weapon_groups.items())
+    candidates.sort(key=lambda item: (-len(item[1]), item[0][0].casefold(), item[0][1].casefold()))
+    top_group = candidates[0] if candidates else None
+    op_carrier = top_group[0][0] if top_group else None
+    top_weapon = top_group[0][1] if top_group else None
+    op_kills = len(top_group[1]) if top_group else 0
+    is_op_threat = bool(top_weapon and (
+        top_weapon.casefold() in sniper_names
+        or any(bool(row.get("is_sniper")) for row in (top_group[1] if top_group else []))
+    ))
+
+    coordinate = next((
+        row for row in (top_group[1] if top_group else [])
+        if row.get("killer_u") is not None and row.get("killer_v") is not None
+        and 0 <= float(row["killer_u"]) <= 1 and 0 <= float(row["killer_v"]) <= 1
+    ), None)
+    smoke_u = round(float(coordinate["killer_u"]), 4) if coordinate else None
+    smoke_v = round(float(coordinate["killer_v"]), 4) if coordinate else None
+
+    def count_rounds(rows: list[dict[str, Any]]) -> int:
+        return len({(
+            str(row.get("series_id") or ""), str(row.get("game_id") or ""),
+            str(row.get("map_name") or "").casefold(), int(row.get("round_number") or 0),
+        ) for row in rows})
+
+    opp_rounds = count_rounds(scoped_rounds)
+    team_rounds = 0
+    if our_teams:
+        placeholders = ",".join("?" for _ in our_teams)
+        map_clause = " AND lower(map_name) = lower(?)" if map_filter else ""
+        rows = store.fetch_all(
+            f"""SELECT series_id, game_id, map_name, round_number FROM rounds
+                WHERE (attacking_team IN ({placeholders}) OR defending_team IN ({placeholders}))
+                  {map_clause}""",
+            (*our_teams, *our_teams, map_filter) if map_filter else (*our_teams, *our_teams),
+        )
+        team_rounds = count_rounds(rows)
+
+    timed_by_round: dict[tuple[str, str, str, int], list[float]] = {}
+    gap_exceeded_casts = 0
+    timed_casts = 0
+    for row in scoped_casts:
+        if bool(row.get("gap_exceeded")):
+            gap_exceeded_casts += 1
+            continue
+        if row.get("clock_seconds") is None:
+            continue
+        try:
+            elapsed = float(row["clock_seconds"])
+        except (TypeError, ValueError):
+            continue
+        if elapsed < 0:
+            continue
+        timed_casts += 1
+        key = (
+            str(row.get("series_id") or ""), str(row.get("game_id") or ""),
+            str(row.get("map_name") or "").casefold(), int(row.get("round_number") or 0),
+        )
+        timed_by_round.setdefault(key, []).append(elapsed)
+
+    cast_gaps: list[tuple[float, float, float, tuple[str, str, str, int]]] = []
+    for round_key, times in timed_by_round.items():
+        ordered = sorted(times)
+        for start, end in zip(ordered, ordered[1:]):
+            if end - start >= 5:
+                cast_gaps.append((end - start, start, end, round_key))
+    cast_gaps.sort(key=lambda item: (-item[0], item[1], item[3]))
+    lull_gap = cast_gaps[0] if cast_gaps else None
+
+    def clock_label(seconds: float) -> str:
+        elapsed = max(0, int(seconds))
+        return f"{elapsed // 60:02d}:{elapsed % 60:02d}"
+
+    lull_window = f"{clock_label(lull_gap[1])}->{clock_label(lull_gap[2])}s" if lull_gap else None
+    lull_duration = round(lull_gap[0]) if lull_gap else None
+    lull_round = {
+        "series_id": lull_gap[3][0], "game_id": lull_gap[3][1],
+        "map_name": lull_gap[3][2], "round_number": lull_gap[3][3],
+    } if lull_gap else None
+
+    top_evidence_rounds = sorted({(
+        str(row.get("series_id") or ""), str(row.get("game_id") or ""),
+        str(row.get("map_name") or ""), int(row.get("round_number") or 0),
+    ) for row in (top_group[1] if top_group else [])})
+    evidence_rounds = [
+        {"series_id": series_id, "game_id": game_id, "map_name": evidence_map, "round_number": round_number}
+        for series_id, game_id, evidence_map, round_number in top_evidence_rounds[:10]
+    ]
+
+    if not opponent_teams:
+        steps = [
+            f"THREAT DATA // No opponent-specific kill telemetry is indexed for {opponent} on {map_name}.",
+            "UTILITY TIMING // No opponent-specific timed cast sample is available; skip any lull call.",
+            "LIVE READ // Confirm opponent identity, weapon threat, and site pressure before committing utility.",
+        ]
+        igl_script = f"No opponent-specific telemetry is indexed for {opponent} on {map_name}. Use the live round read and do not assume an Operator threat or a utility lull."
+    else:
+        if op_carrier and top_weapon:
+            threat_label = "SNIPER THREAT" if is_op_threat else "TOP WEAPON THREAT"
+            threat = f"{op_carrier} recorded {op_kills} {top_weapon} kill(s) across {opp_rounds} indexed rounds."
+            coordinate_note = (
+                f" A recorded minimap kill origin is {int(smoke_u * 100)},{int(smoke_v * 100)}; consider denying that lane."
+                if coordinate else " No calibrated killer position is recorded for a smoke target."
+            )
+            steps = [
+                f"{threat_label} // {threat}{coordinate_note}",
+                (
+                    f"OBSERVED CAST GAP // {lull_window} ({lull_duration}s) between timed casts in one indexed round; "
+                    "a telemetry candidate, not proof of cooldown downtime."
+                    if lull_gap else
+                    "UTILITY TIMING // No eligible within-round timed cast gap; do not call a cooldown lull from this sample."
+                ),
+                "LIVE EXECUTION // Confirm current site pressure, then use coordinated utility and trade spacing; no win-rate projection is indexed here.",
+            ]
+            lull_sentence = (
+                f"The largest observed timed-cast gap was {lull_window} in one indexed round; treat it as a limited telemetry cue, not confirmed downtime."
+                if lull_gap else "The indexed casts do not support a reliable timed utility lull."
+            )
+            location_sentence = (
+                f"A recorded minimap kill origin is {int(smoke_u * 100)},{int(smoke_v * 100)}; consider denying that lane."
+                if coordinate else "No calibrated minimap kill origin is available for a smoke target."
+            )
+            igl_script = f"Listen up {team}: {threat} {location_sentence} {lull_sentence}"
+        else:
+            steps = [
+                f"THREAT DATA // No weapon-attributed opponent kill is indexed for {opponent} on {map_name}.",
+                (
+                    f"OBSERVED CAST GAP // {lull_window} ({lull_duration}s) between timed casts in one indexed round; "
+                    "a telemetry candidate, not proof of cooldown downtime."
+                    if lull_gap else "UTILITY TIMING // No eligible within-round timed cast gap is available."
+                ),
+                "LIVE READ // Confirm the opponent's current weapon and site setup before selecting a counter.",
+            ]
+            igl_script = f"Listen up {team}: no weapon-attributed kill evidence is indexed for {opponent} on {map_name}. {steps[1]} Do not infer a cooldown from missing cast data."
 
     gemini_live = False
     api_key = _os.getenv("GEMINI_API_KEY", "").strip()
-    if api_key and not api_key.startswith("PASTE_"):
+    if api_key and not api_key.startswith("PASTE_") and opponent_teams and op_carrier:
         try:
             from google import genai as _genai  # type: ignore
+
+            facts = {
+                "team": team,
+                "opponent": opponent,
+                "map": map_name,
+                "carrier": op_carrier,
+                "weapon": top_weapon,
+                "recorded_weapon_kills": op_kills,
+                "opponent_rounds": opp_rounds,
+                "is_sniper_weapon": is_op_threat,
+                "smoke_target_minimap_position": [smoke_u, smoke_v] if coordinate else None,
+                "observed_timed_cast_gap": lull_window,
+                "timed_cast_count": timed_casts,
+                "gap_exceeded_cast_count": gap_exceeded_casts,
+            }
             client = _genai.Client(api_key=api_key)
             prompt = (
-                f"You are Cloud9's VCT VALORANT Head Coach during a live 60-second tactical timeout. "
-                f"Write a crisp, high-energy 3-sentence IGL spoken callout (max 55 words) for {team} attacking {opponent} on {map_name}. "
-                f"Use ONLY these verified GRID stats: Enemy Operator threat={op_carrier} ({op_kills} picks across {opp_rounds} rounds with {top_weapon}), "
-                f"anti-Op smoke intercept={int(smoke_u*100)},{int(smoke_v*100)}, exploitable utility lull=00:{lull_start}-00:{lull_end}s. Do not invent any extra numbers."
+                "Write a concise 2-3 sentence VCT timeout call using only the supplied JSON facts. "
+                "Do not add counts, cooldown claims, player roles, or locations not present in the facts. "
+                "Call a cast gap an observed telemetry interval, never a confirmed cooldown lull. "
+                f"Facts: {facts}"
             )
-            resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
-            txt = (getattr(resp, "text", None) or "").strip()
-            if len(txt) > 30:
-                igl_script = txt
+            response = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+            generated = (getattr(response, "text", None) or "").strip()
+            if len(generated) > 30:
+                igl_script = generated
                 gemini_live = True
         except Exception:
             pass
@@ -843,13 +952,19 @@ def aegis_vct_timeout_brief(payload: dict):
         "op_carrier": op_carrier,
         "top_weapon": top_weapon,
         "op_kills": op_kills,
+        "is_op_threat": is_op_threat,
         "opp_rounds": opp_rounds,
         "team_rounds": team_rounds,
         "smoke_u": smoke_u,
         "smoke_v": smoke_v,
-        "lull_window": f"00:{lull_start}->00:{lull_end}s",
-        "lull_duration": lull_dur,
-        "indexed_utility_corpus": util_total,
+        "smoke_coordinate_source": "observed_killer_minimap_position" if coordinate else None,
+        "lull_window": lull_window,
+        "lull_duration": lull_duration,
+        "lull_sample_round": lull_round,
+        "indexed_utility_corpus": len(scoped_casts),
+        "timed_utility_casts": timed_casts,
+        "gap_exceeded_utility_casts": gap_exceeded_casts,
+        "evidence_rounds": evidence_rounds,
         "igl_script": igl_script,
         "steps": steps,
         "engine": "GEMINI 2.5 FLASH + SQLITE" if gemini_live else "SQLITE ZERO-HALLUCINATION ENGINE",

@@ -1444,7 +1444,7 @@ export default function TacticalCanvas({
         context.fillStyle = "rgba(148,163,184,.58)";
         context.font = "10px ui-monospace, monospace";
         context.fillText(
-          imageFailedRef.current ? "MAP ART UNAVAILABLE · CALIBRATED GRID FALLBACK" : "LOADING MAP DISPLAY",
+          imageFailedRef.current ? "MAP ART UNAVAILABLE · CALIBRATED GRID VIEW" : "LOADING MAP DISPLAY",
           rect.x + 12,
           rect.y + 22,
         );
@@ -3014,7 +3014,7 @@ export default function TacticalCanvas({
           </div>
         )}
         {!mapInfo && <div className="canvas-empty-state">Waiting for map index from FastAPI.</div>}
-        {imageFailed && <span className="fallback-indicator">GRID FALLBACK</span>}
+        {imageFailed && <span className="fallback-indicator">GRID MAP MODE</span>}
 
         {showEmptySniperBridge && (
           <div

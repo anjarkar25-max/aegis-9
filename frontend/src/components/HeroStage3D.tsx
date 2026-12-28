@@ -78,6 +78,10 @@ export default function HeroStage3D({
   const [gridOverlay, setGridOverlay] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<"Q" | "E" | "X" | null>(null);
   const [pulseKey, setPulseKey] = useState(0);
+  const [portraitSourceIndex, setPortraitSourceIndex] = useState(0);
+  const [portraitLoaded, setPortraitLoaded] = useState(false);
+  const portraitSources = Array.from(new Set([kit.fullPortrait, kit.faceCard].filter(Boolean)));
+  const portraitSource = portraitSources[portraitSourceIndex];
 
   const selectedAbility: AgentKitAbility | null = useMemo(() => {
     if (!selectedSlot) return null;
@@ -199,17 +203,30 @@ export default function HeroStage3D({
       )}
 
       <div className="bhs-portrait-frame">
-        <img
-          alt={`${playerName} as ${kit.agentName}`}
-          className="bhs-portrait-img"
-          key={`hero-${kit.agentKey}`}
-          onError={(e) => {
-            const img = e.currentTarget as HTMLImageElement;
-            if (img.src !== kit.faceCard) img.src = kit.faceCard;
-          }}
-          referrerPolicy="no-referrer"
-          src={kit.fullPortrait}
-        />
+        {portraitSource && !portraitLoaded && (
+          <div aria-hidden="true" className="bhs-portrait-loading">
+            <strong>{kit.agentName.toUpperCase()}</strong>
+            <span>LOADING OFFICIAL PORTRAIT</span>
+          </div>
+        )}
+        {portraitSource ? (
+          <img
+            alt={`${playerName} as ${kit.agentName}`}
+            className="bhs-portrait-img"
+            onError={() => {
+              setPortraitLoaded(false);
+              setPortraitSourceIndex((index) => index + 1);
+            }}
+            onLoad={() => setPortraitLoaded(true)}
+            referrerPolicy="no-referrer"
+            src={portraitSource}
+          />
+        ) : (
+          <div aria-label={`${playerName} as ${kit.agentName}; portrait unavailable`} className="bhs-portrait-fallback" role="img">
+            <strong>{kit.agentName.toUpperCase()}</strong>
+            <span>PORTRAIT UNAVAILABLE</span>
+          </div>
+        )}
       </div>
 
       {inspectMode && !selectedAbility && (
