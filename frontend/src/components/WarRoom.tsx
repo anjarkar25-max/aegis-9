@@ -102,7 +102,17 @@ function AnimatedNumber({
 
 export default function WarRoom() {
   const [timeoutRoomOpen, setTimeoutRoomOpen] = useState(false);
-  useEffect(() => {
+const [teams, setTeams] = useState<string[]>([]);
+  const [maps, setMaps] = useState<MapInfo[]>([]);
+  const [series, setSeries] = useState<SeriesRecord[]>([]);
+  const [riotAssets, setRiotAssets] = useState<RiotAssetBundle | null>(null);
+  const [featuredMatchups, setFeaturedMatchups] = useState<FeaturedMatchup[]>([]);
+  const [ingestedMapRounds, setIngestedMapRounds] = useState<Record<string, number>>({});
+  const [selectedTeam, setSelectedTeam] = useState("");
+  const [opponentTeam, setOpponentTeam] = useState("");
+  const [selectedMap, setSelectedMap] = useState("");
+
+useEffect(() => {
     const onExportPdf = (ev: Event) => {
       const detail = (ev as CustomEvent<Record<string, unknown>>).detail || {};
       exportStageCoachingPdf({
@@ -116,17 +126,6 @@ export default function WarRoom() {
     window.addEventListener("aegis-export-stage-pdf", onExportPdf);
     return () => window.removeEventListener("aegis-export-stage-pdf", onExportPdf);
   }, [selectedTeam, opponentTeam, selectedMap]);
-
-
-  const [teams, setTeams] = useState<string[]>([]);
-  const [maps, setMaps] = useState<MapInfo[]>([]);
-  const [series, setSeries] = useState<SeriesRecord[]>([]);
-  const [riotAssets, setRiotAssets] = useState<RiotAssetBundle | null>(null);
-  const [featuredMatchups, setFeaturedMatchups] = useState<FeaturedMatchup[]>([]);
-  const [ingestedMapRounds, setIngestedMapRounds] = useState<Record<string, number>>({});
-  const [selectedTeam, setSelectedTeam] = useState("");
-  const [opponentTeam, setOpponentTeam] = useState("");
-  const [selectedMap, setSelectedMap] = useState("");
   const [side, setSide] = useState<SideFilter>("all");
   const [economyTier, setEconomyTier] = useState<EconomyTier>("all");
   const [clockBucket, setClockBucket] = useState<ClockBucket>("all");
