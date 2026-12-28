@@ -209,7 +209,7 @@ def analytics_players(
     map_name: str | None = Query(default=None),
     limit: int = Query(default=40, ge=1, le=100),
 ) -> dict[str, Any]:
-    return _aegis_enrich_players_payload(get_players_profile(team=team, map_name=map_name, limit=limit))
+    return get_players_profile(team=team, map_name=map_name, limit=limit)
 
 
 @app.get("/api/analytics/veto")
@@ -504,156 +504,6 @@ def get_aegis_provenance():
     }
 
 
-def _aegis_enrich_players_payload(payload):
-    """Deduplicate case-insensitive players (OXY/oxY, v1c/V1c) & attach full SQLite multi-agent pools."""
-    import sqlite3 as _sq
-    from collections import Counter as _Ctr, defaultdict as _dd
-    from pathlib import Path as _P
-
-    if not isinstance(payload, dict) or not isinstance(payload.get("players"), list):
-        return payload
-    raw_players = [p for p in payload["players"] if isinstance(p, dict)]
-    if not raw_players:
-        return payload
-
-    # 1. Merge case-insensitive duplicate player entries cleanly
-    merged_by_key: dict[str, dict] = {}
-    for item in raw_players:
-        pname = str(item.get("player") or "").strip()
-        if not pname:
-            continue
-        key = pname.lower()
-        if key not in merged_by_key:
-            merged_by_key[key] = dict(item)
-            continue
-
-        base = merged_by_key[key]
-        base_k = int(base.get("kills") or 0)
-        new_k = int(item.get("kills") or 0)
-
-        # Keep the canonical casing & team from the entry with higher sample kills
-        if new_k > base_k:
-            base["player"] = pname
-            if item.get("team"):
-                base["team"] = item["team"]
-            if item.get("primary_agent"):
-                base["primary_agent"] = item["primary_agent"]
-            if item.get("primary_weapon"):
-                base["primary_weapon"] = item["primary_weapon"]
-
-        for num_field in ("kills", "deaths", "opening_kills", "first_kills", "sniper_kills", "op_kills", "rounds_played", "rounds"):
-            if num_field in base or num_field in item:
-                base[num_field] = int(base.get(num_field) or 0) + int(item.get(num_field) or 0)
-
-        # Recalculate K/D cleanly from merged totals
-        tot_k = int(base.get("kills") or 0)
-        tot_d = max(1, int(base.get("deaths") or 0))
-        merged_kd = round(tot_k / tot_d, 2)
-        for kd_field in ("kd_ratio", "kd"):
-            if kd_field in base:
-                base[kd_field] = merged_kd
-
-        # Merge highlight lists without duplicates
-        for hl_field in ("highlight_rounds", "highlights", "top_rounds", "proof_rounds"):
-            a_hl = base.get(hl_field)
-            b_hl = item.get(hl_field)
-            if isinstance(a_hl, list) and isinstance(b_hl, list):
-                seen_ids = {(str(x.get("series_id")), str(x.get("round_number")), str(x.get("map_name"))) for x in a_hl if isinstance(x, dict)}
-                for x in b_hl:
-                    if isinstance(x, dict):
-                        sig = (str(x.get("series_id")), str(x.get("round_number")), str(x.get("map_name")))
-                        if sig not in seen_ids:
-                            a_hl.append(x)
-                            seen_ids.add(sig)
-
-        # Merge radar scores using kill-weighted average
-        if isinstance(base.get("radar"), dict) and isinstance(item.get("radar"), dict):
-            w1 = max(1, base_k)
-            w2 = max(1, new_k)
-            for rk in list(base["radar"].keys()):
-                v1 = float(base["radar"].get(rk) or 0)
-                v2 = float(item["radar"].get(rk) or 0)
-                base["radar"][rk] = round((v1 * w1 + v2 * w2) / (w1 + w2), 1)
-
-    players_list = sorted(merged_by_key.values(), key=lambda x: int(x.get("kills") or 0), reverse=True)
-
-    # 2. Scan ALL relevant SQLite tables to attach true top-5 agent_pool + exact rounds/maps
-    db_file = next(_P(".").rglob("stratos.sqlite"), None)
-    if db_file:
-        conn = _sq.connect(db_file)
-        try:
-            agent_counts: dict[str, _Ctr] = _dd(_Ctr)
-            rounds_seen: dict[str, set[tuple]] = _dd(set)
-            maps_seen: dict[str, set[str]] = _dd(set)
-
-            all_tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
-            for tbl in all_tables:
-                cols = {r[1] for r in conn.execute(f"PRAGMA table_info({tbl})").fetchall()}
-                sid_c = "series_id" if "series_id" in cols else "''"
-                gid_c = "game_id" if "game_id" in cols else "''"
-                rnd_c = "round_number" if "round_number" in cols else ("round" if "round" in cols else "0")
-                map_c = "map_name" if "map_name" in cols else ("map" if "map" in cols else "NULL")
-
-                pairs = []
-                for p_cand, a_cand in (
-                    ("killer", "killer_agent"),
-                    ("killer_name", "killer_agent"),
-                    ("victim", "victim_agent"),
-                    ("victim_name", "victim_agent"),
-                    ("player", "agent"),
-                    ("player_name", "agent"),
-                    ("player", "agent_name"),
-                    ("actor", "agent"),
-                    ("caster", "agent"),
-                    ("player", "character"),
-                ):
-                    if p_cand in cols and a_cand in cols:
-                        pairs.append((p_cand, a_cand))
-
-                for p_col, a_col in pairs:
-                    try:
-                        q = f"SELECT {p_col}, {a_col}, {sid_c}, {gid_c}, {rnd_c}, {map_c} FROM {tbl} WHERE {p_col} IS NOT NULL"
-                        for pname, ag, sid, gid, rnum, mname in conn.execute(q).fetchall():
-                            key = str(pname).strip().lower()
-                            ag_s = str(ag or "").strip()
-                            if ag_s and ag_s.lower() not in ("unknown", "none", "null", "n/a"):
-                                agent_counts[key][ag_s] += 1
-                            if sid or gid or rnum:
-                                rounds_seen[key].add((str(sid), str(gid), int(rnum or 0)))
-                            if mname and str(mname).strip():
-                                maps_seen[key].add(str(mname).strip().lower())
-                    except Exception:
-                        continue
-
-            for item in players_list:
-                key = str(item.get("player") or "").strip().lower()
-                ranked = [ag for ag, _ in agent_counts[key].most_common(5)]
-                # Also fold in any agents already present on the record
-                existing = item.get("agents") or item.get("agent_pool") or []
-                if isinstance(existing, list):
-                    for ex in existing:
-                        ex_name = ex if isinstance(ex, str) else (ex.get("agent") or ex.get("name") if isinstance(ex, dict) else "")
-                        if ex_name and ex_name not in ranked:
-                            ranked.append(str(ex_name))
-                primary = str(item.get("primary_agent") or "").strip()
-                if primary and primary not in ranked:
-                    ranked.insert(0, primary)
-                if ranked:
-                    item["agent_pool"] = ranked[:5]
-                    item["agents"] = ranked[:5]
-                    if not primary:
-                        item["primary_agent"] = ranked[0]
-                if rounds_seen[key]:
-                    item["rounds_played"] = max(int(item.get("rounds_played") or 0), len(rounds_seen[key]))
-                if maps_seen[key]:
-                    item["maps_played"] = max(int(item.get("maps_played") or 0), len(maps_seen[key]))
-        finally:
-            conn.close()
-
-    payload["players"] = players_list
-    if "total_players" in payload:
-        payload["total_players"] = len(players_list)
-    return payload
 # === DROP 8: CHAMPIONSHIP MATCHUP & UTILITY NORMALIZERS ===
 def _aegis_norm_team(name: str) -> str:
     import re as _re
@@ -1006,6 +856,32 @@ def aegis_vct_timeout_brief(payload: dict):
         "gemini_live": gemini_live,
     }
 # === DROP 15: VETO LAB CROSS-CORPUS NORMALIZER (ZERO 0W-0L / 0 OP CARDS) ===
+def _aegis_team_sqlite_profile(connection, team_column: str, map_column: str | None, team: str, map_filter: str):
+    """Return observed kills, active rounds, Operator kills, and series for one team."""
+    if team_column not in {"killer_team", "team"}:
+        return 0, 0, 0, 0
+    where = [f"lower({team_column}) = lower(?)"]
+    parameters: list[str] = [team]
+    if map_filter.casefold() != "all" and map_column in {"map_name", "map"}:
+        where.append(f"lower({map_column}) = lower(?)")
+        parameters.append(map_filter)
+    round_key = " || ':' || ".join((
+        "COALESCE(series_id, '')",
+        "COALESCE(game_id, '')",
+        "COALESCE(map_name, '')",
+        "COALESCE(round_number, 0)",
+    ))
+    query = f"""SELECT COUNT(*),
+                       COUNT(DISTINCT {round_key}),
+                       SUM(CASE WHEN lower(COALESCE(weapon_name, '')) = 'operator' THEN 1 ELSE 0 END),
+                       COUNT(DISTINCT series_id)
+                FROM kills WHERE {' AND '.join(where)}"""
+    row = connection.execute(query, parameters).fetchone()
+    if row is None:
+        return 0, 0, 0, 0
+    return tuple(int(value or 0) for value in row)
+
+
 def _aegis_enrich_veto_board(payload, team_a: str = "", team_b: str = ""):
     """Populate real SQLite cross-corpus W-L & OP counts when a team has 0 direct games on a specific map."""
     import sqlite3 as _sq
