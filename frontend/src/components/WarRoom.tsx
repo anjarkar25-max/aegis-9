@@ -4,7 +4,7 @@ import { exportStageCoachingPdf } from "@/lib/stagePdfExport";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import CommandBar from "@/components/CommandBar";
-import IntelSidebar, { type IntelTab } from "@/components/IntelSidebar";
+import IntelSidebar, { type IntelLayoutMode, type IntelTab } from "@/components/IntelSidebar";
 import TacticalCanvas from "@/components/TacticalCanvas";
 import PlayerDossierLab from "@/components/PlayerDossierLab";
 import VetoLab from "@/components/VetoLab";
@@ -111,6 +111,13 @@ const [teams, setTeams] = useState<string[]>([]);
   const [selectedTeam, setSelectedTeam] = useState("");
   const [opponentTeam, setOpponentTeam] = useState("");
   const [selectedMap, setSelectedMap] = useState("");
+  const [inspectedPlayer, setInspectedPlayer] = useState<{ player: string; team: string } | null>(null);
+
+  const handleInspectPlayer = useCallback((player: string, team: string) => {
+    setInspectedPlayer((current) =>
+      current?.player === player && current.team === team ? current : { player, team },
+    );
+  }, []);
 
 useEffect(() => {
     const onExportPdf = (ev: Event) => {
@@ -130,6 +137,7 @@ useEffect(() => {
   const [economyTier, setEconomyTier] = useState<EconomyTier>("all");
   const [clockBucket, setClockBucket] = useState<ClockBucket>("all");
   const [activeIntelTab, setActiveIntelTab] = useState<IntelTab>("operator");
+  const [intelLayoutMode, setIntelLayoutMode] = useState<IntelLayoutMode>("split");
   const [studioMode, setStudioMode] = useState<"war_room" | "players" | "veto" | "highlights" | "playbook">("war_room");
   const [playersList, setPlayersList] = useState<PlayerDossier[]>([]);
   const [playersLoaded, setPlayersLoaded] = useState(false);
@@ -924,6 +932,13 @@ useEffect(() => {
                 {studioMode === "players" ? "CHAMPIONS PLAYERS STAGE" : studioMode === "playbook" ? `${(selectedMap || "VCT").toUpperCase()} PLAYBOOK STUDIO` : studioMode === "veto" ? "VCT MAP VETO SIMULATOR" : studioMode === "highlights" ? "BROADCAST HIGHLIGHT REELS" : (studioMode as string) === "brief" ? "COACHING MATCH BRIEF" : (studioMode as string) === "utility" ? `${(selectedMap || "VCT").toUpperCase()} UTILITY ENGINE` : (studioMode as string) === "matchup" ? `${(selectedMap || "VCT").toUpperCase()} MATCHUP RADAR` : selectedMap ? `${selectedMap.toUpperCase()} WAR ROOM` : "TACTICAL WAR ROOM"}
               </strong>
             </div>
+            {studioMode === "players" && inspectedPlayer && (
+              <div aria-live="polite" className="masthead-player-context">
+                <span>SCOUTING</span>
+                <strong>{inspectedPlayer.player.toUpperCase()}</strong>
+                <small>{inspectedPlayer.team.toUpperCase()}</small>
+              </div>
+            )}
             {opponentTeam && (
               <div className="masthead-matchup-tag">
                 <span style={{ color: "#38bdf8" }}>{selectedTeam}</span>
@@ -1037,6 +1052,7 @@ useEffect(() => {
                 if (mapName) setSelectedMap(mapName);
                 setStudioMode("war_room");
               }}
+              onInspectPlayer={handleInspectPlayer}
               onWatchHighlight={(ev) => {
                 setStudioMode("war_room");
                 void openEvidence(ev);
@@ -1163,7 +1179,10 @@ useEffect(() => {
             </section>
           )}
 
-          <div className="war-room-grid aegis-main-grid">
+          <div
+            className={`war-room-grid aegis-main-grid intel-layout-${intelLayoutMode}`}
+            data-aegis-workspace="true"
+          >
             <div className="canvas-column">
               <TacticalCanvas
                 emptyMapHint={emptyMapHint}
@@ -1205,6 +1224,10 @@ useEffect(() => {
               operatorData={operatorData}
               opponentTeam={opponentTeam}
               riotAssets={riotAssets}
+              mapName={selectedMap || "Ascent"}
+              teamName={selectedTeam || "Cloud9"}
+              layoutMode={intelLayoutMode}
+              onLayoutModeChange={setIntelLayoutMode}
               utilityData={utilityData}
             />
           )}

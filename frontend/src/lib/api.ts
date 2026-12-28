@@ -759,6 +759,85 @@ export interface PlayerRadar {
   survival: number;
 }
 
+export interface PlayerRadarAxes {
+  fragger: number;
+  sniper: number;
+  opener: number;
+  survival: number;
+  utility_tempo: number;
+  clutch_trade: number;
+}
+
+export interface PlayerAgentStat {
+  agent: string;
+  kills: number;
+  deaths: number;
+  kd: number;
+  opening_kills: number;
+  sniper_kills: number;
+  utility_casts_per_round: number;
+  rounds_played: number;
+  top_map: string | null;
+  observed?: Partial<Omit<PlayerAgentStat, "agent" | "observed" | "projection" | "sample">>;
+  projection?: { applied: boolean; method?: string; [key: string]: unknown };
+  sample?: { rounds: number; matches: number; small_sample_warning: boolean };
+}
+
+export interface PlayerAbilityTiming {
+  early_pct: number;
+  mid_pct: number;
+  late_pct: number;
+  total_casts: number;
+  timed_casts?: number;
+  untimed_casts?: number;
+  gap_exceeded_casts?: number;
+  sample_count?: number;
+  small_sample_warning?: boolean;
+}
+
+export interface PlayerAbilityIntel {
+  agent: string;
+  Q?: PlayerAbilityTiming;
+  E?: PlayerAbilityTiming;
+  X?: PlayerAbilityTiming;
+  total_casts: number;
+  timed_casts?: number;
+  counter_callout: string;
+  sample?: { rounds: number; matches: number; small_sample_warning: boolean };
+}
+
+export interface PlayerDnaProfile {
+  tags: string[];
+  comfort_map: string | null;
+  deadliest_zone: string | null;
+  deadliest_zone_status?: string;
+  duel_win_rate: number | null;
+  role: string | null;
+  is_op_threat: boolean;
+  deadliest_zone_sample_count?: number;
+  sample_counts?: {
+    rounds: number;
+    matches: number;
+    small_sample_warning: boolean;
+    [key: string]: unknown;
+  };
+  clutch_trade_available?: boolean;
+}
+
+export interface PlayerCinemaReel {
+  series_id: string;
+  game_id: string;
+  map_name: string;
+  round_number: number;
+  impact_tag: "OP MULTI-KILL" | "ENTRY FIRST BLOOD" | "CLUTCH" | "UTIL EXECUTE" | "MULTI-KILL" | string;
+  kill_count: number;
+  weapon_name: string | null;
+  clock_str: string | null;
+  highlight_note: string;
+  sample?: { rounds: number; matches: number; small_sample_warning: boolean };
+  clutch_verified?: boolean;
+}
+
 export interface PlayerDossier {
   player: string;
   team: string;
@@ -776,6 +855,17 @@ export interface PlayerDossier {
   top_maps: Array<{ map_name: string; kills: number }>;
   highlight_rounds: RoundEvidence[];
   radar: PlayerRadar;
+  agent_pool?: string[];
+  agents?: string[];
+  agent_stats?: PlayerAgentStat[];
+  ability_intel?: PlayerAbilityIntel[];
+  dna_profile?: PlayerDnaProfile;
+  radar_axes?: PlayerRadarAxes;
+  radar_axes_samples?: Record<string, { rounds: number; matches: number; small_sample_warning: boolean }>;
+  radar_axes_provenance?: Record<string, string>;
+  cinema_reels?: PlayerCinemaReel[];
+  rounds_played?: number;
+  maps_played?: number;
 }
 
 export interface PlayersProfileResponse {

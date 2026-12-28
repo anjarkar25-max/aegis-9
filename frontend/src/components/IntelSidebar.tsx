@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useRef } from "react";
 import OperatorProfilerCard from "@/components/OperatorProfilerCard";
 import UtilityPhaseMatrix from "@/components/UtilityPhaseMatrix";
 import { resolveAbilityCatalog } from "@/lib/valorantCatalog";
@@ -21,6 +22,7 @@ import { findAbilityAsset, findAgentAsset, findMapAsset, findWeaponAsset } from 
 import RoundEvidenceChips from "@/components/RoundEvidence";
 
 export type IntelTab = "operator" | "utility" | "brief" | "matchup";
+export type IntelLayoutMode = "split" | "wide" | "full";
 
 interface IntelSidebarProps {
   activeTab: IntelTab;
@@ -37,6 +39,10 @@ interface IntelSidebarProps {
   onEvidenceSelect: (round: RoundEvidence) => void;
   onSpotlightChange?: (callout: string | null) => void;
   riotAssets?: RiotAssetBundle | null;
+  mapName: string;
+  teamName: string;
+  layoutMode: IntelLayoutMode;
+  onLayoutModeChange: (mode: IntelLayoutMode) => void;
 }
 
 const SITE_COLORS: Record<string, string> = {
@@ -101,7 +107,16 @@ export default function IntelSidebar({
   onEvidenceSelect,
   onSpotlightChange,
   riotAssets = null,
+  mapName,
+  teamName,
+  layoutMode,
+  onLayoutModeChange,
 }: IntelSidebarProps) {
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (contentRef.current) contentRef.current.scrollTop = 0;
+  }, [activeTab]);
   const activeProfile = activeTab === "operator"
     ? operatorData
     : activeTab === "utility"
@@ -121,29 +136,35 @@ export default function IntelSidebar({
 
   return (
     <aside className="intel-sidebar">
-      {operatorData && (
-            <OperatorProfilerCard
-              mapName={"Ascent"}
-              operatorData={operatorData}
-              teamName={"Cloud9"}
-            />
-          )}
-          <WhatIfSimulatorCard
-        mapName="ASCENT"
-        onLaunchPlaybook={() => {
-          const btn = Array.from(document.querySelectorAll("button")).find((b) =>
-            /^playbook$/i.test((b.textContent || "").trim()),
-          );
-          btn?.click();
-        }}
-        teamName={(operatorData?.team || "Cloud9")}
-      />
-      <div className="panel-heading">
+      <div className="panel-heading intel-heading">
         <div>
           <div className="eyebrow">SCOUTING / EVIDENCE</div>
           <h2>Intel desk</h2>
         </div>
-        {loading && <span className="loading-pulse">SYNCING</span>}
+        <div className="intel-heading-meta">
+          {currentSample && (
+            <SampleBadge
+              confidence={currentSample.confidence}
+              matches={currentSample.matches}
+              rounds={currentSample.rounds}
+            />
+          )}
+          {loading && <span className="loading-pulse">SYNCING</span>}
+          <div aria-label="Intel Desk layout" className="intel-layout-switcher" role="group">
+            {(["split", "wide", "full"] as const).map((mode) => (
+              <button
+                aria-pressed={layoutMode === mode}
+                className={`intel-mode-btn${layoutMode === mode ? " active" : ""}${mode === "full" ? " is-full" : ""}`}
+                key={mode}
+                onClick={() => onLayoutModeChange(mode)}
+                title={`${mode.toUpperCase()} Intel Desk layout`}
+                type="button"
+              >
+                {mode.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       <div className="intel-tabs" role="tablist" aria-label="Intel views">
@@ -186,31 +207,29 @@ export default function IntelSidebar({
         </button>
       </div>
 
-      {currentSample && (
-        <div className="intel-sample-wrap">
-          <SampleBadge
-            confidence={currentSample.confidence}
-            matches={currentSample.matches || 1}
-            rounds={currentSample.rounds}
-          />
-          {currentSample.singleMatchSpike && (
-            <div className="spike-warning" role="status">
-              <span className="warning-icon">!</span>
-              <div>
-                <strong>SINGLE-MATCH SPIKE</strong>
-                <p>Signal comes from one match. Validate before committing.</p>
+      <div className="intel-content" ref={contentRef}>
+        {currentSample && (
+          <div className="intel-sample-wrap">
+            {currentSample.singleMatchSpike && (
+              <div className="spike-warning" role="status">
+                <span className="warning-icon">!</span>
+                <div>
+                  <strong>SINGLE-MATCH SPIKE</strong>
+                  <p>Signal comes from one match. Validate before committing.</p>
+                </div>
               </div>
-            </div>
-          )}
-          {currentSample.confidence === "low_sample" && !currentSample.singleMatchSpike && (
-            <div className="small-sample-note">LOW SAMPLE · VERIFY BEFORE COMMITTING TO CALL</div>
-          )}
-        </div>
-      )}
+            )}
+            {currentSample.confidence === "low_sample" && !currentSample.singleMatchSpike && (
+              <div className="small-sample-note">LOW SAMPLE · VERIFY BEFORE COMMITTING TO CALL</div>
+            )}
+          </div>
+        )}
 
-      {error && <div className="intel-error" role="alert">{error}</div>}
+        {error && <div className="intel-error" role="alert">{error}</div>}
 
-      <div className="intel-content">
+        {activeTab === "operator" && operatorData && (
+          <OperatorProfilerCard mapName={mapName} operatorData={operatorData} teamName={teamName} />
+        )}
         {activeTab === "operator" && operatorData && (
           <OperatorIntel
             data={operatorData}
@@ -284,6 +303,18 @@ export default function IntelSidebar({
           </footer>
         </div>
       )}
+      <div className="intel-whatif-drawer">
+        <WhatIfSimulatorCard
+          mapName={mapName}
+          onLaunchPlaybook={() => {
+            const btn = Array.from(document.querySelectorAll("button")).find((b) =>
+              /^playbook$/i.test((b.textContent || "").trim()),
+            );
+            btn?.click();
+          }}
+          teamName={teamName}
+        />
+      </div>
     </aside>
   );
 }

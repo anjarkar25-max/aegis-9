@@ -5,7 +5,12 @@ import {
   getMaps,
   getPlayersProfile,
   type MapInfo,
+  type PlayerAbilityIntel,
+  type PlayerAgentStat,
+  type PlayerCinemaReel,
   type PlayerDossier,
+  type PlayerDnaProfile,
+  type PlayerRadarAxes,
   type RoundEvidence,
   type RiotAssetBundle,
 } from "@/lib/api";
@@ -20,6 +25,7 @@ interface PlayerDossierLabProps {
   riotAssets: RiotAssetBundle | null;
   onWatchHighlight: (round: RoundEvidence) => void;
   onDeployToWarRoom: (team: string, mapName?: string) => void;
+  onInspectPlayer?: (player: string, team: string) => void;
 }
 
 function asNum(val: unknown, fallback = 0): number {
@@ -43,8 +49,8 @@ function normalizePlayer(raw: PlayerDossier): ChampionPlayer {
   const primaryAgent = asStr(rec.primary_agent, "Jett");
   const candidateAgentSrc =
     rec.agent_pool ??
-    rec.agent_breakdown ??
     rec.agents ??
+    rec.agent_breakdown ??
     rec.top_agents ??
     rec.played_agents ??
     rec.most_played_agents ??
@@ -64,11 +70,13 @@ function normalizePlayer(raw: PlayerDossier): ChampionPlayer {
     : candidateAgentSrc && typeof candidateAgentSrc === "object"
       ? Object.keys(candidateAgentSrc as Record<string, unknown>).filter(Boolean)
       : [];
-  const agentList = Array.from(new Set([primaryAgent, ...rawAgents]));
+  const agentList = Array.from(new Set([primaryAgent, ...rawAgents].filter(Boolean)));
 
   const primaryWeapon = asStr(rec.primary_weapon ?? rec.signature_weapon ?? rec.top_weapon, "Vandal");
 
+  const cinemaReels = Array.isArray(rec.cinema_reels) ? (rec.cinema_reels as PlayerCinemaReel[]) : [];
   const candidateHlSrc =
+    (cinemaReels.length > 0 ? cinemaReels : null) ??
     rec.top_rounds ??
     rec.highlight_rounds ??
     rec.highlights ??
@@ -83,15 +91,15 @@ function normalizePlayer(raw: PlayerDossier): ChampionPlayer {
     : [];
 
   const highlights: ChampionHighlight[] = rawHighlights.map((h, idx) => {
-    const mapName = asStr(h.map_name ?? h.map, "Ascent");
-    const roundNumber = asNum(h.round_number ?? h.round, 1);
+    const mapName = asStr(h.map_name ?? h.map, "Unknown");
+    const roundNumber = asNum(h.round_number ?? h.round, 0);
     const seriesId = asStr(h.series_id, "");
     const gameId = asStr(h.game_id, "");
-    const killsInRound = asNum(h.kills_in_round ?? h.kills ?? h.kill_count, 4);
+    const killsInRound = asNum(h.kill_count ?? h.kills_in_round ?? h.kills, 0);
     const sKills = asNum(h.sniper_kills ?? h.op_kills, 0);
     const label = asStr(
-      h.summary ?? h.headline ?? h.label,
-      `${killsInRound}K impact round${sKills > 0 ? ` (${sKills} OP)` : ""}`,
+      h.highlight_note ?? h.summary ?? h.headline ?? h.label,
+      asStr(h.impact_tag, `${killsInRound}K round evidence`),
     );
     return {
       id: `${seriesId || mapName}-${roundNumber}-${idx}`,
@@ -102,11 +110,60 @@ function normalizePlayer(raw: PlayerDossier): ChampionPlayer {
       killsInRound,
       sniperKills: sKills,
       label,
+      impactTag: asStr(h.impact_tag) || null,
+      weaponName: asStr(h.weapon_name ?? h.weapon) || null,
+      clockStr: asStr(h.clock_str) || null,
+      highlightNote: asStr(h.highlight_note ?? h.summary ?? h.headline) || null,
       raw: h,
     };
   });
 
   const radarRaw = (rec.radar ?? {}) as Record<string, unknown>;
+  const radarAxesRaw = (rec.radar_axes ?? {}) as Record<string, unknown>;
+  const agentStats = Array.isArray(rec.agent_stats)
+    ? (rec.agent_stats as Array<Record<string, unknown>>).flatMap((item): PlayerAgentStat[] => {
+        const agent = asStr(item.agent);
+        if (!agent) return [];
+        return [{
+          agent,
+          kills: asNum(item.kills),
+          deaths: asNum(item.deaths),
+          kd: asNum(item.kd),
+          opening_kills: asNum(item.opening_kills),
+          sniper_kills: asNum(item.sniper_kills),
+          utility_casts_per_round: asNum(item.utility_casts_per_round),
+          rounds_played: asNum(item.rounds_played),
+          top_map: asStr(item.top_map) || null,
+          observed: item.observed as PlayerAgentStat["observed"],
+          projection: item.projection as PlayerAgentStat["projection"],
+          sample: item.sample as PlayerAgentStat["sample"],
+        }];
+      })
+    : [];
+  const abilityIntel = Array.isArray(rec.ability_intel)
+    ? (rec.ability_intel as PlayerAbilityIntel[])
+    : [];
+  const dnaRaw = (rec.dna_profile ?? {}) as Record<string, unknown>;
+  const dnaProfile: PlayerDnaProfile = {
+    tags: Array.isArray(dnaRaw.tags) ? dnaRaw.tags.filter((tag): tag is string => typeof tag === "string") : [],
+    comfort_map: asStr(dnaRaw.comfort_map) || null,
+    deadliest_zone: asStr(dnaRaw.deadliest_zone) || null,
+    deadliest_zone_status: asStr(dnaRaw.deadliest_zone_status),
+    duel_win_rate: typeof dnaRaw.duel_win_rate === "number" ? dnaRaw.duel_win_rate : null,
+    role: asStr(dnaRaw.role) || null,
+    is_op_threat: dnaRaw.is_op_threat === true,
+    deadliest_zone_sample_count: asNum(dnaRaw.deadliest_zone_sample_count),
+    sample_counts: dnaRaw.sample_counts as PlayerDnaProfile["sample_counts"],
+    clutch_trade_available: dnaRaw.clutch_trade_available === true,
+  };
+  const radarAxes: PlayerRadarAxes = {
+    fragger: asNum(radarAxesRaw.fragger, asNum(radarRaw.fragging)),
+    sniper: asNum(radarAxesRaw.sniper, asNum(radarRaw.sniper)),
+    opener: asNum(radarAxesRaw.opener, asNum(radarRaw.opening)),
+    survival: asNum(radarAxesRaw.survival, asNum(radarRaw.survival)),
+    utility_tempo: asNum(radarAxesRaw.utility_tempo, asNum(radarRaw.utility)),
+    clutch_trade: asNum(radarAxesRaw.clutch_trade),
+  };
   return {
     player: asStr(rec.player, "PLAYER"),
     team: asStr(rec.team, "VCT"),
@@ -120,19 +177,28 @@ function normalizePlayer(raw: PlayerDossier): ChampionPlayer {
     kd,
     openingKills,
     sniperKills,
+    utilityCastsPerRound: asNum(rec.utility_casts) / Math.max(1, rounds),
     radar: {
-      fragging: asNum(radarRaw.fragging, 60),
-      sniper: asNum(radarRaw.sniper, 45),
-      opening: asNum(radarRaw.opening, 55),
-      utility: asNum(radarRaw.utility, 50),
-      survival: asNum(radarRaw.survival, 55),
+      fragger: radarAxes.fragger,
+      fragging: radarAxes.fragger,
+      sniper: radarAxes.sniper,
+      opener: radarAxes.opener,
+      opening: radarAxes.opener,
+      utilityTempo: radarAxes.utility_tempo,
+      utility: radarAxes.utility_tempo,
+      survival: radarAxes.survival,
+      clutchTrade: radarAxes.clutch_trade,
     },
+    radarAxes,
+    agentStats,
+    abilityIntel,
+    dnaProfile,
     highlights,
     raw,
   };
 }
 
-export default function PlayerDossierLab({ players, loading, riotAssets, onWatchHighlight, onDeployToWarRoom }: PlayerDossierLabProps) {
+export default function PlayerDossierLab({ players, loading, riotAssets, onWatchHighlight, onDeployToWarRoom, onInspectPlayer }: PlayerDossierLabProps) {
   const [fetched, setFetched] = useState<{ loaded: boolean; items: PlayerDossier[] }>({
     loaded: false,
     items: [],
@@ -183,6 +249,8 @@ export default function PlayerDossierLab({ players, loading, riotAssets, onWatch
     <ChampionPlayersStage
       loading={isLoading}
       maps={resolvedMaps}
+      onDeployToWarRoom={onDeployToWarRoom}
+      onInspectPlayer={onInspectPlayer}
       onLaunchHighlight={(hl) => {
         onWatchHighlight?.(hl.raw as never);
       }}

@@ -4,7 +4,14 @@ import { resolveAgentCatalog } from "@/lib/valorantCatalog";
 /* eslint-disable @next/next/no-img-element */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { MapInfo, RiotAssetBundle } from "@/lib/api";
+import type {
+  MapInfo,
+  PlayerAbilityIntel,
+  PlayerAgentStat,
+  PlayerDnaProfile,
+  PlayerRadarAxes,
+  RiotAssetBundle,
+} from "@/lib/api";
 import { findAgentAsset } from "@/lib/assets";
 import { playSfx } from "@/lib/sfx";
 import { resolveTeamAtmosphere } from "@/lib/teamTheme";
@@ -18,6 +25,10 @@ export interface ChampionHighlight {
   gameId: string;
   killsInRound: number;
   sniperKills: number;
+  impactTag: string | null;
+  weaponName: string | null;
+  clockStr: string | null;
+  highlightNote: string | null;
   label: string;
   raw: unknown;
 }
@@ -35,12 +46,21 @@ export interface ChampionPlayer {
   kd: number;
   openingKills: number;
   sniperKills: number;
+  utilityCastsPerRound: number;
+  agentStats: PlayerAgentStat[];
+  abilityIntel: PlayerAbilityIntel[];
+  dnaProfile: PlayerDnaProfile;
+  radarAxes: PlayerRadarAxes;
   radar: {
+    fragger: number;
     fragging: number;
     sniper: number;
+    opener: number;
     opening: number;
+    utilityTempo: number;
     utility: number;
     survival: number;
+    clutchTrade: number;
   };
   highlights: ChampionHighlight[];
   raw: unknown;
@@ -52,6 +72,8 @@ interface ChampionPlayersStageProps {
   riotAssets: RiotAssetBundle | null;
   maps: MapInfo[];
   onLaunchHighlight?: (hl: ChampionHighlight, player: ChampionPlayer) => void;
+  onDeployToWarRoom?: (team: string, mapName?: string) => void;
+  onInspectPlayer?: (player: string, team: string) => void;
 }
 
 type AbilityAction = "entrance" | "idle" | "leap" | "dash" | "ult" | "spin";
@@ -169,7 +191,10 @@ function getAgentKitTheme(agentName: string): AgentKitTheme {
 }
 
 function computeTierBadge(p: ChampionPlayer): { tier: string; title: string; color: string } {
-  const avg = (p.radar.fragging + p.radar.sniper + p.radar.opening + p.radar.utility + p.radar.survival) / 5;
+  const avg = (
+    p.radar.fragger + p.radar.sniper + p.radar.opener + p.radar.survival +
+    p.radar.utilityTempo + p.radar.clutchTrade
+  ) / 6;
   if (p.kd >= 1.2 || avg >= 76) return { tier: "S+", title: "HYPER-CARRY", color: "#FBBF24" };
   if (p.kd >= 1.05 || avg >= 64) return { tier: "S", title: "FRANCHISE STAR", color: "#00D8FF" };
   if (p.kd >= 0.94 || avg >= 52) return { tier: "A+", title: "IMPACT CORE", color: "#34D399" };
@@ -182,10 +207,10 @@ function radarPolygonPoints(
   cy: number,
   maxR: number,
 ): string {
-  const vals = [radar.fragging, radar.sniper, radar.opening, radar.utility, radar.survival];
+  const vals = [radar.fragger, radar.sniper, radar.opener, radar.survival, radar.utilityTempo, radar.clutchTrade];
   return vals
     .map((val, idx) => {
-      const ang = -Math.PI / 2 + (idx * Math.PI * 2) / 5;
+      const ang = -Math.PI / 2 + (idx * Math.PI * 2) / 6;
       const r = (Math.max(8, Math.min(100, val)) / 100) * maxR;
       return `${(cx + Math.cos(ang) * r).toFixed(1)},${(cy + Math.sin(ang) * r).toFixed(1)}`;
     })
@@ -209,7 +234,7 @@ function MorphingRadar({
   const cy = 124;
   const maxR = compact ? 74 : 84;
   const rings = [0.25, 0.5, 0.75, 1];
-  const labels = ["FRAGGING", "SNIPER", "OPENING", "UTILITY", "SURVIVAL"];
+  const labels = ["FRAGGER", "SNIPER", "OPENER", "SURVIVAL", "UTIL TEMPO", "CLUTCH"];
   const [morph, setMorph] = useState(primary.radar);
   const curRef = useRef(primary.radar);
 
@@ -224,9 +249,13 @@ function MorphingRadar({
       const next = {
         fragging: from.fragging + (to.fragging - from.fragging) * ease,
         sniper: from.sniper + (to.sniper - from.sniper) * ease,
+    opener: from.opener + (to.opener - from.opener) * ease,
         opening: from.opening + (to.opening - from.opening) * ease,
+        utilityTempo: from.utilityTempo + (to.utilityTempo - from.utilityTempo) * ease,
         utility: from.utility + (to.utility - from.utility) * ease,
         survival: from.survival + (to.survival - from.survival) * ease,
+        clutchTrade: from.clutchTrade + (to.clutchTrade - from.clutchTrade) * ease,
+        fragger: from.fragger + (to.fragger - from.fragger) * ease,
       };
       curRef.current = next;
       setMorph(next);
@@ -242,8 +271,8 @@ function MorphingRadar({
         <polygon
           fill="none"
           key={ring}
-          points={Array.from({ length: 5 }, (_, i) => {
-            const ang = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+          points={Array.from({ length: 6 }, (_, i) => {
+            const ang = -Math.PI / 2 + (i * Math.PI * 2) / 6;
             return `${(cx + Math.cos(ang) * maxR * ring).toFixed(1)},${(cy + Math.sin(ang) * maxR * ring).toFixed(1)}`;
           }).join(" ")}
           stroke="rgba(148, 163, 184, 0.18)"
@@ -251,7 +280,7 @@ function MorphingRadar({
         />
       ))}
       {labels.map((label, i) => {
-        const ang = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+        const ang = -Math.PI / 2 + (i * Math.PI * 2) / 6;
         const lx = cx + Math.cos(ang) * (maxR + 18);
         const ly = cy + Math.sin(ang) * (maxR + 16);
         return (
@@ -291,6 +320,16 @@ function MorphingRadar({
         stroke={accentHex}
         strokeWidth="2.4"
       />
+      {challenger && [challenger.radar.fragger, challenger.radar.sniper, challenger.radar.opener, challenger.radar.survival, challenger.radar.utilityTempo, challenger.radar.clutchTrade].map((value, idx) => {
+        const ang = -Math.PI / 2 + (idx * Math.PI * 2) / 6;
+        const radius = (Math.max(8, Math.min(100, value)) / 100) * maxR;
+        return <circle cx={cx + Math.cos(ang) * radius} cy={cy + Math.sin(ang) * radius} fill={challengerHex} key={`rival-node-${idx}`} r="2.5" style={{ filter: `drop-shadow(0 0 4px ${challengerHex})` }} />;
+      })}
+      {[morph.fragger, morph.sniper, morph.opener, morph.survival, morph.utilityTempo, morph.clutchTrade].map((value, idx) => {
+        const ang = -Math.PI / 2 + (idx * Math.PI * 2) / 6;
+        const radius = (Math.max(8, Math.min(100, value)) / 100) * maxR;
+        return <circle cx={cx + Math.cos(ang) * radius} cy={cy + Math.sin(ang) * radius} fill={accentHex} key={`primary-node-${idx}`} r="3" style={{ filter: `drop-shadow(0 0 5px ${accentHex})` }} />;
+      })}
     </svg>
   );
 }
@@ -460,6 +499,8 @@ export default function ChampionPlayersStage({
   riotAssets,
   maps,
   onLaunchHighlight,
+  onDeployToWarRoom,
+  onInspectPlayer,
 }: ChampionPlayersStageProps) {
 
   const [selectedName, setSelectedName] = useState<string>("");
@@ -467,6 +508,8 @@ export default function ChampionPlayersStage({
   const [teamFilter, setTeamFilter] = useState<string>("ALL");
   const [search, setSearch] = useState<string>("");
   const [intelTab, setIntelTab] = useState<"reels" | "radar">("reels");
+  const [reelFilter, setReelFilter] = useState<"ALL" | "OP PICKS" | "OPENINGS" | "UTILITY">("ALL");
+  const [selectedStatsAgent, setSelectedStatsAgent] = useState<{ player: string; agent: string } | null>(null);
   const [agentOverride, setAgentOverride] = useState<{ player: string; agent: string } | null>(null);
   const [actionState, setActionState] = useState<{ key: string; kind: AbilityAction; nonce: number }>({
     key: "",
@@ -505,10 +548,24 @@ export default function ChampionPlayersStage({
     return players.find((p) => p.player === challengerName) ?? null;
   }, [players, challengerName, primary]);
 
+  const rivalByRole = useMemo(() => {
+    if (!primary) return null;
+    const roleFor = (player: ChampionPlayer) =>
+      (player.dnaProfile.role || findAgentAsset(riotAssets, player.primaryAgent)?.role || "").trim().toLowerCase();
+    const opponents = players.filter(
+      (player) => player.player !== primary.player && player.team.toLowerCase() !== primary.team.toLowerCase(),
+    );
+    const role = roleFor(primary);
+    return (role ? opponents.find((player) => roleFor(player) === role) : null) ?? opponents[0] ?? null;
+  }, [players, primary, riotAssets]);
+
   const activeAgentName =
     primary && agentOverride && agentOverride.player === primary.player
       ? agentOverride.agent
       : primary?.primaryAgent || "Jett";
+  const activeAbilityIntel = primary?.abilityIntel.find(
+    (item) => item.agent.toLowerCase() === activeAgentName.toLowerCase(),
+  ) ?? null;
 
   const stageKey = `${primary?.player ?? "none"}-${activeAgentName}`;
   const effectiveAction: AbilityAction = actionState.key === stageKey ? actionState.kind : "entrance";
@@ -540,6 +597,10 @@ export default function ChampionPlayersStage({
   const tier = primary ? computeTierBadge(primary) : null;
   const kpiAnim = useAnimatedMetrics(primary);
 
+  useEffect(() => {
+    if (primary) onInspectPlayer?.(primary.player, primary.team);
+  }, [primary, onInspectPlayer]);
+
   // Use Agent elemental glow when hot-swapped, otherwise fuse with franchise accent
   const stageAccent = agentOverride && agentOverride.player === primary?.player ? kitTheme.glow : teamTheme.accent;
 
@@ -553,11 +614,14 @@ export default function ChampionPlayersStage({
     return () => window.clearTimeout(id);
   }, [effectiveAction, stageKey, actionState.nonce]);
 
-  // Keyboard shortcuts: Left/Right arrows cycle roster, Q/E/X/R trigger live Agent abilities
+  // Keyboard shortcuts stay local to the Players stage and never intercept text entry.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)
+      ) return;
 
       if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && filteredRoster.length > 1 && primary) {
         e.preventDefault();
@@ -568,6 +632,22 @@ export default function ChampionPlayersStage({
         setSelectedName(nextP.player);
         setBurstToken((b) => b + 1);
         playSfx("radar");
+      } else if (/^[1-5]$/.test(e.key) && primary) {
+        const agent = primary.agents[Number(e.key) - 1];
+        if (!agent) return;
+        setAgentOverride({ player: primary.player, agent });
+        setSelectedStatsAgent({ player: primary.player, agent });
+        setActionState((prev) => ({ key: `${primary.player}-${agent}`, kind: "entrance", nonce: prev.nonce + 1 }));
+        setBurstToken((b) => b + 1);
+        playSfx("radar");
+      } else if (e.key.toLowerCase() === "v" && primary) {
+        if (challenger) {
+          setChallengerName("");
+        } else if (rivalByRole) {
+          setChallengerName(rivalByRole.player);
+        }
+        setBurstToken((b) => b + 1);
+        playSfx("ai");
       } else if (e.key.toLowerCase() === "q") {
         setActionState((prev) => ({ key: stageKey, kind: "leap", nonce: prev.nonce + 1 }));
         setBurstToken((b) => b + 1);
@@ -584,7 +664,7 @@ export default function ChampionPlayersStage({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [filteredRoster, primary, stageKey]);
+  }, [filteredRoster, primary, stageKey, challenger, rivalByRole]);
 
   function triggerAbility(kind: AbilityAction) {
     if (kind === "spin" && effectiveAction === "spin") {
@@ -659,6 +739,33 @@ export default function ChampionPlayersStage({
     resolveGuaranteedFullPortrait(primaryAgentAsset, activeAgentName);
   const challengerPortrait =
     challenger ? resolveGuaranteedFullPortrait(challengerAgentAsset, challenger.primaryAgent) : "";
+  const currentStatsAgent = selectedStatsAgent?.player === primary.player ? selectedStatsAgent.agent : null;
+  const selectedAgentStat = currentStatsAgent
+    ? primary.agentStats.find((item) => item.agent.toLowerCase() === currentStatsAgent.toLowerCase()) ?? null
+    : null;
+  const selectedAgentMissing = Boolean(currentStatsAgent && !selectedAgentStat);
+  const statValues = {
+    kd: selectedAgentStat?.kd ?? kpiAnim.kd,
+    kills: selectedAgentStat?.kills ?? kpiAnim.kills,
+    openingKills: selectedAgentStat?.opening_kills ?? kpiAnim.fk,
+    sniperKills: selectedAgentStat?.sniper_kills ?? kpiAnim.op,
+    utilityPerRound: selectedAgentStat?.utility_casts_per_round ?? primary.utilityCastsPerRound,
+  };
+  const filteredReels = primary.highlights.filter((highlight) => {
+    if (reelFilter === "ALL") return true;
+    if (reelFilter === "OP PICKS") return highlight.impactTag === "OP MULTI-KILL";
+    if (reelFilter === "OPENINGS") return highlight.impactTag === "ENTRY FIRST BLOOD";
+    return highlight.impactTag === "UTIL EXECUTE";
+  });
+  const leadingVersusCategory = challenger
+    ? [
+        ...["K/D RATIO", "TOTAL KILLS", "OPENING KILLS", "OP / SNIPER", "SURVIVAL SCORE"].map((label, index) => ({
+          label,
+          a: [primary.kd, primary.kills, primary.openingKills, primary.sniperKills, primary.radar.survival][index],
+          b: [challenger.kd, challenger.kills, challenger.openingKills, challenger.sniperKills, challenger.radar.survival][index],
+        })),
+      ].sort((left, right) => Math.abs(right.a - right.b) - Math.abs(left.a - left.b))[0]
+    : null;
 
   const versusBars = challenger
     ? [
@@ -718,7 +825,8 @@ export default function ChampionPlayersStage({
             <aside className="champ-wing-left">
               <div className="champ-badges-row">
                 <span className="champ-team-chip">{primary.team.toUpperCase()}</span>
-                <span className="champ-role-chip">{primaryAgentAsset?.role?.toUpperCase() || kitTheme.role}</span>
+                <span className="champ-role-chip">{primary.dnaProfile.role?.toUpperCase() || primaryAgentAsset?.role?.toUpperCase() || kitTheme.role}</span>
+                {primary.dnaProfile.is_op_threat && <span className="champ-threat-chip">OP THREAT</span>}
                 {tier && (
                   <span className="champ-tier-chip" style={{ borderColor: tier.color, color: tier.color }}>
                     {tier.tier} &middot; {tier.title}
@@ -734,18 +842,32 @@ export default function ChampionPlayersStage({
               {/* Live Interactive Agent Pool Hot-Swap */}
               <div className="champ-section-block">
                 <div className="champ-mini-label">
-                  AGENT POOL <span style={{ color: "var(--stage-accent)" }}>// CLICK TO HOT-SWAP ON STAGE</span>
+                  AGENT POOL <span style={{ color: "var(--stage-accent)" }}>&middot; SELECT TO FILTER TELEMETRY</span>
                 </div>
                 <div className="champ-agent-pool">
+                  <button
+                    aria-pressed={!currentStatsAgent}
+                    className={`champ-agent-reset${!currentStatsAgent ? " active" : ""}`}
+                    onClick={() => {
+                      setSelectedStatsAgent(null);
+                      playSfx("tick");
+                    }}
+                    type="button"
+                  >
+                    ALL AGENTS
+                  </button>
                   {(primary.agents.length > 0 ? primary.agents : [primary.primaryAgent]).slice(0, 5).map((ag) => {
                     const asset = riotAssets ? findAgentAsset(riotAssets, ag) : null;
                     const isOnStage = ag.toLowerCase() === activeAgentName.toLowerCase();
+                    const isStatsAgent = ag.toLowerCase() === currentStatsAgent?.toLowerCase();
                     return (
                       <button
-                        className={`champ-agent-pill${isOnStage ? " active" : ""}`}
+                        aria-pressed={isStatsAgent}
+                        className={`champ-agent-pill${isOnStage || isStatsAgent ? " active" : ""}`}
                         key={ag}
                         onClick={() => {
                           setAgentOverride({ player: primary.player, agent: ag });
+                          setSelectedStatsAgent({ player: primary.player, agent: ag });
                           setActionState((prev) => ({
                             key: `${primary.player}-${ag}`,
                             kind: "entrance",
@@ -774,24 +896,58 @@ export default function ChampionPlayersStage({
                 )}
               </div>
 
-              {/* 4 Animated Count-Up Broadcast KPI Counters */}
+              <section className="champ-dna-card" aria-label="Player DNA exploit profile">
+                <div className="champ-dna-head">
+                  <span className="champ-mini-label">PLAYER DNA // EXPLOIT</span>
+                  <span className="champ-dna-role">{primary.dnaProfile.role?.toUpperCase() || "ROLE UNAVAILABLE"}</span>
+                </div>
+                <div className="champ-dna-tags">
+                  {primary.dnaProfile.tags.length > 0
+                    ? primary.dnaProfile.tags.slice(0, 3).map((tag) => <span key={tag}>{tag}</span>)
+                    : <span>NO VERIFIED BEHAVIOR TAGS</span>}
+                </div>
+                <div className="champ-dna-maps">
+                  <span>COMFORT <b>{primary.dnaProfile.comfort_map?.toUpperCase() || "UNAVAILABLE"}</b></span>
+                  <span>LETHAL ZONE <b>{primary.dnaProfile.deadliest_zone?.toUpperCase() || "UNAVAILABLE"}</b></span>
+                </div>
+                <button
+                  className="champ-dna-jump"
+                  disabled={!primary.dnaProfile.comfort_map}
+                  onClick={() => onDeployToWarRoom?.(primary.team, primary.dnaProfile.comfort_map ?? undefined)}
+                  type="button"
+                >
+                  JUMP TO WAR ROOM &rarr;
+                </button>
+              </section>
+
               <div className="champ-kpi-grid">
                 <div className="champ-kpi-tile">
-                  <span>K/D RATIO</span>
-                  <strong style={{ color: "var(--stage-accent)" }}>{kpiAnim.kd.toFixed(2)}</strong>
+                  <span>K/D</span>
+                  <strong style={{ color: "var(--stage-accent)" }}>{selectedAgentMissing ? "—" : statValues.kd.toFixed(2)}</strong>
                 </div>
                 <div className="champ-kpi-tile">
-                  <span>TOTAL KILLS</span>
-                  <strong>{kpiAnim.kills}</strong>
+                  <span>KILLS</span>
+                  <strong>{selectedAgentMissing ? "—" : statValues.kills}</strong>
                 </div>
                 <div className="champ-kpi-tile">
                   <span>OPENING KILLS</span>
-                  <strong style={{ color: "#fbbf24" }}>{kpiAnim.fk}</strong>
+                  <strong style={{ color: "#fbbf24" }}>{selectedAgentMissing ? "—" : statValues.openingKills}</strong>
                 </div>
                 <div className="champ-kpi-tile">
-                  <span>OP / SNIPER</span>
-                  <strong style={{ color: "#ff707d" }}>{kpiAnim.op}</strong>
+                  <span>SNIPER PICKS</span>
+                  <strong style={{ color: "#ff707d" }}>{selectedAgentMissing ? "—" : statValues.sniperKills}</strong>
                 </div>
+                <div className="champ-kpi-tile">
+                  <span>UTIL/RND</span>
+                  <strong>{selectedAgentMissing ? "—" : statValues.utilityPerRound.toFixed(2)}</strong>
+                </div>
+              </div>
+              <div className="champ-stat-sample">
+                {selectedAgentMissing
+                  ? `${currentStatsAgent?.toUpperCase()} · AGENT SAMPLE UNAVAILABLE`
+                  : selectedAgentStat
+                  ? `${selectedAgentStat.sample?.rounds ?? selectedAgentStat.rounds_played}R / ${selectedAgentStat.sample?.matches ?? 0}M${selectedAgentStat.projection?.applied ? " · CORPUS ESTIMATE" : " · OBSERVED"}${selectedAgentStat.sample?.small_sample_warning ? " · SMALL SAMPLE" : ""}`
+                  : "ALL AGENTS · PLAYER TOTALS"}
               </div>
             </aside>
 
@@ -819,15 +975,17 @@ export default function ChampionPlayersStage({
 
                   {primaryPortrait ? (
                     <HeroStage3D
-              agentName={activeAgentName || "Jett"}
-              kdRatio={Number(primary.kd) || 1.0}
-              openingKills={Number(primary.kills) || 0}
-              playerName={String(primary.player || "PRO")}
-              primaryWeapon={String(primary.primaryWeapon || "Vandal")}
-              roundsPlayed={Number(primary.rounds) || 24}
-              teamName={String(primary.team || "Cloud9")}
-              weaponIcon={weaponAsset?.display_icon || null}
-            />
+                      key={`${primary.player}-${activeAgentName}`}
+                      abilityIntel={activeAbilityIntel}
+                      agentName={activeAgentName}
+                      kdRatio={primary.kd}
+                      openingKills={primary.openingKills}
+                      playerName={primary.player}
+                      primaryWeapon={primary.primaryWeapon}
+                      roundsPlayed={primary.rounds}
+                      teamName={primary.team}
+                      weaponIcon={weaponAsset?.display_icon || null}
+                    />
                   ) : (
                     <div className="champ-no-art">{activeAgentName.toUpperCase()}</div>
                   )}
@@ -867,10 +1025,25 @@ export default function ChampionPlayersStage({
               </div>
 
               {intelTab === "reels" ? (
-                <div className="champ-reels-list">
-                  {primary.highlights.length > 0 ? (
-                    primary.highlights.slice(0, 5).map((hl) => {
+                <>
+                  <div className="champ-reel-filters" aria-label="Filter cinema reels">
+                    {(["ALL", "OP PICKS", "OPENINGS", "UTILITY"] as const).map((filter) => (
+                      <button
+                        aria-pressed={reelFilter === filter}
+                        className={reelFilter === filter ? "active" : ""}
+                        key={filter}
+                        onClick={() => setReelFilter(filter)}
+                        type="button"
+                      >
+                        {filter}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="champ-reels-list">
+                  {filteredReels.length > 0 ? (
+                    filteredReels.slice(0, 5).map((hl) => {
                       const splash = findMapSplash(hl.mapName);
+                      const impactClass = (hl.impactTag || "UNCLASSIFIED").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
                       return (
                         <button
                           className="champ-reel-card"
@@ -884,17 +1057,15 @@ export default function ChampionPlayersStage({
                           {splash && <img alt={hl.mapName} className="champ-reel-bg" loading="eager" referrerPolicy="no-referrer" src={splash} />}
                           <div className="champ-reel-scrim" />
                           <div className="champ-reel-top">
-                            <span className="champ-reel-badge">
-                              {hl.killsInRound >= 5 ? "5K ACE" : `${hl.killsInRound}K ROUND`}
+                            <span className={`champ-reel-badge impact-${impactClass}`}>
+                              {hl.impactTag || `${hl.killsInRound}K ROUND`}
                             </span>
-                            {hl.sniperKills > 0 && (
-                              <span className="champ-reel-op">{hl.sniperKills} OP</span>
-                            )}
                           </div>
                           <div className="champ-reel-bottom">
                             <div>
-                              <strong>{hl.mapName.toUpperCase()} &middot; R{hl.roundNumber}</strong>
-                              <span>{hl.label}</span>
+                              <strong>{hl.mapName.toUpperCase()} &middot; {hl.roundNumber > 0 ? `R${hl.roundNumber}` : "ROUND UNKNOWN"}</strong>
+                              <span>{hl.killsInRound}K · {hl.weaponName?.toUpperCase() || "WEAPON UNRECORDED"} · {hl.clockStr || "CLOCK UNRECORDED"}</span>
+                              {hl.highlightNote && <small>{hl.highlightNote}</small>}
                             </div>
                             <span className="champ-reel-play">&#9654; 3D REPLAY</span>
                           </div>
@@ -903,21 +1074,25 @@ export default function ChampionPlayersStage({
                     })
                   ) : (
                     <div className="champ-empty-reels">
-                      No multi-kill highlight clips indexed for {primary.player} in the current corpus.
+                      {reelFilter === "ALL"
+                        ? `No classified highlight rounds indexed for ${primary.player}.`
+                        : `No ${reelFilter.toLowerCase()} tagged rounds are indexed for ${primary.player}.`}
                     </div>
                   )}
-                </div>
+                  </div>
+                </>
               ) : (
                 <div className="champ-radar-panel">
                   <MorphingRadar accentHex={stageAccent} challenger={null} primary={primary} />
                   <div className="champ-axis-bars">
                     {(
                       [
-                        ["FRAGGING", primary.radar.fragging],
-                        ["SNIPER LETHALITY", primary.radar.sniper],
-                        ["OPENING IMPACT", primary.radar.opening],
-                        ["UTILITY TEMPO", primary.radar.utility],
+                        ["FRAGGER", primary.radar.fragger],
+                        ["SNIPER", primary.radar.sniper],
+                        ["OPENER", primary.radar.opener],
                         ["SURVIVAL", primary.radar.survival],
+                        ["UTIL TEMPO", primary.radar.utilityTempo],
+                        ["CLUTCH", primary.radar.clutchTrade],
                       ] as Array<[string, number]>
                     ).map(([label, val]) => (
                       <div className="champ-axis-row" key={label}>
@@ -960,6 +1135,20 @@ export default function ChampionPlayersStage({
             <div className="champ-vs-center">
               <div className="champ-vs-header">
                 <span className="champ-vs-badge">GRAND FINALS // 1V1 FACE-OFF</span>
+                <button
+                  className="champ-vs-rival-btn"
+                  disabled={!rivalByRole}
+                  onClick={() => {
+                    if (rivalByRole) {
+                      setChallengerName(rivalByRole.player);
+                      playSfx("ai");
+                    }
+                  }}
+                  title={rivalByRole ? `Match against ${rivalByRole.player} (${primary.dnaProfile.role || "opposing role"})` : "No opposing-team player is available"}
+                  type="button"
+                >
+                  VS RIVAL ROLE
+                </button>
                 <button
                   className="champ-exit-vs-btn"
                   onClick={() => {
@@ -1012,6 +1201,11 @@ export default function ChampionPlayersStage({
                     ? `EDGE: ${challenger.player.toUpperCase()} (${bWins}-${aWins} CATEGORIES)`
                     : `DEAD EVEN MATCHUP (${aWins}-${bWins})`}
               </div>
+              <p className="champ-vs-coaching">
+                {leadingVersusCategory && leadingVersusCategory.a !== leadingVersusCategory.b
+                  ? `${leadingVersusCategory.a > leadingVersusCategory.b ? primary.player : challenger.player} leads on ${leadingVersusCategory.label.toLowerCase()} in indexed totals; ${leadingVersusCategory.label === "OP / SNIPER" ? "deny isolated long angles" : leadingVersusCategory.label === "OPENING KILLS" ? "trade first contact" : leadingVersusCategory.label === "SURVIVAL SCORE" ? "contest late-round space together" : "force coordinated duels"} to blunt that edge.`
+                  : "No indexed category separates these profiles; contest first contact as a unit and avoid unsupported solo duels."}
+              </p>
             </div>
 
             {/* RIGHT FIGHTER (MIRRORED TO FACE LEFT FIGHTER) */}
@@ -1063,7 +1257,7 @@ export default function ChampionPlayersStage({
               placeholder="Search player, team, agent..."
               value={search}
             />
-            <span className="champ-dock-hint">&larr;/&rarr; CYCLE &middot; Q/E/X ABILITIES</span>
+            <span className="champ-dock-hint">&larr;/&rarr; CYCLE &middot; 1–5 AGENTS &middot; V 1V1 &middot; Q/E/X ABILITIES</span>
           </div>
         </div>
 
@@ -1092,8 +1286,12 @@ export default function ChampionPlayersStage({
                   )}
                 </div>
                 <div className="champ-tile-meta">
-                  <strong>{p.player}</strong>
+                  <strong>{p.player.toUpperCase()}</strong>
                   <span>{p.team} &middot; {p.kd.toFixed(2)}</span>
+                  <span className="champ-tile-pills">
+                    <i>{p.dnaProfile.role?.toUpperCase() || "ROLE N/A"}</i>
+                    {p.dnaProfile.is_op_threat && <b>OP THREAT</b>}
+                  </span>
                 </div>
                 {!isSel && (
                   <button

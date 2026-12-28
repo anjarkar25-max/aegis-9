@@ -63,8 +63,11 @@ select:focus-visible {
 .war-room {
   position: relative;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   grid-template-columns: 62px minmax(0, 1fr);
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
   background:
     radial-gradient(ellipse at 32% -10%, rgba(0, 174, 239, 0.11), transparent 45%),
     radial-gradient(ellipse at 92% 0%, rgba(255, 70, 85, 0.09), transparent 40%),
@@ -117,7 +120,7 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   align-items: center;
-  height: 100vh;
+  height: 100%;
   border-right: 1px solid var(--border);
   background: rgba(7, 9, 15, 0.94);
   backdrop-filter: blur(12px);
@@ -203,7 +206,8 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  height: 100vh;
+  height: 100%;
+  min-height: 0;
 }
 
 /* === 48PX TOP BROADCAST TICKER === */
@@ -342,7 +346,7 @@ select:focus-visible {
 
 /* === MAIN COCKPIT BODY === */
 .war-room-main {
-  flex: 1;
+  flex: 1 1 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -656,10 +660,10 @@ select:focus-visible {
 
 /* === HERO SPLIT-SCREEN WAR ROOM GRID === */
 .war-room-grid {
-  flex: 1;
+  flex: 1 1 0;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(350px, 0.37fr);
+  grid-template-columns: minmax(0, 1fr) clamp(350px, 28vw, 400px);
   gap: 10px;
 }
 
@@ -1046,6 +1050,14 @@ select:focus-visible {
   background: #080c15;
 }
 
+.intel-heading-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
 .intel-tab {
   min-height: 36px;
   border: 0;
@@ -1084,9 +1096,7 @@ select:focus-visible {
   flex: 0 0 auto;
   display: grid;
   gap: 6px;
-  border-bottom: 1px solid var(--border);
-  padding: 8px 12px;
-  background: rgba(7, 10, 17, 0.45);
+  padding: 8px 12px 0;
 }
 
 .sample-badge {
@@ -1097,6 +1107,11 @@ select:focus-visible {
   font-family: var(--font-mono);
   font-size: 8px;
   color: #c6d1e2;
+}
+
+.intel-heading .sample-badge {
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 .confidence-tag {
@@ -1159,9 +1174,12 @@ select:focus-visible {
 }
 
 .intel-content {
-  flex: 1;
+  flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 48px;
+  overscroll-behavior: contain;
   scrollbar-color: #34445d transparent;
   scrollbar-width: thin;
 }
@@ -1746,24 +1764,23 @@ select:focus-visible {
 
 @media (max-width: 1080px) {
   .cockpit-shell {
-    height: auto;
-    min-height: 100vh;
+    height: 100%;
+    min-height: 0;
   }
 
   .war-room-main {
-    overflow: visible;
+    overflow: hidden;
   }
 
   .war-room-grid {
     grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 0.8fr) minmax(0, 1fr);
   }
 
   .canvas-wrap {
-    height: 460px;
-  }
-
-  .intel-sidebar {
-    max-height: 640px;
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
   }
 
   .metric-ticker {
@@ -3358,12 +3375,12 @@ body.stratos-3d-active .canvas-toolbar {
 
 body.stratos-3d-active .tactical-panel {
   flex: 1 1 auto !important;
-  min-height: calc(100vh - 135px) !important;
+  min-height: 0 !important;
 }
 
 body.stratos-3d-active .canvas-wrap {
-  min-height: calc(100vh - 185px) !important;
-  height: calc(100vh - 185px) !important;
+  min-height: 0 !important;
+  height: auto !important;
 }
 
 /* 3D Broadcast HUD & Camera Presets */
@@ -4698,16 +4715,16 @@ body.stratos-3d-active .canvas-wrap {
 }
 
 .war-room.replay-cinema .tactical-panel {
-  max-height: calc(100vh - 118px) !important;
+  max-height: none !important;
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
 }
 
 .war-room.replay-cinema .canvas-wrap {
-  min-height: 290px !important;
-  max-height: calc(100vh - 220px) !important;
-  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  flex: 1 1 0 !important;
 }
 
 .replay-floating-dock {
@@ -5151,9 +5168,9 @@ body.stratos-3d-active .canvas-wrap {
 body.stratos-3d-active .tactical-panel,
 .war-room.replay-cinema .tactical-panel {
   position: relative !important;
-  height: calc(100vh - 108px) !important;
-  max-height: calc(100vh - 108px) !important;
-  min-height: 460px !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
@@ -5369,6 +5386,7 @@ body.stratos-3d-active .canvas-wrap,
 /* 2. True Full-Width 3D War Room when FULL 3D / [TAB] is active */
 .war-room.drawer-collapsed .aegis-main-grid {
   grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: minmax(0, 1fr) !important;
 }
 
 .war-room.drawer-collapsed .tactical-panel {
@@ -5385,9 +5403,9 @@ body.stratos-3d-active .war-room {
 .war-room.replay-cinema .tactical-panel,
 body.stratos-3d-active .tactical-panel {
   position: relative !important;
-  height: calc(100vh - 116px) !important;
-  max-height: calc(100vh - 116px) !important;
-  min-height: 440px !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
@@ -5395,8 +5413,8 @@ body.stratos-3d-active .tactical-panel {
 
 .war-room.cast-mode.replay-cinema .tactical-panel,
 body.stratos-3d-active .war-room.cast-mode .tactical-panel {
-  height: calc(100vh - 148px) !important;
-  max-height: calc(100vh - 148px) !important;
+  height: 100% !important;
+  max-height: 100% !important;
 }
 
 .war-room.replay-cinema .canvas-wrap,
@@ -6052,23 +6070,13 @@ body {
   line-height: 1.05 !important;
 }
 
-/* 3. Constrain Main War Room Grid & Unlock Independent Smooth Scrolling on INTEL DESK */
+/* Keep the workspace inside the available cockpit space. */
 .aegis-main-grid {
-  height: calc(100vh - 172px) !important;
-  max-height: calc(100vh - 172px) !important;
+  height: auto !important;
+  max-height: none !important;
   min-height: 0 !important;
   overflow: hidden !important;
   align-items: stretch !important;
-}
-
-.war-room.compact-hud .aegis-main-grid {
-  height: calc(100vh - 134px) !important;
-  max-height: calc(100vh - 134px) !important;
-}
-
-.war-room.cast-mode .aegis-main-grid {
-  height: calc(100vh - 168px) !important;
-  max-height: calc(100vh - 168px) !important;
 }
 
 .aegis-main-grid .tactical-panel {
@@ -6084,44 +6092,59 @@ body {
   flex: 1 1 0 !important;
   min-height: 0 !important;
   height: auto !important;
-  max-height: 100% !important;
+  max-height: none !important;
 }
 
-/* Full independent vertical scrolling for INTEL DESK so EVERY feature is reachable! */
+/* Keep the desk chrome fixed and give the tab content the only scroll area. */
 .intel-sidebar {
-  height: 100% !important;
-  max-height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 0 !important;
+  width: 100%;
+  height: auto !important;
+  max-height: none !important;
   min-height: 0 !important;
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
+  overflow: hidden !important;
   overscroll-behavior: contain !important;
-  padding-bottom: 36px !important;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(0, 216, 255, 0.55) rgba(6, 12, 24, 0.9);
 }
 
-.intel-sidebar::-webkit-scrollbar {
+.intel-content::-webkit-scrollbar {
   width: 6px;
 }
 
-.intel-sidebar::-webkit-scrollbar-track {
+.intel-content::-webkit-scrollbar-track {
   background: rgba(6, 12, 24, 0.9);
 }
 
-.intel-sidebar::-webkit-scrollbar-thumb {
+.intel-content::-webkit-scrollbar-thumb {
   background: rgba(0, 216, 255, 0.55);
   border-radius: 3px;
 }
 
 /* 4. Compact Collapsible What-If Simulator Accordion */
-.whatif-card.collapsed {
-  margin: 0 0 8px !important;
-  padding: 0 !important;
+.intel-whatif-drawer {
+  flex: 0 0 auto;
+  margin-top: auto;
+  border-top: 1px solid rgba(0, 216, 255, 0.35);
+  background: rgba(5, 11, 24, 0.96);
 }
 
-.whatif-card.expanded {
-  margin: 0 0 10px !important;
-  padding: 0 0 10px !important;
+.intel-whatif-drawer .whatif-card {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0;
+  background: transparent;
+  clip-path: none;
+  display: block;
+}
+
+.intel-whatif-drawer .whatif-card.expanded {
+  padding-bottom: 8px !important;
+}
+
+.intel-whatif-drawer .whatif-toggle-head {
+  height: 31px;
+  padding: 0 10px;
 }
 
 .whatif-toggle-head {
@@ -6130,7 +6153,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 0 10px;
   border: none;
   background: transparent;
   color: #e2e8f0;
@@ -6250,13 +6273,13 @@ body.aegis-replay-live .war-room .quick-prompts {
 }
 
 body.aegis-replay-live .war-room .aegis-main-grid {
-  height: calc(100vh - 58px) !important;
-  max-height: calc(100vh - 58px) !important;
+  height: auto !important;
+  max-height: none !important;
 }
 
 body.aegis-replay-live .war-room.cast-mode .aegis-main-grid {
-  height: calc(100vh - 90px) !important;
-  max-height: calc(100vh - 90px) !important;
+  height: auto !important;
+  max-height: none !important;
 }
 
 /* Dock Replay Scrubber cleanly BELOW the 3D Arena in flex flow (ZERO overlap over the map!) */
@@ -6493,13 +6516,13 @@ body.aegis-replay-live .war-room .quick-briefs {
 
 /* Keep the workspace & masthead 100% visible during replays */
 body.aegis-replay-live .war-room .aegis-main-grid {
-  height: calc(100vh - 54px) !important;
-  max-height: calc(100vh - 54px) !important;
+  height: auto !important;
+  max-height: none !important;
 }
 
 body.aegis-replay-live .war-room.cast-mode .aegis-main-grid {
-  height: calc(100vh - 86px) !important;
-  max-height: calc(100vh - 86px) !important;
+  height: auto !important;
+  max-height: none !important;
 }
 
 /* Dock Replay Scrubber cleanly BELOW the 3D Arena in flex flow (ZERO overlap over the 3D map!) */
@@ -6788,13 +6811,13 @@ body.aegis-replay-live [data-aegis-replay-hide="true"] {
 }
 
 body.aegis-replay-live .war-room .aegis-main-grid {
-  height: calc(100vh - 52px) !important;
-  max-height: calc(100vh - 52px) !important;
+  height: auto !important;
+  max-height: none !important;
 }
 
 body.aegis-replay-live .war-room.cast-mode .aegis-main-grid {
-  height: calc(100vh - 84px) !important;
-  max-height: calc(100vh - 84px) !important;
+  height: auto !important;
+  max-height: none !important;
 }
 
 /* Hide redundant 3D hint bar during live replays so 5v5 VCT Scoreboard sits cleanly with zero overlap */
@@ -6888,8 +6911,8 @@ body.aegis-replay-live [data-aegis-replay-hide="true"] {
 }
 
 body.aegis-replay-live .war-room .aegis-main-grid {
-  height: calc(100vh - 50px) !important;
-  max-height: calc(100vh - 50px) !important;
+  height: auto !important;
+  max-height: none !important;
 }
 
 body.aegis-replay-live .tactical-panel .canvas-wrap {
@@ -6912,8 +6935,8 @@ body.aegis-replay-live [data-aegis-replay-hide="true"],
 
 .war-room.is-replay-live .aegis-main-grid,
 body.aegis-replay-live .war-room .aegis-main-grid {
-  height: calc(100vh - 50px) !important;
-  max-height: calc(100vh - 50px) !important;
+  height: auto !important;
+  max-height: none !important;
 }
 
 .war-room.is-replay-live .tactical-panel .canvas-wrap,
@@ -8281,8 +8304,9 @@ body.aegis-replay-live .tactical-panel,
 .war-room.is-replay-live .tactical-panel {
   display: flex !important;
   flex-direction: column !important;
-  height: calc(100vh - 58px) !important;
-  max-height: calc(100vh - 58px) !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
   overflow: hidden !important;
 }
 
@@ -8290,7 +8314,8 @@ body.aegis-replay-live .tactical-panel .canvas-wrap,
 .war-room.is-replay-live .tactical-panel .canvas-wrap {
   flex: 1 1 0 !important;
   min-height: 0 !important;
-  max-height: calc(100vh - 152px) !important;
+  height: auto !important;
+  max-height: none !important;
 }
 
 body.aegis-replay-live [data-aegis-replay-dock="true"],
@@ -8321,16 +8346,28 @@ body.aegis-replay-live [data-aegis-replay-dock="true"],
 /* 1. Wider 56/44 Default Workspace Split -> Reclaims Dead Map Margins for INTEL DESK */
 [data-aegis-workspace="true"] {
   display: grid !important;
-  grid-template-columns: minmax(0, 1.24fr) minmax(420px, 0.96fr) !important;
+  grid-template-columns: minmax(0, 1fr) clamp(350px, 28vw, 400px) !important;
   gap: 10px !important;
   min-height: 0 !important;
-  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  flex: 1 1 0 !important;
+  height: auto !important;
+  max-height: none !important;
   transition: grid-template-columns 200ms ease !important;
 }
 
-/* WIDE Mode (62% Intel Desk with 2-Column Internal Bento Cards!) */
-body.aegis-desk-wide [data-aegis-workspace="true"] {
-  grid-template-columns: minmax(320px, 0.72fr) minmax(560px, 1.28fr) !important;
+/* WIDE Mode gives the Intel Desk more room while preserving the map as the hero. */
+[data-aegis-workspace="true"].intel-layout-wide {
+  grid-template-columns: minmax(0, 0.82fr) minmax(400px, 1.18fr) !important;
+}
+
+[data-aegis-workspace="true"].intel-layout-full {
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+}
+
+.intel-layout-full .canvas-column {
+  display: none !important;
 }
 
 /* 2. Slim Top KPI Strip & Quick Briefs Bar -> +100px More Vertical Height for Map & Intel Desk! */
@@ -8402,64 +8439,30 @@ body.aegis-desk-wide [data-aegis-workspace="true"] {
 }
 
 /* Guarantee INTEL DESK Right Panel Gets 100% Full Height & Smooth Scroll */
-[data-aegis-workspace="true"] > aside,
-[data-aegis-workspace="true"] > :last-child {
+[data-aegis-workspace="true"] > aside {
   display: flex !important;
   flex-direction: column !important;
   min-height: 0 !important;
-  height: 100% !important;
-  max-height: calc(100vh - 165px) !important;
+  min-width: 0 !important;
+  flex: 1 1 0 !important;
+  height: auto !important;
+  max-height: none !important;
   overflow: hidden !important;
 }
 
 /* 2-Column Bento Internal Grid when WIDE mode is active */
-body.aegis-desk-wide .intel-sidebar .danger-list,
-body.aegis-desk-wide .intel-sidebar .utility-list,
-body.aegis-desk-wide .intel-sidebar .gaps-list,
-body.aegis-desk-wide .intel-sidebar .habits-list {
+[data-aegis-workspace="true"].intel-layout-wide .intel-sidebar .danger-list,
+[data-aegis-workspace="true"].intel-layout-wide .intel-sidebar .utility-list,
+[data-aegis-workspace="true"].intel-layout-wide .intel-sidebar .gaps-list,
+[data-aegis-workspace="true"].intel-layout-wide .intel-sidebar .habits-list {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   gap: 6px !important;
 }
 
 /* 4. Collapsible Bottom WHAT-IF SIMULATOR Drawer (Only 32px When Collapsed!) */
-.intel-whatif-drawer {
-  flex: 0 0 auto;
-  margin-top: auto;
-  border-top: 1px solid rgba(0, 216, 255, 0.35);
-  background: rgba(5, 11, 24, 0.96);
-}
-
-.intel-whatif-toggle {
-  width: 100%;
-  height: 30px;
-  padding: 0 10px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: transparent;
-  border: none;
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  letter-spacing: 0.1em;
-  color: #7ee0ff;
-  cursor: pointer;
-}
-
-.intel-whatif-toggle:hover {
+.intel-whatif-drawer .whatif-toggle-head:hover {
   background: rgba(0, 216, 255, 0.1);
-}
-
-.intel-whatif-toggle strong {
-  color: #10b981;
-  font-size: 8.5px;
-}
-
-.intel-whatif-content {
-  padding: 6px 8px 8px;
-  max-height: 220px;
-  overflow-y: auto;
-  border-top: 1px solid rgba(148, 163, 184, 0.16);
 }
 
 /* 5. Floating ?? DROP ANTI-OP SMOKE Quick-Pill on the Map Canvas */
@@ -8728,3 +8731,504 @@ body.aegis-desk-wide .intel-sidebar .habits-list {
 .fd-gap-btn strong { display: block; font-size: 11px; color: #ffffff; }
 .fd-gap-btn span { font-size: 8px; color: #94a3b8; }
 .fd-gap-pill { color: #6ee7b7 !important; font-weight: 900; font-size: 8.5px !important; }
+
+/* Compact Intel Desk chrome, responsive layout modes, and profiler telemetry. */
+.intel-heading {
+  min-width: 0;
+  gap: 6px;
+  padding: 5px 8px;
+}
+
+.intel-heading h2 {
+  font-size: 18px;
+}
+
+.intel-heading-meta {
+  flex: 0 1 auto;
+  gap: 4px;
+}
+
+.intel-heading .sample-badge {
+  gap: 3px;
+  font-size: 7px;
+}
+
+.intel-heading .confidence-tag {
+  padding: 2px 3px;
+  font-size: 6px;
+}
+
+.intel-layout-switcher {
+  flex: 0 0 auto;
+  margin-left: 0;
+}
+
+.intel-mode-btn {
+  padding: 2px 4px;
+  font-size: 7px;
+}
+
+.intel-content .intel-section {
+  gap: 7px;
+  padding: 10px;
+}
+
+.intel-content .section-title-row h3 {
+  font-size: 14px;
+}
+
+.intel-content .sniper-stat {
+  padding: 6px 8px;
+}
+
+.intel-content .sniper-stat > strong {
+  font-size: 24px;
+}
+
+.op-profiler-pro-card.is-compact {
+  display: grid;
+  gap: 6px;
+  min-height: 135px;
+  margin: 8px;
+  padding: 7px 8px;
+}
+
+.op-compact-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.op-compact-id {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.op-compact-id strong {
+  overflow: hidden;
+  color: #f8fafc;
+  font-size: 11px;
+  line-height: 1.05;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.op-compact-gun {
+  display: block;
+  width: auto;
+  max-width: 110px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.op-compact-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+
+.op-compact-strip span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(10, 18, 34, 0.88);
+  color: #94a3b8;
+  font-size: 7px;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.op-compact-strip b {
+  color: #f8fafc;
+  font-size: 10px;
+}
+
+.op-compact-sec {
+  overflow: hidden;
+  color: #94a3b8;
+  font-size: 7px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.op-profiler-pro-card.is-compact .op-pro-actions {
+  gap: 6px;
+}
+
+.op-profiler-pro-card.is-compact .op-pro-smoke-btn,
+.op-profiler-pro-card.is-compact .op-pro-counter-btn {
+  min-height: 24px;
+  padding: 4px 6px;
+  font-size: 7px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+@media (max-width: 1080px) {
+  [data-aegis-workspace="true"].intel-layout-split,
+  [data-aegis-workspace="true"].intel-layout-wide {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 0.8fr) minmax(0, 1fr) !important;
+  }
+
+  [data-aegis-workspace="true"].intel-layout-full {
+    grid-template-rows: minmax(0, 1fr) !important;
+  }
+}
+
+.war-room.drawer-collapsed [data-aegis-workspace="true"] {
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+}
+
+/* Champions scouting broadcast additions */
+.masthead-player-context {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  background: rgba(5, 14, 29, 0.9);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.masthead-player-context > span {
+  color: #38bdf8;
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+
+.masthead-player-context strong {
+  color: #f8fafc;
+  font-size: 10px;
+}
+
+.masthead-player-context small {
+  color: #94a3b8;
+  font-size: 7px;
+}
+
+.champ-agent-reset {
+  min-height: 28px;
+  padding: 4px 7px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(5, 11, 24, 0.92);
+  color: #7dd3fc;
+  font-family: var(--font-mono);
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.champ-agent-reset.active,
+.champ-agent-reset:hover {
+  background: rgba(14, 116, 144, 0.34);
+  color: #f0f9ff;
+}
+
+.champ-threat-chip {
+  padding: 3px 6px;
+  border: 1px solid rgba(255, 70, 85, 0.7);
+  background: rgba(255, 70, 85, 0.16);
+  color: #fecdd3;
+  font-family: var(--font-mono);
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+.champ-dna-card {
+  display: grid;
+  gap: 6px;
+  padding: 8px 9px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-left: 2px solid #38bdf8;
+  background: linear-gradient(120deg, rgba(7, 17, 33, 0.95), rgba(4, 8, 17, 0.82));
+}
+
+.champ-dna-head,
+.champ-dna-maps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+
+.champ-dna-role {
+  color: #7dd3fc;
+  font-family: var(--font-mono);
+  font-size: 7px;
+  font-weight: 800;
+}
+
+.champ-dna-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.champ-dna-tags span {
+  padding: 3px 5px;
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  background: rgba(251, 191, 36, 0.1);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 7px;
+  font-weight: 800;
+}
+
+.champ-dna-maps span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #64748b;
+  font-family: var(--font-mono);
+  font-size: 6.5px;
+}
+
+.champ-dna-maps b {
+  color: #e2e8f0;
+  font-size: 8px;
+}
+
+.champ-dna-jump {
+  justify-self: start;
+  padding: 4px 7px;
+  border: 1px solid rgba(56, 189, 248, 0.6);
+  background: rgba(14, 116, 144, 0.22);
+  color: #bae6fd;
+  font-family: var(--font-mono);
+  font-size: 7px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.champ-dna-jump:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.champ-kpi-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.champ-kpi-tile {
+  min-width: 0;
+  padding: 6px 5px;
+}
+
+.champ-kpi-tile span {
+  font-size: 7px;
+  letter-spacing: 0.04em;
+}
+
+.champ-kpi-tile strong {
+  font-size: 17px;
+}
+
+.champ-stat-sample {
+  color: #94a3b8;
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.04em;
+}
+
+.champ-reel-filters {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  padding: 2px 0 7px;
+}
+
+.champ-reel-filters button {
+  padding: 4px 7px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(5, 11, 24, 0.86);
+  color: #94a3b8;
+  font-family: var(--font-mono);
+  font-size: 7px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.champ-reel-filters button.active {
+  border-color: var(--stage-accent, #00aeef);
+  background: color-mix(in srgb, var(--stage-accent, #00aeef) 20%, #050b18);
+  color: #f8fafc;
+}
+
+.champ-reel-badge.impact-op-multi-kill { border-color: #fb7185; background: rgba(225, 29, 72, 0.28); color: #ffe4e6; }
+.champ-reel-badge.impact-entry-first-blood { border-color: #38bdf8; background: rgba(14, 116, 144, 0.3); color: #dff6ff; }
+.champ-reel-badge.impact-clutch { border-color: #fbbf24; background: rgba(161, 98, 7, 0.3); color: #fef3c7; }
+.champ-reel-badge.impact-util-execute { border-color: #34d399; background: rgba(5, 150, 105, 0.25); color: #d1fae5; }
+.champ-reel-badge.impact-multi-kill { border-color: #c084fc; background: rgba(126, 34, 206, 0.27); color: #f3e8ff; }
+
+.champ-reel-bottom > div {
+  min-width: 0;
+}
+
+.champ-reel-bottom small {
+  display: block;
+  max-width: 245px;
+  overflow: hidden;
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-size: 7px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.champ-vs-header {
+  flex-wrap: wrap;
+}
+
+.champ-vs-rival-btn {
+  padding: 4px 6px;
+  border: 1px solid rgba(56, 189, 248, 0.6);
+  background: rgba(14, 116, 144, 0.18);
+  color: #bae6fd;
+  font-family: var(--font-mono);
+  font-size: 7px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.champ-vs-rival-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.champ-vs-coaching {
+  margin: 0;
+  padding: 6px 7px;
+  border-left: 2px solid var(--stage-accent, #00aeef);
+  background: rgba(8, 16, 32, 0.8);
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.champ-tile-pills {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.champ-tile-pills i,
+.champ-tile-pills b {
+  padding: 2px 4px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-size: 6px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.champ-tile-pills b {
+  border-color: rgba(255, 70, 85, 0.58);
+  color: #fecdd3;
+}
+
+.bhs-counter-popover {
+  position: relative;
+  z-index: 15;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 12px 5px;
+  padding: 8px 9px;
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  border-top: 2px solid var(--stage-accent, #00d8ff);
+  background: rgba(3, 8, 18, 0.98);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 18px rgba(0, 174, 239, 0.12);
+}
+
+.bhs-counter-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+
+.bhs-counter-total {
+  margin-left: auto;
+  color: #94a3b8;
+  font-size: 7px;
+  white-space: nowrap;
+}
+
+.bhs-timing-bars {
+  display: grid;
+  gap: 3px;
+  margin: 5px 0;
+}
+
+.bhs-timing-row {
+  display: grid;
+  grid-template-columns: 90px minmax(40px, 1fr) 28px;
+  align-items: center;
+  gap: 5px;
+  color: #cbd5e1;
+  font-size: 7px;
+}
+
+.bhs-timing-row > span {
+  white-space: nowrap;
+}
+
+.bhs-timing-row small {
+  color: #64748b;
+  font-size: 6px;
+}
+
+.bhs-timing-track {
+  height: 4px;
+  overflow: hidden;
+  background: #172033;
+}
+
+.bhs-timing-track i {
+  display: block;
+  height: 100%;
+}
+
+.bhs-timing-row b {
+  color: #f8fafc;
+  font-size: 7px;
+  text-align: right;
+}
+
+.bhs-counter-callout {
+  margin: 4px 0 2px;
+  color: #fef3c7;
+  font-size: 8px;
+  line-height: 1.35;
+}
+
+.bhs-counter-sample {
+  color: #64748b;
+  font-size: 6px;
+  line-height: 1.25;
+}
+
+@media (max-width: 920px) {
+  .masthead-player-context small { display: none; }
+  .champ-dna-maps { align-items: flex-start; }
+  .champ-vs-header { justify-content: center; }
+}

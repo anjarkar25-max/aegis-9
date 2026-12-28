@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useMemo, useState } from "react";
+import type { PlayerAbilityIntel } from "@/lib/api";
 import { resolveAgentStageKit, type AgentKitAbility } from "@/lib/agentKits";
 
 export interface HeroStage3DProps {
@@ -14,6 +15,7 @@ export interface HeroStage3DProps {
   primaryWeapon: string;
   weaponIcon?: string | null;
   topAbilityNote?: string;
+  abilityIntel?: PlayerAbilityIntel | null;
 }
 
 export default function HeroStage3D({
@@ -26,6 +28,7 @@ export default function HeroStage3D({
   primaryWeapon,
   weaponIcon,
   topAbilityNote,
+  abilityIntel,
 }: HeroStage3DProps) {
   const kit = useMemo(() => resolveAgentStageKit(agentName), [agentName]);
   const [inspectMode, setInspectMode] = useState(false);
@@ -37,6 +40,7 @@ export default function HeroStage3D({
     if (!selectedSlot) return null;
     return kit.abilities.find((a) => a.key === selectedSlot) ?? null;
   }, [kit.abilities, selectedSlot]);
+  const selectedTiming = selectedSlot ? abilityIntel?.[selectedSlot] : undefined;
 
   function handleAbilityClick(ab: AgentKitAbility) {
     // Mutually exclusive with TACTICAL INSPECT so cards NEVER collide!
@@ -89,7 +93,7 @@ export default function HeroStage3D({
       <div className="bhs-top-bar">
         <div className="bhs-identity-pill">
           <span className="bhs-team">{teamName.toUpperCase()}</span>
-          <span className="bhs-sep">//</span>
+          <span className="bhs-sep">&middot;</span>
           <strong className="bhs-player">{playerName.toUpperCase()}</strong>
           <span className="bhs-role" style={{ color: kit.accent }}>
             {kit.agentName.toUpperCase()} &middot; {kit.role.toUpperCase()}
@@ -171,30 +175,45 @@ export default function HeroStage3D({
       )}
 
       {selectedAbility && !inspectMode && (
-        <div className="bhs-kit-card" style={{ borderTopColor: kit.accent }}>
+        <section aria-label={`${selectedAbility.key} tactical counter-intel`} className="bhs-counter-popover" style={{ borderTopColor: kit.accent }}>
           <img alt={selectedAbility.name} className="bhs-kit-icon" referrerPolicy="no-referrer" src={selectedAbility.icon} />
-          <div className="bhs-kit-copy">
+          <div className="bhs-counter-copy">
             <div className="bhs-kit-head">
               <span className="bhs-kit-key" style={{ background: kit.accent }}>{selectedAbility.key}</span>
               <strong>{selectedAbility.name.toUpperCase()}</strong>
-              <span className="bhs-kit-pips">
-                {Array.from({ length: Math.min(4, selectedAbility.charges) }, (_, idx) => (
-                  <i key={idx} style={{ background: kit.accent }} />
-                ))}
-              </span>
+              <span className="bhs-counter-total">{selectedTiming?.timed_casts ?? 0}/{selectedTiming?.total_casts ?? 0} TIMED / TOTAL</span>
             </div>
-            <p>{selectedAbility.desc}</p>
-            <small style={{ color: kit.accent }}>PRO USAGE: {selectedAbility.tacticalNote}</small>
+            <div className="bhs-timing-bars">
+              {([
+                ["EARLY", "0–20S", selectedTiming?.early_pct],
+                ["MID", "20–55S", selectedTiming?.mid_pct],
+                ["LATE", "55S+", selectedTiming?.late_pct],
+              ] as Array<[string, string, number | undefined]>).map(([label, range, pct]) => (
+                <div className="bhs-timing-row" key={label}>
+                  <span>{label} <small>{range}</small></span>
+                  <div className="bhs-timing-track"><i style={{ width: `${Math.min(100, Math.max(0, pct ?? 0))}%`, background: kit.accent }} /></div>
+                  <b>{pct == null ? "—" : `${pct}%`}</b>
+                </div>
+              ))}
+            </div>
+            <p className="bhs-counter-callout">
+              {abilityIntel?.counter_callout || "No timed cast pattern is available; confirm the cast before committing a counter."}
+            </p>
+            <small className="bhs-counter-sample">
+              {selectedTiming?.small_sample_warning ? "SMALL SAMPLE · " : ""}
+              {selectedTiming?.untimed_casts ? `${selectedTiming.untimed_casts} UNTIMED · ` : ""}
+              Percentages use timed elapsed-round casts; late does not imply post-plant.
+            </small>
           </div>
           <button
-            aria-label="Close ability details"
+            aria-label="Close counter-intel"
             className="bhs-kit-close"
             onClick={() => setSelectedSlot(null)}
             type="button"
           >
             &#10005;
           </button>
-        </div>
+        </section>
       )}
 
       <div className="bhs-dock">

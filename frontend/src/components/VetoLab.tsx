@@ -82,19 +82,15 @@ export default function VetoLab({
     );
   }, [teams, defaultTeamA, defaultTeamB]);
 
-  const [teamA, setTeamA] = useState(defaultTeamA || sortedTeams[0] || "Cloud9");
+  const initialTeamA = defaultTeamA || sortedTeams[0] || "Cloud9";
+  const [teamA, setTeamA] = useState(initialTeamA);
+  const suggestedTeamB =
+    defaultTeamB || sortedTeams.find((t) => t.toLowerCase() !== initialTeamA.toLowerCase()) || "G2 Esports";
   const [teamB, setTeamB] = useState(
-    defaultTeamB || sortedTeams.find((t) => t !== (defaultTeamA || "Cloud9")) || "G2 Esports",
+    suggestedTeamB.toLowerCase() === initialTeamA.toLowerCase()
+      ? sortedTeams.find((team) => team.toLowerCase() !== initialTeamA.toLowerCase()) ?? "NRG"
+      : suggestedTeamB,
   );
-
-
-  // aegisMirrorGuard: prevent mirror Cloud9 vs Cloud9 drafts that hide veto map cards
-  useEffect(() => {
-    if (teamA && (!teamB || teamA.trim().toLowerCase() === teamB.trim().toLowerCase())) {
-      const fallbackOpp = teamA.trim().toLowerCase() === "nrg" ? "G2 Esports" : "NRG";
-      setTeamB(fallbackOpp);
-    }
-  }, [teamA, teamB]);
   const [format, setFormat] = useState<VetoFormat>("bo3");
   const [vetoState, setVetoState] = useState<{ key: string; data: VetoMatrixResponse | null }>({
     key: "",
@@ -206,8 +202,8 @@ export default function VetoLab({
                 const next = e.target.value;
                 setTeamA(next);
                 setDecisions([]);
-                if (next === teamB) {
-                  setTeamB(sortedTeams.find((t) => t !== next) ?? teamB);
+                if (next.toLowerCase() === teamB.toLowerCase()) {
+                  setTeamB(sortedTeams.find((t) => t.toLowerCase() !== next.toLowerCase()) ?? teamB);
                 }
               }}
               style={{ borderColor: "rgba(0,174,239,0.55)", color: "#7ee0ff", fontWeight: 700 }}

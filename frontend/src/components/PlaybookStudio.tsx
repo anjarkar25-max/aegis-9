@@ -309,6 +309,7 @@ export default function PlaybookStudio({
       selectedTokenId,
       showDangerZones,
       showVisionCones,
+      wallFogEnabled,
       operatorData,
       activeMapName: activeMapInfo?.name ?? "",
       riotAssets,
@@ -1090,7 +1091,7 @@ export default function PlaybookStudio({
         <div className="panel-heading">
           <div>
             <div className="eyebrow">60FPS TACTICAL SANDBOX &middot; RAYCAST SMOKE OCCLUSION</div>
-            <h2>{activeMapInfo?.name ?? selectedMap} // {playName}</h2>
+            <h2>{activeMapInfo?.name ?? selectedMap} &middot; {playName}</h2>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <button
