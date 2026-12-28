@@ -1,4 +1,6 @@
 "use client";
+import OperatorProfilerCard from "@/components/OperatorProfilerCard";
+import UtilityPhaseMatrix from "@/components/UtilityPhaseMatrix";
 import { resolveAbilityCatalog } from "@/lib/valorantCatalog";
 
 import WhatIfSimulatorCard from "@/components/WhatIfSimulatorCard";
@@ -362,6 +364,11 @@ function MatchupIntel({
           <span className="section-index">H2H</span>
         </div>
         <div className="sniper-stat-grid">
+          <OperatorProfilerCard
+            mapName={"Ascent" || "Ascent"}
+            operatorData={operatorData}
+            teamName={"Cloud9" || "Cloud9"}
+          />
           <div className="sniper-stat hot">
             <span>DIRECT H2H ROUNDS</span>
             <strong>{data.head_to_head.rounds_played}</strong>
@@ -862,6 +869,11 @@ function CoachIntel({
 
       {data.top_utility_habits.length > 0 && (
         <section className="intel-section">
+          <UtilityPhaseMatrix
+            mapName={"Ascent" || "Ascent"}
+            teamName={"Cloud9" || "Cloud9"}
+            utilityData={utilityData}
+          />
           <div className="section-title-row">
             <h3>Signature Utility Habits</h3>
             <span className="section-index">KIT</span>

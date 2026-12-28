@@ -7672,3 +7672,291 @@ body.aegis-replay-live .tactical-panel .canvas-wrap {
   text-overflow: ellipsis;
   max-width: 100%;
 }
+
+/* === DROP 13: CATEGORY-1 OPERATOR PROFILER PRO & 3-PHASE UTILITY MATRIX === */
+
+.op-profiler-pro-card {
+  margin-bottom: 10px;
+  padding: 10px;
+  background: linear-gradient(180deg, rgba(22, 10, 22, 0.92), rgba(7, 12, 24, 0.96));
+  border: 1px solid rgba(255, 70, 85, 0.42);
+  border-top: 2px solid #ff4655;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-family: var(--font-mono);
+}
+
+.op-pro-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.op-pro-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.op-pro-kicker {
+  font-size: 7.5px;
+  letter-spacing: 0.14em;
+  color: #fda4af;
+}
+
+.op-pro-title-wrap strong {
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 0.08em;
+}
+
+.op-pro-tier {
+  padding: 2px 6px;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+
+.op-pro-tier.tier-critical {
+  background: rgba(255, 70, 85, 0.24);
+  color: #ff6b78;
+  border: 1px solid #ff4655;
+}
+
+.op-pro-tier.tier-high {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fde047;
+  border: 1px solid #fbbf24;
+}
+
+.op-pro-tier.tier-moderate {
+  background: rgba(0, 216, 255, 0.18);
+  color: #7ee0ff;
+  border: 1px solid #00d8ff;
+}
+
+.op-pro-weapon-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  background: rgba(4, 8, 17, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.op-pro-weapon-strip img {
+  height: 22px;
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 0 8px rgba(255, 70, 85, 0.45));
+}
+
+.op-pro-econ-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.op-pro-econ-meta strong {
+  font-size: 8.5px;
+  color: #fbbf24;
+  letter-spacing: 0.06em;
+}
+
+.op-pro-econ-meta span {
+  font-size: 8px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.op-pro-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.op-pro-stat {
+  padding: 5px 6px;
+  background: rgba(10, 18, 34, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.op-pro-stat span {
+  font-size: 7px;
+  color: #94a3b8;
+  letter-spacing: 0.08em;
+}
+
+.op-pro-stat strong {
+  font-size: 12px;
+  color: #f8fafc;
+}
+
+.op-pro-secondary {
+  font-size: 8px;
+  color: #cbd5e1;
+  letter-spacing: 0.05em;
+}
+
+.op-pro-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+
+.op-pro-smoke-btn {
+  padding: 7px 8px;
+  border: 1px solid rgba(168, 85, 247, 0.82);
+  background: linear-gradient(90deg, rgba(168, 85, 247, 0.28), rgba(0, 216, 255, 0.22));
+  color: #f3e8ff;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.op-pro-smoke-btn:hover,
+.op-pro-smoke-btn.deployed {
+  background: linear-gradient(90deg, #10b981, #00d8ff);
+  border-color: #10b981;
+  color: #040811;
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.65);
+}
+
+.op-pro-counter-btn {
+  padding: 7px 9px;
+  border: 1px solid rgba(0, 216, 255, 0.65);
+  background: rgba(0, 216, 255, 0.14);
+  color: #7ee0ff;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.op-pro-counter-btn:hover {
+  background: #00d8ff;
+  color: #040811;
+}
+
+/* 3-Phase Utility Placement Matrix */
+.util-phase-card {
+  margin-bottom: 10px;
+  padding: 10px;
+  background: linear-gradient(180deg, rgba(7, 18, 34, 0.94), rgba(5, 10, 22, 0.96));
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-top: 2px solid #00d8ff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-family: var(--font-mono);
+}
+
+.util-phase-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+  color: #7ee0ff;
+}
+
+.util-phase-head strong {
+  color: #ffffff;
+  font-size: 10px;
+}
+
+.util-phase-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.util-phase-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.util-phase-lbl {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8px;
+  color: #cbd5e1;
+}
+
+.util-phase-lbl strong {
+  color: #ffffff;
+}
+
+.util-phase-track {
+  height: 6px;
+  width: 100%;
+  background: rgba(148, 163, 184, 0.16);
+  overflow: hidden;
+}
+
+.util-phase-fill {
+  height: 100%;
+  transition: width 300ms ease;
+}
+
+.util-phase-fill.early { background: linear-gradient(90deg, #0ea5e9, #38bdf8); }
+.util-phase-fill.exec { background: linear-gradient(90deg, #a855f7, #ec4899); }
+.util-phase-fill.post { background: linear-gradient(90deg, #10b981, #fbbf24); }
+
+.util-phase-exploit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+}
+
+.util-exploit-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.util-exploit-copy span {
+  font-size: 8px;
+  font-weight: 900;
+  color: #6ee7b7;
+}
+
+.util-exploit-copy small {
+  font-size: 7.5px;
+  color: #cbd5e1;
+}
+
+.util-exploit-btn {
+  padding: 5px 8px;
+  border: 1px solid #10b981;
+  background: rgba(16, 185, 129, 0.24);
+  color: #a7f3d0;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 900;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.util-exploit-btn:hover {
+  background: #10b981;
+  color: #040811;
+}

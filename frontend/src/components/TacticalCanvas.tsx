@@ -849,6 +849,21 @@ export default function TacticalCanvas({
   const [telestratorColor, setTelestratorColor] = useState<string>(TELESTRATOR_COLORS[0].hex);
   const [strokes, setStrokes] = useState<TelestratorStroke[]>([]);
   const [stamps, setStamps] = useState<TacticalStamp[]>([]);
+
+  useEffect(() => {
+    const onDropAntiOpSmoke = (ev: Event) => {
+      const d = (ev as CustomEvent<{ u: number; v: number }>).detail;
+      if (!d || typeof d.u !== "number" || typeof d.v !== "number") return;
+      const b3d = Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) => /3d holo/i.test(b.textContent || ""));
+      if (b3d && !b3d.classList.contains("active") && b3d.getAttribute("aria-pressed") !== "true") b3d.click();
+      setStamps((prev) => [
+        ...prev.slice(-7),
+        { kind: "smoke", u: d.u, v: d.v, color: "#A855F7" },
+      ]);
+    };
+    window.addEventListener("aegis-drop-antiop-smoke", onDropAntiOpSmoke);
+    return () => window.removeEventListener("aegis-drop-antiop-smoke", onDropAntiOpSmoke);
+  }, []);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
 
   const [hoverCard, setHoverCard] = useState<HoverCard | null>(null);
