@@ -8,6 +8,7 @@ import type {
   OperatorProfile,
   PlaybookToken,
   PlaybookUtilityTrigger,
+  SpikePlantReplayEvent,
   RoundReplay,
 } from "@/lib/api";
 
@@ -96,7 +97,8 @@ interface HoloArena3DProps {
   replayTrails: HoloTrail[];
   playhead: number;
   stamps: HoloStamp[];
-  autoCam: boolean;
+  cameraMode?: ReplayCameraMode;
+  onCameraModeChange?: (mode: ReplayCameraMode) => void;
   activeKillFocus: { u: number; v: number; isSniper: boolean } | null;
   playbookSim?: Playbook3DSimulation | null;
   heatTerrain?: boolean;
@@ -104,6 +106,7 @@ interface HoloArena3DProps {
 }
 
 type CamPreset = "iso" | "low" | "top" | "pov";
+type ReplayCameraMode = "director" | "tactical" | "orbit";
 
 const ARENA_SIZE = 10.8;
 
@@ -636,7 +639,8 @@ export default function HoloArena3D({
   replayTrails,
   playhead,
   stamps,
-  autoCam,
+  cameraMode = "director",
+  onCameraModeChange = () => undefined,
   activeKillFocus,
   playbookSim = null,
   heatTerrain = false,
@@ -644,6 +648,7 @@ export default function HoloArena3D({
 }: HoloArena3DProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const onCanvasReadyRef = useRef(onCanvasReady);
+  const onCameraModeChangeRef = useRef(onCameraModeChange);
   const [camPreset, setCamPreset] = useState<CamPreset>("iso");
   const [localHeat, setLocalHeat] = useState(false);
   const [occlusionOn, setOcclusionOn] = useState(true);
@@ -652,7 +657,9 @@ export default function HoloArena3D({
   const [gpuLost, setGpuLost] = useState(false);
   const [recoveryKey, setRecoveryKey] = useState(0);
   const [inspected, setInspected] = useState<Inspected3DTarget | null>(null);
-  const orbitTargetRef = useRef({ theta: -0.36, phi: 0.74, radius: 11.2 });
+  const [siteNotice, setSiteNotice] = useState<{ label: string; seconds: number | null; estimated: boolean } | null>(null);
+  const orbitTargetRef = useRef({ theta: -0.36, phi: 0.74, radius: 11.2, tx: 0, tz: 0 });
+  const cameraPoseRef = useRef({ theta: -0.36, phi: 0.74, radius: 11.2, tx: 0, tz: 0 });
   const focusPinRef = useRef<{ x: number; z: number } | null>(null);
   const povAgentKeyRef = useRef<string | null>(null);
   const camSwoopRef = useRef<number>(1);
@@ -665,6 +672,22 @@ export default function HoloArena3D({
   }, [onCanvasReady]);
 
   useEffect(() => {
+    onCameraModeChangeRef.current = onCameraModeChange;
+  }, [onCameraModeChange]);
+
+  useEffect(() => {
+    if (!replay) return;
+    if (cameraMode === "tactical") {
+      orbitTargetRef.current = { theta: 0, phi: 0.06, radius: 14.2, tx: 0, tz: 0 };
+    } else if (cameraMode === "director") {
+      orbitTargetRef.current = { theta: -0.36, phi: 0.74, radius: 11.2, tx: 0, tz: 0 };
+    } else {
+      orbitTargetRef.current = { ...cameraPoseRef.current };
+    }
+    focusPinRef.current = null;
+  }, [cameraMode, replay]);
+
+  useEffect(() => {
     if (playbookSim) return;
     document.body.classList.add("stratos-3d-active");
     return () => {
@@ -674,7 +697,7 @@ export default function HoloArena3D({
 
   const liveRef = useRef({
     playhead,
-    autoCam,
+    cameraMode,
     activeKillFocus,
     replay,
     replayTrails,
@@ -689,7 +712,7 @@ export default function HoloArena3D({
   useEffect(() => {
     liveRef.current = {
       playhead,
-      autoCam,
+      cameraMode,
       activeKillFocus,
       replay,
       replayTrails,
@@ -702,7 +725,7 @@ export default function HoloArena3D({
     };
   }, [
     playhead,
-    autoCam,
+    cameraMode,
     activeKillFocus,
     replay,
     replayTrails,
@@ -719,6 +742,14 @@ export default function HoloArena3D({
     slabMat: THREE.MeshStandardMaterial;
     wallsGroup: THREE.Group;
     beaconsGroup: THREE.Group;
+    siteControlGroup: THREE.Group;
+    siteControlMeshes: Array<{
+      label: string;
+      u: number;
+      v: number;
+      zone: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
+      ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
+    }>;
     heatGroup: THREE.Group;
     ghostGroup: THREE.Group;
     calloutGroup: THREE.Group;
@@ -732,18 +763,6 @@ export default function HoloArena3D({
     smokes: Array<{ group: THREE.Group; phase: number }>;
     beaconMeshes: Array<{ sprite: THREE.Sprite; baseY: number; phase: number }>;
   } | null>(null);
-
-  function applyPreset(preset: CamPreset) {
-    setCamPreset(preset);
-    focusPinRef.current = null;
-    if (preset === "iso") {
-      orbitTargetRef.current = { theta: -0.36, phi: 0.74, radius: 11.2 };
-    } else if (preset === "low") {
-      orbitTargetRef.current = { theta: -0.58, phi: 1.12, radius: 9.2 };
-    } else if (preset === "top") {
-      orbitTargetRef.current = { theta: 0.0, phi: 0.16, radius: 12.2 };
-    }
-  }
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -792,7 +811,7 @@ export default function HoloArena3D({
 
 
     scene.add(new THREE.HemisphereLight(0xbbe6ff, 0x0b1222, 0.78));
-    const sun = new THREE.DirectionalLight(0xf0f7ff, 1.9);
+    const sun = new THREE.DirectionalLight(0xf0f7ff, 1.75);
     sun.position.set(7.5, 14, 6.5);
     sun.castShadow = true;
     sun.shadow.mapSize.width = 1024;
@@ -807,15 +826,15 @@ export default function HoloArena3D({
     sun.shadow.bias = -0.0008;
     scene.add(sun);
 
-    const cyanRim = new THREE.DirectionalLight(0x00aeef, 0.9);
+    const cyanRim = new THREE.DirectionalLight(0x00c8ff, 0.82);
     cyanRim.position.set(-9, 7, -8);
     scene.add(cyanRim);
 
-    const redFill = new THREE.DirectionalLight(0xff4655, 0.48);
+    const redFill = new THREE.DirectionalLight(0xff4655, 0.56);
     redFill.position.set(8, 5, -9);
     scene.add(redFill);
 
-    const grid = new THREE.GridHelper(32, 48, 0x0e3b5c, 0x091628);
+    const grid = new THREE.GridHelper(32, 48, 0x123a58, 0x0b1929);
     grid.position.y = -0.34;
     scene.add(grid);
 
@@ -858,6 +877,7 @@ export default function HoloArena3D({
 
     const wallsGroup = new THREE.Group();
     const beaconsGroup = new THREE.Group();
+    const siteControlGroup = new THREE.Group();
     const heatGroup = new THREE.Group();
     const ghostGroup = new THREE.Group();
     const calloutGroup = new THREE.Group();
@@ -870,6 +890,7 @@ export default function HoloArena3D({
     scene.add(
       wallsGroup,
       beaconsGroup,
+      siteControlGroup,
       heatGroup,
       ghostGroup,
       staticGroup,
@@ -895,6 +916,7 @@ export default function HoloArena3D({
     const sharedOccHitGeo = new THREE.SphereGeometry(0.11, 10, 10);
     const sharedSpikeCoreGeo = new THREE.OctahedronGeometry(0.24, 0);
     const sharedSpikeRingGeo = new THREE.RingGeometry(0.45, 0.58, 28);
+    const sharedSpikeCountdownGeo = new THREE.RingGeometry(0.92, 1.02, 48);
 
     const clearThrowArcs = () => {
       while (throwArcsGroup.children.length > 0) {
@@ -970,6 +992,13 @@ export default function HoloArena3D({
       transparent: true,
       opacity: 0.74,
     });
+    const sharedSpikeCountdownMat = new THREE.MeshBasicMaterial({
+      color: 0xfbbf24,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+    });
 
     const spikeBeacon = new THREE.Group();
     const spikeCore = new THREE.Mesh(sharedSpikeCoreGeo, sharedSpikeCoreMat);
@@ -980,7 +1009,11 @@ export default function HoloArena3D({
     const spikePulseRing = new THREE.Mesh(sharedSpikeRingGeo, sharedSpikeRingMat);
     spikePulseRing.rotation.x = -Math.PI / 2;
     spikePulseRing.position.y = 0.055;
-    spikeBeacon.add(spikeCore, spikeWire, spikePulseRing);
+    const spikeCountdownRing = new THREE.Mesh(sharedSpikeCountdownGeo, sharedSpikeCountdownMat);
+    spikeCountdownRing.rotation.x = -Math.PI / 2;
+    spikeCountdownRing.position.y = 0.048;
+    spikeCountdownRing.visible = false;
+    spikeBeacon.add(spikeCore, spikeWire, spikePulseRing, spikeCountdownRing);
     spikeBeacon.visible = false;
     scene.add(spikeBeacon);
 
@@ -989,6 +1022,8 @@ export default function HoloArena3D({
       slabMat,
       wallsGroup,
       beaconsGroup,
+      siteControlGroup,
+      siteControlMeshes: [],
       heatGroup,
       ghostGroup,
       calloutGroup,
@@ -1009,6 +1044,8 @@ export default function HoloArena3D({
     const raycaster = new THREE.Raycaster();
     const pointerNDC = new THREE.Vector2();
     let dragging = false;
+    let dragKind: "orbit" | "pan" = "orbit";
+    let dragMoved = false;
     let downX = 0;
     let downY = 0;
     let lastX = 0;
@@ -1030,18 +1067,44 @@ export default function HoloArena3D({
     };
 
     const onPointerDown = (e: PointerEvent) => {
+      if (liveRef.current.replay && liveRef.current.cameraMode === "tactical") {
+        dragging = true;
+        dragMoved = false;
+        downX = lastX = e.clientX;
+        downY = lastY = e.clientY;
+        return;
+      }
       dragging = true;
+      dragMoved = false;
+      dragKind = e.button === 2 || e.shiftKey ? "pan" : "orbit";
       downX = lastX = e.clientX;
       downY = lastY = e.clientY;
+      if (e.button === 2) e.preventDefault();
     };
     const onPointerMove = (e: PointerEvent) => {
       if (dragging) {
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5 && !dragMoved) {
+          dragMoved = true;
+          if (liveRef.current.replay && liveRef.current.cameraMode === "director") {
+            orbitTargetRef.current = { ...cameraPoseRef.current };
+            onCameraModeChangeRef.current("orbit");
+          }
+        }
         const dx = e.clientX - lastX;
         const dy = e.clientY - lastY;
         lastX = e.clientX;
         lastY = e.clientY;
-        orbitTargetRef.current.theta -= dx * 0.0068;
-        orbitTargetRef.current.phi = Math.max(0.14, Math.min(1.38, orbitTargetRef.current.phi - dy * 0.0058));
+        if (liveRef.current.replay && liveRef.current.cameraMode === "tactical") return;
+        if (dragKind === "pan") {
+          const scale = orbitTargetRef.current.radius * 0.0016;
+          orbitTargetRef.current.tx -= dx * Math.cos(orbitTargetRef.current.theta) * scale;
+          orbitTargetRef.current.tz += dx * Math.sin(orbitTargetRef.current.theta) * scale;
+          orbitTargetRef.current.tx += dy * Math.sin(orbitTargetRef.current.theta) * scale;
+          orbitTargetRef.current.tz += dy * Math.cos(orbitTargetRef.current.theta) * scale;
+        } else {
+          orbitTargetRef.current.theta -= dx * 0.0068;
+          orbitTargetRef.current.phi = Math.max(0.14, Math.min(1.38, orbitTargetRef.current.phi - dy * 0.0058));
+        }
         return;
       }
       hoverTick += 1;
@@ -1051,7 +1114,7 @@ export default function HoloArena3D({
       }
     };
     const onPointerUp = (e: PointerEvent) => {
-      if (dragging && Math.hypot(e.clientX - downX, e.clientY - downY) < 6) {
+      if (dragging && !dragMoved && Math.hypot(e.clientX - downX, e.clientY - downY) < 6 && e.button !== 2) {
         const hit = pickTelemetryAt(e.clientX, e.clientY);
         if (hit) {
           setInspected(hit);
@@ -1059,25 +1122,31 @@ export default function HoloArena3D({
             povAgentKeyRef.current = hit.agentKey;
             setPovLabel(hit.title.split(" ")[0]);
           }
-          const pos = uvToWorld(hit.u, hit.v);
-          focusPinRef.current = { x: pos.x, z: pos.z };
-          orbitTargetRef.current.radius = Math.min(orbitTargetRef.current.radius, 7.6);
+          if (!liveRef.current.replay) {
+            const pos = uvToWorld(hit.u, hit.v);
+            focusPinRef.current = { x: pos.x, z: pos.z };
+            orbitTargetRef.current.radius = Math.min(orbitTargetRef.current.radius, 7.6);
+          }
         } else {
           setInspected(null);
           focusPinRef.current = null;
         }
       }
       dragging = false;
+      dragMoved = false;
     };
     const onWheel = (e: WheelEvent) => {
+      if (liveRef.current.replay && liveRef.current.cameraMode === "tactical") return;
       e.preventDefault();
       orbitTargetRef.current.radius = Math.max(4.4, Math.min(19.0, orbitTargetRef.current.radius + e.deltaY * 0.008));
     };
+    const onContextMenu = (e: MouseEvent) => e.preventDefault();
 
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     renderer.domElement.addEventListener("wheel", onWheel, { passive: false });
+    renderer.domElement.addEventListener("contextmenu", onContextMenu);
 
     const onResize = () => {
       if (contextLost) return;
@@ -1265,6 +1334,46 @@ export default function HoloArena3D({
       }
     };
 
+    let lastSiteNoticeKey = "";
+    let directorExecuteFocus: { x: number; z: number } | null = null;
+    const setSiteNoticeIfChanged = (notice: { label: string; seconds: number | null; estimated: boolean } | null) => {
+      const key = notice ? `${notice.label}|${notice.seconds ?? ""}|${notice.estimated}` : "";
+      if (key === lastSiteNoticeKey) return;
+      lastSiteNoticeKey = key;
+      setSiteNotice(notice);
+    };
+
+    const updateSiteControlMeshes = (
+      attackers: Array<{ x: number; z: number }>,
+      defenders: Array<{ x: number; z: number }>,
+    ) => {
+      const rows = (sceneBundleRef.current?.siteControlMeshes ?? []).map((site) => {
+        const center = uvToWorld(site.u, site.v);
+        const attackCount = attackers.filter((point) => Math.hypot(point.x - center.x, point.z - center.z) <= 1.18).length;
+        const defenseCount = defenders.filter((point) => Math.hypot(point.x - center.x, point.z - center.z) <= 1.18).length;
+        const total = attackCount + defenseCount;
+        const attackLeads = attackCount >= defenseCount;
+        const tint = attackLeads ? 0x00d8ff : 0xff4655;
+        site.zone.material.color.setHex(tint);
+        site.zone.material.opacity = total === 0 ? 0 : Math.min(0.2, 0.045 + total * 0.035);
+        site.ring.material.color.setHex(tint);
+        site.ring.material.opacity = total === 0 ? 0.13 : Math.min(0.62, 0.22 + Math.abs(attackCount - defenseCount) * 0.12);
+        return { ...site, x: center.x, z: center.z, attackCount, defenseCount };
+      });
+      return rows;
+    };
+
+    const nearestSiteLabel = (u: number, v: number) => {
+      const nearest = (sceneBundleRef.current?.siteControlMeshes ?? []).reduce<{
+        label: string;
+        distance: number;
+      } | null>((best, site) => {
+        const distance = Math.hypot(site.u - u, site.v - v);
+        return !best || distance < best.distance ? { label: site.label, distance } : best;
+      }, null);
+      return nearest?.label ?? "SITE";
+    };
+
     const animate = (timestamp = performance.now()) => {
       raf = window.requestAnimationFrame(animate);
       if (contextLost || renderer.getContext().isContextLost()) return;
@@ -1284,6 +1393,11 @@ export default function HoloArena3D({
       }
 
       stageRing.rotation.z = elapsed * 0.14;
+      if (spikeBeacon.visible) {
+        spikeCore.rotation.y = elapsed * 1.8;
+        spikeWire.rotation.y = -elapsed * 1.2;
+        spikePulseRing.scale.setScalar(1 + Math.sin(elapsed * 4.2) * 0.12);
+      }
 
       if (bundle) {
         for (const arc of bundle.arcs) {
@@ -1369,26 +1483,19 @@ export default function HoloArena3D({
           if (!seen.has(k)) node.group.visible = false;
         }
 
-        const beacons = MAP_SITE_BEACONS[live.mapName.toLowerCase()] ?? MAP_SITE_BEACONS.ascent;
-        const siteBeacons = beacons.filter((b) => b.label.includes("SITE"));
-        if (t >= 4.5 && siteBeacons.length > 0 && atkPositions.length > 0) {
-          const avgX = atkPositions.reduce((a, b) => a + b.x, 0) / atkPositions.length;
-          const avgZ = atkPositions.reduce((a, b) => a + b.z, 0) / atkPositions.length;
-          let best = siteBeacons[0];
-          let bestD = Infinity;
-          for (const sb of siteBeacons) {
-            const w = uvToWorld(sb.u, sb.v);
-            const dd = Math.hypot(w.x - avgX, w.z - avgZ);
-            if (dd < bestD) {
-              bestD = dd;
-              best = sb;
-            }
-          }
-          const sw = uvToWorld(best.u, best.v);
-          spikeBeacon.position.set(sw.x, 0.02, sw.z);
+        const siteRows = updateSiteControlMeshes(atkPositions, defPositions);
+        const controlSite = siteRows
+          .filter((site) => site.attackCount > site.defenseCount && site.attackCount > 0)
+          .sort((a, b) => b.attackCount - a.attackCount)[0];
+        if (t >= 4.5 && controlSite) {
+          spikeBeacon.position.set(controlSite.x, 0.02, controlSite.z);
           spikeBeacon.visible = true;
+          spikeCountdownRing.visible = false;
+          setSiteNoticeIfChanged({ label: `${controlSite.label} CONTROL · EST.`, seconds: null, estimated: true });
         } else {
           spikeBeacon.visible = false;
+          spikeCountdownRing.visible = false;
+          setSiteNoticeIfChanged(null);
         }
 
         const fxBucket = Math.floor(elapsed * 12);
@@ -1526,26 +1633,52 @@ export default function HoloArena3D({
           if (!seen.has(k)) node.group.visible = false;
         }
 
-        const beacons = MAP_SITE_BEACONS[live.mapName.toLowerCase()] ?? MAP_SITE_BEACONS.ascent;
-        const siteBeacons = beacons.filter((b) => b.label.includes("SITE"));
-        if (curT >= 18 && siteBeacons.length > 0 && atkPositions.length > 0) {
-          const avgX = atkPositions.reduce((a, b) => a + b.x, 0) / atkPositions.length;
-          const avgZ = atkPositions.reduce((a, b) => a + b.z, 0) / atkPositions.length;
-          let best = siteBeacons[0];
-          let bestD = Infinity;
-          for (const sb of siteBeacons) {
-            const w = uvToWorld(sb.u, sb.v);
-            const dd = Math.hypot(w.x - avgX, w.z - avgZ);
-            if (dd < bestD) {
-              bestD = dd;
-              best = sb;
-            }
-          }
-          const sw = uvToWorld(best.u, best.v);
-          spikeBeacon.position.set(sw.x, 0.02, sw.z);
+        const siteRows = updateSiteControlMeshes(atkPositions, defPositions);
+        const executeSite = curT >= 18
+          ? siteRows
+              .filter((site) => site.attackCount >= 2 && site.attackCount > site.defenseCount)
+              .sort((a, b) => b.attackCount - a.attackCount)[0]
+          : undefined;
+        directorExecuteFocus = executeSite ? { x: executeSite.x, z: executeSite.z } : null;
+        const plantEvent = live.replay.timeline
+          .filter((event): event is SpikePlantReplayEvent =>
+            event.type === "spike_plant" &&
+            typeof event.clock_seconds === "number" &&
+            typeof event.position.u === "number" &&
+            typeof event.position.v === "number" &&
+            event.clock_seconds <= curT && curT - event.clock_seconds <= 45,
+          )
+          .sort((a, b) => b.clock_seconds - a.clock_seconds)[0];
+
+        if (plantEvent) {
+          const remaining = Math.max(0, 45 - (curT - plantEvent.clock_seconds));
+          const plantedAt = uvToWorld(plantEvent.position.u as number, plantEvent.position.v as number);
+          spikeBeacon.position.set(plantedAt.x, 0.02, plantedAt.z);
           spikeBeacon.visible = true;
+          spikeCountdownRing.visible = true;
+          spikeCountdownRing.scale.setScalar(Math.max(0.015, remaining / 45));
+          spikeCountdownRing.rotation.z = elapsed * -0.28;
+          spikeCountdownRing.material.color.setHex(remaining <= 10 ? 0xff4655 : 0xfbbf24);
+          setSiteNoticeIfChanged({
+            label: `${nearestSiteLabel(plantEvent.position.u as number, plantEvent.position.v as number)} SPIKE PLANTED`,
+            seconds: Math.ceil(remaining),
+            estimated: false,
+          });
         } else {
-          spikeBeacon.visible = false;
+          spikeCountdownRing.visible = false;
+          const pressureSite = curT >= 18
+            ? siteRows
+                .filter((site) => site.attackCount > site.defenseCount && site.attackCount > 0)
+                .sort((a, b) => b.attackCount - a.attackCount)[0]
+            : undefined;
+          if (pressureSite) {
+            spikeBeacon.position.set(pressureSite.x, 0.02, pressureSite.z);
+            spikeBeacon.visible = true;
+            setSiteNoticeIfChanged({ label: `${pressureSite.label} ATTACK PRESSURE`, seconds: null, estimated: true });
+          } else {
+            spikeBeacon.visible = false;
+            setSiteNoticeIfChanged(null);
+          }
         }
 
         const fxBucket = Math.floor(elapsed * 12);
@@ -1689,7 +1822,7 @@ export default function HoloArena3D({
         const effectAge = activeKill?.type === "kill" && typeof activeKill.clock_seconds === "number"
           ? curT - activeKill.clock_seconds
           : Infinity;
-        const effectKey = live.autoCam && activeKill?.type === "kill" && effectAge <= 0.65 && sightline?.killer_u != null && sightline.killer_v != null && sightline.victim_u != null && sightline.victim_v != null
+        const effectKey = live.cameraMode === "director" && activeKill?.type === "kill" && effectAge <= 0.65 && sightline?.killer_u != null && sightline.killer_v != null && sightline.victim_u != null && sightline.victim_v != null
           ? activeKillKey
           : "";
         if (activeReplayKillKey !== effectKey) {
@@ -1770,6 +1903,10 @@ export default function HoloArena3D({
         // MODE C: STATIC 3D WAR ROOM (with Live Smoke-Occlusion Physics against Operator Sightlines!)
         clearReplayKillEffects();
         spikeBeacon.visible = false;
+        spikeCountdownRing.visible = false;
+        directorExecuteFocus = null;
+        updateSiteControlMeshes([], []);
+        setSiteNoticeIfChanged(null);
         for (const node of agentMeshes.values()) node.group.visible = false;
         if (liveFxGroup.children.length > 0) liveFxGroup.clear();
         if (throwArcsGroup.children.length > 0) clearThrowArcs();
@@ -1794,8 +1931,8 @@ export default function HoloArena3D({
         }
       }
 
-      // CAMERA ENGINE: EYE-LEVEL AGENT CHASE-CAM (POV) vs ORBIT / AUTO-CAM
-      if (live.camPreset === "pov" && !dragging) {
+      // Camera modes are isolated from the legacy Playbook POV preset.
+      if (!live.replay && live.camPreset === "pov" && !dragging) {
         let povNode = povAgentKeyRef.current ? agentMeshes.get(povAgentKeyRef.current) : undefined;
         if (!povNode || !povNode.group.visible) {
           for (const node of agentMeshes.values()) {
@@ -1846,19 +1983,33 @@ export default function HoloArena3D({
           camera.lookAt(povLookAt);
         }
       } else {
-        let targetTx = focusPinRef.current?.x ?? 0;
-        let targetTz = focusPinRef.current?.z ?? 0;
+        let targetTx = focusPinRef.current?.x ?? orbitTargetRef.current.tx;
+        let targetTz = focusPinRef.current?.z ?? orbitTargetRef.current.tz;
         let targetRadius = orbitTargetRef.current.radius;
         let targetPhi = orbitTargetRef.current.phi;
         let targetTheta = orbitTargetRef.current.theta;
 
-        if (live.replay && live.autoCam && live.activeKillFocus && !dragging) {
-          const focus = uvToWorld(live.activeKillFocus.u, live.activeKillFocus.v);
-          targetTx = focus.x;
-          targetTz = focus.z;
-          targetRadius = live.activeKillFocus.isSniper ? 5.8 : 6.8;
-          targetPhi = 0.62;
-          targetTheta = orbitTargetRef.current.theta + Math.sin(elapsed * 0.8) * 0.24;
+        if (live.replay && live.cameraMode === "tactical") {
+          targetTx = 0;
+          targetTz = 0;
+          targetRadius = 14.2;
+          targetPhi = 0.06;
+          targetTheta = 0;
+        } else if (live.replay && live.cameraMode === "director" && !dragging) {
+          if (live.activeKillFocus) {
+            const focus = uvToWorld(live.activeKillFocus.u, live.activeKillFocus.v);
+            targetTx = focus.x;
+            targetTz = focus.z;
+            targetRadius = live.activeKillFocus.isSniper ? 5.8 : 6.8;
+            targetPhi = 0.62;
+            targetTheta = orbitTargetRef.current.theta + Math.sin(elapsed * 0.8) * 0.24;
+          } else if (directorExecuteFocus) {
+            targetTx = directorExecuteFocus.x;
+            targetTz = directorExecuteFocus.z;
+            targetRadius = 9.2;
+            targetPhi = 0.88;
+            targetTheta = orbitTargetRef.current.theta + Math.sin(elapsed * 0.32) * 0.12;
+          }
         }
 
         camState.tx += (targetTx - camState.tx) * cameraDamping;
@@ -1878,6 +2029,14 @@ export default function HoloArena3D({
         camera.lookAt(camState.tx, 0.2, camState.tz);
       }
 
+      cameraPoseRef.current = {
+        theta: camState.theta,
+        phi: camState.phi,
+        radius: camState.radius,
+        tx: camState.tx,
+        tz: camState.tz,
+      };
+
       renderer.render(scene, camera);
     };
 
@@ -1892,12 +2051,14 @@ export default function HoloArena3D({
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       renderer.domElement.removeEventListener("wheel", onWheel);
+      renderer.domElement.removeEventListener("contextmenu", onContextMenu);
       onCanvasReadyRef.current?.(null);
       liveFxGroup.clear();
       clearThrowArcs();
       disposeGroup(occlusionGroup, false, true);
       disposeGroup(wallsGroup);
       disposeGroup(beaconsGroup);
+      disposeGroup(siteControlGroup);
       disposeGroup(heatGroup);
       disposeGroup(ghostGroup);
       disposeGroup(calloutGroup);
@@ -1917,6 +2078,7 @@ export default function HoloArena3D({
       sharedOccHitGeo.dispose();
       sharedSpikeCoreGeo.dispose();
       sharedSpikeRingGeo.dispose();
+      sharedSpikeCountdownGeo.dispose();
       sharedSmokeCoreMat.dispose();
       sharedSmokeRimMat.dispose();
       sharedFlashNovaMat.dispose();
@@ -1938,6 +2100,7 @@ export default function HoloArena3D({
       sharedSpikeCoreMat.dispose();
       sharedSpikeWireMat.dispose();
       sharedSpikeRingMat.dispose();
+      sharedSpikeCountdownMat.dispose();
       fallbackTex.dispose();
       roughMap.dispose();
       slabMat.dispose();
@@ -1959,13 +2122,33 @@ export default function HoloArena3D({
 
     disposeGroup(bundle.wallsGroup);
     disposeGroup(bundle.beaconsGroup);
+    disposeGroup(bundle.siteControlGroup);
     bundle.beaconMeshes = [];
+    bundle.siteControlMeshes = [];
 
-    const mapKey = (mapInfo?.name ?? "ascent").toLowerCase();
-    const beacons = MAP_SITE_BEACONS[mapKey] ?? MAP_SITE_BEACONS.ascent;
+    const mapKey = (mapInfo?.name ?? "").toLowerCase();
+    const beacons = MAP_SITE_BEACONS[mapKey] ?? [];
     beacons.forEach((b, idx) => {
       const pos = uvToWorld(b.u, b.v);
       const colorNum = new THREE.Color(b.color).getHex();
+
+      if (/\b[ab]\s*-?site\b/i.test(b.label)) {
+        const zone = new THREE.Mesh(
+          new THREE.CircleGeometry(1, 48),
+          new THREE.MeshBasicMaterial({ color: 0x00d8ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),
+        );
+        zone.rotation.x = -Math.PI / 2;
+        zone.position.set(pos.x, 0.026, pos.z);
+        zone.scale.set(1.28, 1.28, 1);
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(1.28, 1.34, 48),
+          new THREE.MeshBasicMaterial({ color: colorNum, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(pos.x, 0.031, pos.z);
+        bundle.siteControlGroup.add(zone, ring);
+        bundle.siteControlMeshes.push({ label: b.label, u: b.u, v: b.v, zone, ring });
+      }
 
       const shaft = new THREE.Mesh(
         new THREE.CylinderGeometry(0.02, 0.04, 1.45, 10, 1, true),
@@ -2278,7 +2461,8 @@ export default function HoloArena3D({
         inset: 0,
         width: "100%",
         height: "100%",
-        cursor: "grab",
+        cursor: replay && cameraMode === "tactical" ? "default" : "grab",
+        touchAction: "none",
       }}
     >
       <div className="holo3d-hud-bar">
@@ -2286,32 +2470,63 @@ export default function HoloArena3D({
           className="holo3d-hud-label"
           title={replay ? "Breadcrumbs interpolate recorded waypoint/event positions; they are not continuous motion or aim telemetry." : undefined}
         >
-          {camPreset === "pov"
+          {camPreset === "pov" && !replay
             ? `CHASE-CAM POV // LOCKED: ${povLabel} \u00b7 CLICK ANY 3D AGENT TO SWITCH`
             : playbookSim
               ? "AEGIS-9 // 3D EXECUTE \u00b7 SMOKE OCCLUSION \u00b7 THROW ARCS"
               : replay
-                ? "AEGIS-9 3D // RECORDED-POSITION TRAILS · INTERPOLATED"
+                ? `AEGIS-9 3D // ${cameraMode.toUpperCase()} · RECORDED-POSITION TRAILS`
               : "AEGIS-9 3D // CLICK ARCS OR AGENTS \u00b7 DRAG ORBIT"}
         </span>
         <div className="holo3d-cam-presets">
-          {(
+          {replay ? (
+            <div aria-label="Replay camera mode" className="holo3d-replay-camera-switcher" role="group">
+              {([
+                ["director", "DIRECTOR"],
+                ["tactical", "TACTICAL"],
+                ["orbit", "ORBIT"],
+              ] as Array<[ReplayCameraMode, string]>).map(([mode, label]) => (
+                <button
+                  aria-pressed={cameraMode === mode}
+                  className={`holo3d-camera-mode${cameraMode === mode ? " active" : ""}`}
+                  key={mode}
+                  onClick={() => onCameraModeChange(mode)}
+                  title={mode === "director" ? "Automated smooth kill-cam framing" : mode === "tactical" ? "Locked high-angle overview; camera gestures disabled" : "Manual orbit, pan and zoom; auto-camera disabled"}
+                  type="button"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            (
             [
               ["iso", "ISO"],
               ["low", "LOW"],
               ["top", "TOP"],
               ["pov", "AGENT POV"],
             ] as Array<[CamPreset, string]>
-          ).map(([id, label]) => (
+            ).map(([id, label]) => (
             <button
               className={`holo3d-cam-btn${camPreset === id ? " active" : ""}`}
               key={id}
-              onClick={() => applyPreset(id)}
+              onClick={() => {
+                setCamPreset(id);
+                focusPinRef.current = null;
+                const presets: Record<CamPreset, { theta: number; phi: number; radius: number }> = {
+                  iso: { theta: -0.36, phi: 0.74, radius: 11.2 },
+                  low: { theta: -0.58, phi: 1.12, radius: 9.2 },
+                  top: { theta: 0, phi: 0.16, radius: 12.2 },
+                  pov: { theta: -0.36, phi: 0.74, radius: 11.2 },
+                };
+                orbitTargetRef.current = { ...presets[id], tx: 0, tz: 0 };
+              }}
               type="button"
             >
               {label}
             </button>
-          ))}
+            ))
+          )}
           <button
             aria-pressed={occlusionOn}
             className={`holo3d-cam-btn${occlusionOn ? " active" : ""}`}
@@ -2340,6 +2555,17 @@ export default function HoloArena3D({
           </button>
         </div>
       </div>
+
+      {replay && siteNotice && (
+        <div className={`holo3d-site-notice${siteNotice.estimated ? " estimated" : " planted"}`} role="status">
+          <span>{siteNotice.label}</span>
+          <strong>
+            {siteNotice.seconds === null
+              ? "ESTIMATED"
+              : `${String(Math.floor(siteNotice.seconds / 60)).padStart(2, "0")}:${String(siteNotice.seconds % 60).padStart(2, "0")}`}
+          </strong>
+        </div>
+      )}
 
       {gpuLost && (
         <div

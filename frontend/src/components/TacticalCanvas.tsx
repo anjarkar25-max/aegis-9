@@ -784,6 +784,7 @@ export default function TacticalCanvas({
   const lastSpokenKillRef = useRef<string>("");
   const [bulletTime, setBulletTime] = useState(true);
   const [autoCam, setAutoCam] = useState(true);
+  const [cameraMode, setCameraMode] = useState<"director" | "tactical" | "orbit">("director");
   const imageRef = useRef<HTMLImageElement | null>(null);
   const heatmapRef = useRef<HTMLCanvasElement | null>(null);
   const abilityImgCacheRef = useRef<Record<string, HTMLImageElement>>({});
@@ -2943,9 +2944,10 @@ export default function TacticalCanvas({
           {view25D && (
           <HoloArena3D
             activeKillFocus={activeKillFocus}
-            autoCam={autoCam}
+            cameraMode={cameraMode}
             mapInfo={mapInfo}
             matchupData={matchupData}
+            onCameraModeChange={setCameraMode}
             onCanvasReady={(c) => { holoCanvasRef.current = c; }}
             operatorData={operatorData}
             playhead={playhead}
@@ -3541,15 +3543,17 @@ export default function TacticalCanvas({
             </button>
             {onClearReplay && (
               <>
-            <button
-              aria-pressed={autoCam}
-              className={`layer-toggle${autoCam ? " selected" : ""}`}
-              onClick={() => { playSfx("tick"); setAutoCam((v) => !v); }}
-              title="Auto-zoom 2D/3D camera onto active kills"
-              type="button"
-            >
-              AUTO-CAM
-            </button>
+            {!view25D && (
+              <button
+                aria-pressed={autoCam}
+                className={`layer-toggle${autoCam ? " selected" : ""}`}
+                onClick={() => { playSfx("tick"); setAutoCam((v) => !v); }}
+                title="Auto-zoom the 2D map camera onto active kills"
+                type="button"
+              >
+                AUTO-CAM
+              </button>
+            )}
             <button
               aria-pressed={bulletTime}
               className={`layer-toggle${bulletTime ? " selected" : ""}`}

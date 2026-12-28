@@ -1270,7 +1270,6 @@ export default function PlaybookStudio({
           {execute3D && (
             <HoloArena3D
               activeKillFocus={null}
-              autoCam={false}
               mapInfo={activeMapInfo}
               matchupData={null}
               operatorData={showDangerZones ? operatorData : null}

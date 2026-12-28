@@ -6821,13 +6821,17 @@ body.aegis-replay-live .war-room.cast-mode .aegis-main-grid {
   max-height: none !important;
 }
 
-/* Hide redundant 3D hint bar during live replays so 5v5 VCT Scoreboard sits cleanly with zero overlap */
+/* Keep compact replay camera controls visible beside the centered VCT scoreboard. */
 body.aegis-replay-live .holo3d-hud-bar {
-  display: none !important;
+  display: flex !important;
+  top: 6px;
+  left: 8px;
+  right: 8px;
+  gap: 5px;
 }
 
 body.aegis-replay-live .vct-replay-hud {
-  top: 8px !important;
+  top: 42px !important;
 }
 
 /* Guarantee the Replay Scrubber sits cleanly visible at the bottom of .tactical-panel inside 100vh */
@@ -9972,6 +9976,109 @@ body.aegis-replay-live [data-aegis-replay-dock="true"],
 
   .champ-dock-search {
     width: 145px;
+  }
+}
+
+.holo3d-replay-camera-switcher {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid rgba(125, 211, 252, 0.26);
+  background: rgba(3, 8, 17, 0.92);
+  pointer-events: auto;
+  backdrop-filter: blur(9px);
+}
+
+.holo3d-camera-mode {
+  min-height: 24px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
+}
+
+.holo3d-camera-mode:hover,
+.holo3d-camera-mode.active {
+  border-color: rgba(0, 216, 255, 0.55);
+  background: linear-gradient(135deg, rgba(0, 216, 255, 0.22), rgba(0, 216, 255, 0.06));
+  color: #e0f7ff;
+}
+
+.holo3d-camera-mode[aria-pressed="true"] {
+  box-shadow: inset 0 -1px 0 #00d8ff, 0 0 10px rgba(0, 216, 255, 0.13);
+}
+
+.holo3d-site-notice {
+  position: absolute;
+  bottom: 44px;
+  left: 12px;
+  z-index: 36;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: min(390px, calc(100vw - 24px));
+  padding: 7px 10px;
+  border: 1px solid rgba(251, 191, 36, 0.36);
+  border-left: 2px solid #fbbf24;
+  background: rgba(5, 9, 18, 0.84);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+}
+
+.holo3d-site-notice.planted {
+  border-color: rgba(251, 191, 36, 0.48);
+  border-left-color: #ff4655;
+  color: #fff1c2;
+}
+
+.holo3d-site-notice.estimated {
+  border-color: rgba(0, 216, 255, 0.32);
+  border-left-color: #00d8ff;
+  color: #bae6fd;
+}
+
+.holo3d-site-notice strong {
+  flex: 0 0 auto;
+  color: #fff;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+body.aegis-replay-live .holo3d-hud-label {
+  max-width: 25vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  body.aegis-replay-live .holo3d-hud-label {
+    display: none;
+  }
+
+  .holo3d-camera-mode {
+    min-height: 22px;
+    padding: 3px 5px;
+    font-size: 7px;
+  }
+
+  .holo3d-site-notice {
+    bottom: 34px;
+    font-size: 7px;
   }
 }
 

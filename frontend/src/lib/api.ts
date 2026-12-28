@@ -482,11 +482,20 @@ export interface RoundOutcomeEvent {
   winner: string | null;
 }
 
+export interface SpikePlantReplayEvent {
+  type: "spike_plant";
+  clock_seconds: number;
+  occurred_at?: string | null;
+  player?: string | null;
+  position: { u: number | null; v: number | null };
+}
+
 export type ReplayEvent =
   | EconomySetupEvent
   | AbilityCastReplayEvent
   | KillReplayEvent
-  | RoundOutcomeEvent;
+  | RoundOutcomeEvent
+  | SpikePlantReplayEvent;
 
 export interface RoundReplay {
   series_id: string;
