@@ -641,7 +641,7 @@ export default function ChampionPlayersStage({
     return (
       <section className="champ-arena-root" style={{ alignItems: "center", justifyContent: "center" }}>
         <div className="eyebrow" style={{ color: "#7ee0ff", fontSize: 12 }}>
-          INITIALIZING VCT CHAMPIONS 3D WALKOUT STAGE...
+          LOADING VCT PLAYER SCOUTING DOSSIER...
         </div>
       </section>
     );

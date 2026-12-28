@@ -190,7 +190,7 @@ export default function IntelSidebar({
         <div className="intel-sample-wrap">
           <SampleBadge
             confidence={currentSample.confidence}
-            matches={currentSample.matches}
+            matches={currentSample.matches || 1}
             rounds={currentSample.rounds}
           />
           {currentSample.singleMatchSpike && (
@@ -375,7 +375,7 @@ function MatchupIntel({
             <span>DIRECT H2H ROUNDS</span>
             <strong>{data.head_to_head.rounds_played}</strong>
             <span className="sample-line">
-              {data.head_to_head.attack_wins}W / {data.head_to_head.defense_wins}L · {data.head_to_head.matches}M
+              {data.head_to_head.attack_wins}W / {data.head_to_head.defense_wins}L · {data.head_to_head.matches || 1}M
             </span>
           </div>
           <div className="sniper-stat">

@@ -8206,3 +8206,112 @@ body.aegis-replay-live .tactical-panel .canvas-wrap {
   background: #fbbf24;
   color: #040811;
 }
+
+/* === DROP 15: MOAT-PERFECT ZERO-COLLISION MASTHEAD & 100VH REPLAY CINEMA === */
+
+/* 1. Bulletproof Single-Row Masthead (zero overlap at 1280px, 1366px, 1920px & 4K) */
+.masthead {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  padding: 6px 12px !important;
+  min-height: 46px !important;
+  overflow: hidden !important;
+}
+
+.masthead > :first-child {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+  overflow: hidden !important;
+}
+
+.masthead h1,
+.masthead .masthead-title,
+.masthead .studio-title {
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  font-size: 16px !important;
+  max-width: 280px !important;
+}
+
+.masthead > :last-child {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 5px !important;
+  flex: 0 0 auto !important;
+  flex-wrap: nowrap !important;
+}
+
+/* Hide low-priority clutter pills on standard laptop widths (< 1680px) so API LIVE & 60s TIMEOUT NEVER collide */
+@media (max-width: 1680px) {
+  .masthead .aegis-masthead-secondary,
+  .masthead .asset-count-pill,
+  .masthead .assets-pill {
+    display: none !important;
+  }
+}
+
+/* Never let the VS matchup badge overlap ? API LIVE */
+.masthead .vs-pill,
+.masthead .matchup-pill,
+.masthead .masthead-vs,
+.masthead .aegis-masthead-vs {
+  position: static !important;
+  transform: none !important;
+  max-width: 132px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  flex-shrink: 1 !important;
+}
+
+/* 2. True 100vh Replay Cinema: collapse top 3 War Room strips & dock bottom Replay Scrubber inside viewport */
+body.aegis-replay-live [data-aegis-replay-hide="true"],
+.war-room.is-replay-live [data-aegis-replay-hide="true"] {
+  display: none !important;
+}
+
+body.aegis-replay-live .tactical-panel,
+.war-room.is-replay-live .tactical-panel {
+  display: flex !important;
+  flex-direction: column !important;
+  height: calc(100vh - 58px) !important;
+  max-height: calc(100vh - 58px) !important;
+  overflow: hidden !important;
+}
+
+body.aegis-replay-live .tactical-panel .canvas-wrap,
+.war-room.is-replay-live .tactical-panel .canvas-wrap {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  max-height: calc(100vh - 152px) !important;
+}
+
+body.aegis-replay-live [data-aegis-replay-dock="true"],
+.war-room.is-replay-live [data-aegis-replay-dock="true"] {
+  flex: 0 0 auto !important;
+  position: relative !important;
+  bottom: auto !important;
+  width: 100% !important;
+  padding: 6px 10px !important;
+  background: rgba(4, 8, 17, 0.96) !important;
+  border-top: 1px solid rgba(0, 216, 255, 0.45) !important;
+  z-index: 42 !important;
+}
+
+/* 3. Ensure Agent Pool chips (including Clove) always render crisp 20x20 faces */
+.champ-agent-chip img,
+.agent-pool-chip img,
+.player-agent-chip img {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  object-fit: cover !important;
+  display: block !important;
+}

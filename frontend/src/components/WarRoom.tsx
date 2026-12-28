@@ -1113,7 +1113,7 @@ useEffect(() => {
           />
 
           {!theaterMode && (
-            <section className="metric-ticker" aria-label="Current sample telemetry ribbon">
+            <section data-aegis-replay-hide="true" className="metric-ticker" aria-label="Current sample telemetry ribbon">
               <div className="ticker-cell accent">
                 <div data-aegis-replay-hide="true" className="ticker-left">
                   <span>OPERATOR SAMPLE</span>
