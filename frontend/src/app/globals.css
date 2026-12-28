@@ -7273,406 +7273,6 @@ body.aegis-replay-live .tactical-panel .canvas-wrap {
   flex-shrink: 1 !important;
 }
 
-/* === DROP 12: AAA WEBGL HERO STAGE 3D (RIOT BROADCAST SHOWCASE) === */
-
-.hero-stage-3d-shell {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  min-height: 440px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  background: radial-gradient(circle at 50% 42%, rgba(0, 216, 255, 0.14), rgba(5, 10, 22, 0.96) 72%);
-  border: 1px solid rgba(56, 189, 248, 0.28);
-}
-
-.hero-stage-3d-shell.inspect-active {
-  cursor: grab;
-  border-color: rgba(0, 216, 255, 0.85);
-  box-shadow: inset 0 0 42px rgba(0, 216, 255, 0.16);
-}
-
-.hero-stage-3d-shell.inspect-active:active {
-  cursor: grabbing;
-}
-
-@keyframes aegisStageQuake {
-  0%, 100% { transform: translate(0, 0); }
-  15% { transform: translate(-5px, 3px); }
-  30% { transform: translate(6px, -4px); }
-  45% { transform: translate(-4px, -3px); }
-  60% { transform: translate(4px, 3px); }
-  75% { transform: translate(-2px, 1px); }
-}
-
-.hero-stage-3d-shell.ult-shake {
-  animation: aegisStageQuake 0.42s ease-out;
-}
-
-.hero-stage-backdrop {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: 1;
-}
-
-.hero-stage-bg-svg {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -52%);
-  height: 112%;
-  width: auto;
-  opacity: 0.16;
-  filter: drop-shadow(0 0 24px var(--stage-accent, #00d8ff));
-  mix-blend-mode: screen;
-}
-
-.hero-stage-giant-word {
-  position: absolute;
-  top: 6%;
-  left: 50%;
-  transform: translateX(-50%);
-  font-family: var(--font-display, ui-sans-serif, system-ui);
-  font-size: clamp(54px, 7.5vw, 112px);
-  font-weight: 900;
-  letter-spacing: 0.14em;
-  color: transparent;
-  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.14);
-  white-space: nowrap;
-  user-select: none;
-}
-
-.hero-stage-pro-ribbon {
-  position: absolute;
-  top: 12px;
-  left: 14px;
-  padding: 4px 10px;
-  background: rgba(5, 10, 22, 0.84);
-  border-left: 3px solid var(--stage-accent, #00d8ff);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  color: #e2e8f0;
-  z-index: 6;
-}
-
-.hero-stage-webgl-mount {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-}
-
-.hero-stage-fallback {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 3;
-}
-
-.hero-stage-fallback img {
-  height: 84%;
-  object-fit: contain;
-}
-
-/* Broadcast ULTIMATE ACTIVATED Kinetic Slash Banner */
-@keyframes aegisSlashIn {
-  0% { transform: translate(-50%, -18px) scale(0.84) skewX(-12deg); opacity: 0; }
-  18% { transform: translate(-50%, 0) scale(1.04) skewX(-6deg); opacity: 1; }
-  85% { transform: translate(-50%, 0) scale(1) skewX(-6deg); opacity: 1; }
-  100% { transform: translate(-50%, -8px) scale(0.96) skewX(-6deg); opacity: 0; }
-}
-
-.hero-ult-slash-banner {
-  position: absolute;
-  top: 18px;
-  left: 50%;
-  z-index: 16;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 8px 28px;
-  background: linear-gradient(90deg, rgba(4, 9, 20, 0.96), rgba(14, 24, 46, 0.94), rgba(4, 9, 20, 0.96));
-  border: 1.5px solid var(--stage-accent, #00d8ff);
-  clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
-  pointer-events: none;
-  animation: aegisSlashIn 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.hero-ult-tag {
-  padding: 1px 8px;
-  font-family: var(--font-mono);
-  font-size: 8px;
-  font-weight: 900;
-  letter-spacing: 0.16em;
-  color: #040811;
-}
-
-.hero-ult-slash-banner strong {
-  font-family: var(--font-mono);
-  font-size: 18px;
-  font-weight: 900;
-  letter-spacing: 0.12em;
-  color: #ffffff;
-  text-shadow: 0 0 14px var(--stage-accent, #00d8ff);
-  white-space: nowrap;
-}
-
-.hero-ult-slash-banner small {
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  letter-spacing: 0.14em;
-  color: #cbd5e1;
-}
-
-/* Interactive 3D INSPECT Anatomical Telemetry Pins */
-.hero-inspect-pins {
-  position: absolute;
-  inset: 0;
-  z-index: 14;
-  pointer-events: none;
-}
-
-.hero-pin {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-width: 175px;
-  padding: 6px 10px;
-  background: rgba(5, 11, 24, 0.9);
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  border-left: 3px solid #00d8ff;
-  backdrop-filter: blur(10px);
-  font-family: var(--font-mono);
-}
-
-.hero-pin .pin-k {
-  font-size: 7.5px;
-  letter-spacing: 0.12em;
-  color: #7ee0ff;
-}
-
-.hero-pin strong {
-  font-size: 11px;
-  color: #ffffff;
-}
-
-.hero-pin small {
-  font-size: 8px;
-  color: #94a3b8;
-  line-height: 1.25;
-}
-
-.pin-weapon-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.pin-weapon-row img {
-  height: 18px;
-  width: auto;
-  object-fit: contain;
-}
-
-.hero-pin.pin-tl { top: 52px; left: 14px; }
-.hero-pin.pin-tr { top: 52px; right: 14px; }
-.hero-pin.pin-bl { bottom: 132px; left: 14px; }
-.hero-pin.pin-br { bottom: 132px; right: 14px; }
-
-.hero-inspect-controls {
-  position: absolute;
-  top: 12px;
-  right: 14px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  pointer-events: auto;
-}
-
-.hero-inspect-hint {
-  padding: 4px 8px;
-  background: rgba(5, 10, 22, 0.85);
-  border: 1px solid rgba(56, 189, 248, 0.32);
-  font-family: var(--font-mono);
-  font-size: 8px;
-  letter-spacing: 0.1em;
-  color: #7ee0ff;
-}
-
-.hero-holo-btn {
-  padding: 4px 10px;
-  border: 1px solid rgba(0, 216, 255, 0.72);
-  background: rgba(0, 216, 255, 0.16);
-  color: #e0f2fe;
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  cursor: pointer;
-}
-
-.hero-holo-btn.active {
-  background: #00d8ff;
-  color: #040811;
-  box-shadow: 0 0 18px rgba(0, 216, 255, 0.75);
-}
-
-/* Sleek Tactical Kit Detail Card */
-.hero-kit-detail-card {
-  position: relative;
-  z-index: 15;
-  margin: 0 12px 8px;
-  padding: 8px 12px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: rgba(5, 11, 24, 0.92);
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  border-top: 2px solid var(--stage-accent, #00d8ff);
-  backdrop-filter: blur(12px);
-}
-
-.hero-kit-detail-icon {
-  width: 34px;
-  height: 34px;
-  object-fit: contain;
-  flex-shrink: 0;
-  filter: drop-shadow(0 0 8px var(--stage-accent, #00d8ff));
-}
-
-.hero-kit-detail-copy {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-family: var(--font-mono);
-}
-
-.hero-kit-detail-head {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 2px;
-}
-
-.hero-kit-key {
-  padding: 1px 6px;
-  font-size: 9px;
-  font-weight: 900;
-  color: #040811;
-}
-
-.hero-kit-detail-head strong {
-  font-size: 11px;
-  color: #ffffff;
-  letter-spacing: 0.08em;
-}
-
-.hero-kit-charges {
-  display: inline-flex;
-  gap: 3px;
-  margin-left: 4px;
-}
-
-.hero-kit-charges i {
-  display: inline-block;
-  width: 8px;
-  height: 4px;
-}
-
-.hero-kit-detail-copy p {
-  margin: 0 0 2px;
-  font-size: 9.5px;
-  color: #cbd5e1;
-  line-height: 1.3;
-}
-
-.hero-kit-detail-copy small {
-  font-size: 8.5px;
-  font-weight: 700;
-}
-
-.hero-kit-close {
-  border: none;
-  background: transparent;
-  color: #94a3b8;
-  cursor: pointer;
-  font-size: 12px;
-  padding: 4px;
-}
-
-/* Authentic 28-Agent Bottom Riot Dock */
-.hero-stage-dock {
-  position: relative;
-  z-index: 15;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  padding: 8px 12px 10px;
-  background: linear-gradient(180deg, rgba(4, 8, 17, 0), rgba(4, 8, 17, 0.94) 38%);
-}
-
-.hero-dock-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 7px 6px;
-  background: rgba(8, 16, 32, 0.88);
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  color: #e2e8f0;
-  font-family: var(--font-mono);
-  cursor: pointer;
-  transition: transform 130ms ease, border-color 130ms ease, background 130ms ease;
-}
-
-.hero-dock-btn:hover {
-  transform: translateY(-2px);
-  border-color: var(--stage-accent, #00d8ff);
-  background: rgba(14, 28, 52, 0.95);
-}
-
-.hero-dock-btn.is-ult {
-  border-color: rgba(251, 191, 36, 0.45);
-}
-
-.hero-dock-btn.is-3d.active {
-  background: rgba(0, 216, 255, 0.24);
-  border-color: #00d8ff;
-  color: #ffffff;
-  box-shadow: 0 0 18px rgba(0, 216, 255, 0.55);
-}
-
-.hero-dock-key {
-  font-size: 9px;
-  font-weight: 900;
-  letter-spacing: 0.12em;
-}
-
-.hero-dock-icon {
-  width: 22px;
-  height: 22px;
-  object-fit: contain;
-}
-
-.hero-dock-name {
-  font-size: 8.5px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-
 /* === DROP 13: CATEGORY-1 OPERATOR PROFILER PRO & 3-PHASE UTILITY MATRIX === */
 
 .op-profiler-pro-card {
@@ -7959,4 +7559,363 @@ body.aegis-replay-live .tactical-panel .canvas-wrap {
 .util-exploit-btn:hover {
   background: #10b981;
   color: #040811;
+}
+
+/* === DROP 13B: RAZOR-SHARP HD BROADCAST PORTRAIT STAGE & MASTHEAD POLISH === */
+
+.broadcast-hero-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 455px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: radial-gradient(ellipse at 50% 42%, rgba(0, 216, 255, 0.11), #050a16 74%);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+}
+
+.broadcast-hero-stage.is-grid::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.bhs-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bhs-spotlight {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--stage-accent, #00d8ff) 20%, transparent), transparent 64%);
+}
+
+.bhs-emblem {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -52%);
+  height: 98%;
+  width: auto;
+  opacity: 0.13;
+  filter: grayscale(0.25);
+  mix-blend-mode: screen;
+}
+
+.bhs-horizon-line {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 74px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--stage-accent, #00d8ff) 60%, transparent), transparent);
+}
+
+@keyframes bhsAuraPulse {
+  0% { transform: translate(-50%, -50%) scale(0.75); opacity: 0.55; }
+  100% { transform: translate(-50%, -50%) scale(1.25); opacity: 0; }
+}
+
+.bhs-ability-aura {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  border: 2px solid var(--stage-accent, #00d8ff);
+  box-shadow: 0 0 42px color-mix(in srgb, var(--stage-accent, #00d8ff) 50%, transparent);
+  animation: bhsAuraPulse 0.75s ease-out forwards;
+}
+
+.bhs-top-bar {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px 0;
+}
+
+.bhs-identity-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: rgba(5, 10, 22, 0.84);
+  border-left: 2.5px solid var(--stage-accent, #00d8ff);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.09em;
+}
+
+.bhs-team { color: #94a3b8; font-weight: 700; }
+.bhs-sep { color: rgba(148, 163, 184, 0.45); }
+.bhs-player { color: #ffffff; font-weight: 900; }
+.bhs-role { font-weight: 800; font-size: 8.5px; }
+
+.bhs-top-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bhs-mini-btn {
+  padding: 4px 8px;
+  background: rgba(6, 12, 26, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.bhs-mini-btn:hover,
+.bhs-mini-btn.active {
+  border-color: var(--stage-accent, #00d8ff);
+  background: rgba(0, 216, 255, 0.18);
+  color: #ffffff;
+}
+
+.bhs-callout-strip {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 11;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  background: rgba(5, 10, 22, 0.92);
+  border: 1px solid color-mix(in srgb, var(--stage-accent, #00d8ff) 60%, transparent);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.bhs-callout-badge {
+  padding: 1px 6px;
+  color: #040811;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.bhs-callout-strip strong {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+}
+
+@keyframes bhsCrispFade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.bhs-portrait-frame {
+  position: relative;
+  z-index: 4;
+  flex: 1 1 auto;
+  min-height: 290px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  padding: 6px 14px 0;
+}
+
+.bhs-portrait-img {
+  max-height: 100%;
+  max-width: 96%;
+  height: 365px;
+  width: auto;
+  object-fit: contain;
+  object-position: bottom center;
+  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 18px color-mix(in srgb, var(--stage-accent, #00d8ff) 24%, transparent));
+  animation: bhsCrispFade 180ms ease-out;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Tactical Inspect Overlay Cards */
+.bhs-dossier-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+}
+
+.bhs-stat-card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 174px;
+  padding: 6px 10px;
+  background: rgba(5, 11, 24, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-left: 3px solid #00d8ff;
+  backdrop-filter: blur(10px);
+  font-family: var(--font-mono);
+}
+
+.bhs-stat-card span { font-size: 7.5px; letter-spacing: 0.12em; color: #7ee0ff; }
+.bhs-stat-card strong { font-size: 11px; color: #ffffff; }
+.bhs-stat-card small { font-size: 8px; color: #94a3b8; line-height: 1.25; }
+
+.bhs-stat-card.pos-tl { top: 54px; left: 12px; }
+.bhs-stat-card.pos-tr { top: 54px; right: 12px; }
+.bhs-stat-card.pos-bl { bottom: 92px; left: 12px; }
+.bhs-stat-card.pos-br { bottom: 92px; right: 12px; }
+
+.bhs-weapon-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bhs-weapon-row img {
+  height: 18px;
+  width: auto;
+  object-fit: contain;
+}
+
+/* Sleek Kit Detail Card */
+.bhs-kit-card {
+  position: relative;
+  z-index: 12;
+  margin: 0 12px 6px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(5, 11, 24, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-top: 2px solid var(--stage-accent, #00d8ff);
+  backdrop-filter: blur(10px);
+}
+
+.bhs-kit-icon {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.bhs-kit-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+
+.bhs-kit-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.bhs-kit-key {
+  padding: 1px 5px;
+  font-size: 8.5px;
+  font-weight: 900;
+  color: #040811;
+}
+
+.bhs-kit-head strong { font-size: 10.5px; color: #ffffff; letter-spacing: 0.08em; }
+.bhs-kit-pips { display: inline-flex; gap: 3px; margin-left: 3px; }
+.bhs-kit-pips i { display: inline-block; width: 7px; height: 4px; }
+.bhs-kit-copy p { margin: 0 0 2px; font-size: 9px; color: #cbd5e1; line-height: 1.3; }
+.bhs-kit-copy small { font-size: 8px; font-weight: 700; }
+
+.bhs-kit-close {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 4px;
+}
+
+/* Crisp Bottom Riot Kit Dock */
+.bhs-dock {
+  position: relative;
+  z-index: 12;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 12px 10px;
+  background: linear-gradient(180deg, rgba(4, 8, 17, 0.2), rgba(4, 8, 17, 0.96) 45%);
+  border-top: 1px solid rgba(56, 189, 248, 0.14);
+}
+
+.bhs-dock-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 6px;
+  background: rgba(8, 16, 32, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  cursor: pointer;
+  transition: border-color 130ms ease, background 130ms ease;
+}
+
+.bhs-dock-btn:hover,
+.bhs-dock-btn.active {
+  background: rgba(14, 28, 52, 0.96);
+  border-color: var(--stage-accent, #00d8ff);
+  color: #ffffff;
+}
+
+.bhs-dock-btn.is-ult { border-color: rgba(251, 191, 36, 0.42); }
+.bhs-dock-btn.is-inspect.active {
+  background: rgba(0, 216, 255, 0.2);
+  border-color: #00d8ff;
+}
+
+.bhs-dock-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bhs-dock-key { font-size: 9px; font-weight: 900; letter-spacing: 0.1em; }
+.bhs-dock-icon { width: 18px; height: 18px; object-fit: contain; }
+.bhs-dock-name {
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Guarantee zero Masthead VS badge overlap over ? API LIVE */
+.masthead .vs-pill,
+.masthead .aegis-masthead-vs {
+  max-width: 120px !important;
+  flex-shrink: 1 !important;
+  margin-right: 4px !important;
 }
