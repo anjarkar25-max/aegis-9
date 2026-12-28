@@ -25,9 +25,10 @@ export default function OperatorProfilerCard({
     const zones = operatorData?.danger_zones ?? [];
     const mapLow = (mapName || "").toLowerCase();
 
-    const mapVectors = mapLow && mapLow !== "all"
-      ? vectors.filter((v) => (v.map_name || "").toLowerCase() === mapLow)
-      : vectors;
+    const mapVectors =
+      mapLow && mapLow !== "all"
+        ? vectors.filter((v) => (v.map_name || "").toLowerCase() === mapLow)
+        : vectors;
     const pool = mapVectors.length > 0 ? mapVectors : vectors;
 
     const sniperVecs = pool.filter(
@@ -35,8 +36,7 @@ export default function OperatorProfilerCard({
     );
     const activePool = sniperVecs.length > 0 ? sniperVecs : pool;
 
-    // Identify primary enemy Operator carrier from indexed GRID vectors
-    const carrierCounts = new Map<string, { name: string; count: number; weapon: string; team: string }>();
+    const carrierCounts = new Map<string, { name: string; count: number; weapon: string }>();
     for (const v of activePool) {
       const k = (v.killer || "PRIMARY OP").trim();
       const prev = carrierCounts.get(k);
@@ -47,31 +47,27 @@ export default function OperatorProfilerCard({
           name: k,
           count: 1,
           weapon: v.weapon_name || "Operator",
-          team: v.killer_team || teamName,
         });
       }
     }
     const ranked = Array.from(carrierCounts.values()).sort((a, b) => b.count - a.count);
-    const topCarrier = ranked[0] ?? { name: "PRIMARY SNIPER", count: 0, weapon: "Operator", team: teamName };
+    const topCarrier = ranked[0] ?? { name: "PRIMARY SNIPER", count: 0, weapon: "Operator" };
 
-    // Calculate #1 lethal sightline intercept coordinate for 1-click Anti-Op 3D Smoke
     const topVec = activePool[0] ?? null;
-    const mapZones = mapLow && mapLow !== "all"
-      ? zones.filter((z) => (z.map_name || "").toLowerCase() === mapLow)
-      : zones;
+    const mapZones =
+      mapLow && mapLow !== "all"
+        ? zones.filter((z) => (z.map_name || "").toLowerCase() === mapLow)
+        : zones;
     const hotZone = mapZones[0] ?? zones[0] ?? null;
 
     let smokeU = 0.5;
     let smokeV = 0.42;
-    let angleLabel = "PRIMARY LONG LANE";
     if (topVec) {
       smokeU = Number(((topVec.killer_u + topVec.victim_u) / 2).toFixed(3));
       smokeV = Number(((topVec.killer_v + topVec.victim_v) / 2).toFixed(3));
-      angleLabel = `R${topVec.round_number} // ${(topVec.weapon_name || "OPERATOR").toUpperCase()} LANE`;
     } else if (hotZone) {
       smokeU = Number(hotZone.center.u.toFixed(3));
       smokeV = Number(hotZone.center.v.toFixed(3));
-      angleLabel = `HOTSPOT #1 (${hotZone.sample_count} KILLS)`;
     }
 
     const totalMapKills = Math.max(1, pool.length);
@@ -81,15 +77,13 @@ export default function OperatorProfilerCard({
     return {
       topCarrier,
       sniperKills: sniperVecs.length,
-      zoneCount: mapZones.length || zones.length,
       sniperSharePct,
       threatTier,
       smokeU,
       smokeV,
-      angleLabel,
       runnersUp: ranked.slice(1, 3),
     };
-  }, [operatorData, mapName, teamName]);
+  }, [operatorData, mapName]);
 
   function handleDropAntiOpSmoke() {
     playSfx("radar");
@@ -101,6 +95,7 @@ export default function OperatorProfilerCard({
           v: intel.smokeV,
           carrier: intel.topCarrier.name,
           mapName,
+          teamName,
         },
       }),
     );
@@ -108,57 +103,42 @@ export default function OperatorProfilerCard({
   }
 
   return (
-    <section aria-label="Category-1 Operator Threat Profiler" className="op-profiler-pro-card">
-      <div className="op-pro-head">
-        <div className="op-pro-title-wrap">
-          <span className="op-pro-kicker">OP PROFILER // GRID TELEMETRY</span>
+    <section aria-label="Category-1 Operator Threat Profiler" className="op-profiler-pro-card is-compact">
+      {/* Row 1: Identity + Inline Weapon Silhouette + Severity Pill */}
+      <div className="op-compact-top">
+        <div className="op-compact-id">
+          <span className="op-pro-kicker">OP PROFILER</span>
           <strong>{intel.topCarrier.name.toUpperCase()}</strong>
         </div>
+        <img alt="Operator Rifle" className="op-compact-gun" referrerPolicy="no-referrer" src={OP_WEAPON_ICON} />
         <span className={`op-pro-tier tier-${intel.threatTier.toLowerCase()}`}>
-          {intel.threatTier} THREAT
+          {intel.threatTier}
         </span>
       </div>
 
-      <div className="op-pro-weapon-strip">
-        <img alt="Operator Sniper Rifle" referrerPolicy="no-referrer" src={OP_WEAPON_ICON} />
-        <div className="op-pro-econ-meta">
-          <strong>BUY-ROUND ALERT: R3+ (&ge;4,700 CR)</strong>
-          <span>{intel.angleLabel} &middot; {intel.zoneCount} DANGER ZONES</span>
-        </div>
-      </div>
-
-      <div className="op-pro-metrics">
-        <div className="op-pro-stat">
-          <span>SNIPER PICKS</span>
-          <strong>{intel.sniperKills}</strong>
-        </div>
-        <div className="op-pro-stat">
-          <span>OP SHARE</span>
-          <strong>{intel.sniperSharePct}%</strong>
-        </div>
-        <div className="op-pro-stat">
-          <span>INTERCEPT</span>
-          <strong>
-            {Math.round(intel.smokeU * 100)},{Math.round(intel.smokeV * 100)}
-          </strong>
-        </div>
+      {/* Row 2: Single-Line Telemetry Strip */}
+      <div className="op-compact-strip">
+        <span><b>{intel.sniperKills}</b> PICKS</span>
+        <span><b>{intel.sniperSharePct}%</b> SHARE</span>
+        <span>BUY <b>R3+</b></span>
+        <span>XY <b>{Math.round(intel.smokeU * 100)},{Math.round(intel.smokeV * 100)}</b></span>
       </div>
 
       {intel.runnersUp.length > 0 && (
-        <div className="op-pro-secondary">
-          SECONDARY OP THREATS:{" "}
-          {intel.runnersUp.map((r) => `${r.name.toUpperCase()} (${r.count})`).join(" · ")}
+        <div className="op-compact-sec">
+          ALT OPS: {intel.runnersUp.map((r) => `${r.name.toUpperCase()} (${r.count})`).join(" · ")}
         </div>
       )}
 
+      {/* Row 3: Dual 3D Action Triggers */}
       <div className="op-pro-actions">
         <button
           className={`op-pro-smoke-btn${smokeDeployed ? " deployed" : ""}`}
           onClick={handleDropAntiOpSmoke}
-          title="Deploy a live 3D smoke dome directly onto this Operator's #1 sightline to slice the crimson laser raycaster to safe emerald green"
+          title="Drop a volumetric 3D smoke on this Operator's #1 lane to cut crimson LOS to emerald green"
           type="button"
         >
-          {smokeDeployed ? "\u2713 ANTI-OP SMOKE ACTIVE (LOS CUT)" : "\ud83e\uddea DROP ANTI-OP SMOKE IN 3D"}
+          {smokeDeployed ? "\u2713 ANTI-OP SMOKE ACTIVE" : "\ud83e\uddea DROP ANTI-OP SMOKE (3D)"}
         </button>
         <button
           className="op-pro-counter-btn"
