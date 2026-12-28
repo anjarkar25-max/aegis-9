@@ -1,6 +1,6 @@
 "use client";
 import HeroStage3D from "@/components/HeroStage3D";
-import { resolveAgentCatalog } from "@/lib/valorantCatalog";
+import { resolveAgentCatalog, resolveAgentRole } from "@/lib/valorantCatalog";
 /* eslint-disable @next/next/no-img-element */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -234,6 +234,20 @@ function getTacticalReelSubtitle(highlight: ChampionHighlight): string {
   if (tag === "UTIL EXECUTE") return `UTILITY-LED ${highlight.killsInRound}K · ${weapon.toUpperCase()}`;
   if (tag === "CLUTCH") return `CLUTCH IMPACT · ${highlight.killsInRound}K · ${weapon.toUpperCase()}`;
   return `${highlight.killsInRound}K MULTI-KILL IMPACT · ${weapon.toUpperCase()}`;
+}
+
+function deriveBehaviorTags(player: ChampionPlayer, role: string | null): string[] {
+  const tags: string[] = [];
+  if (player.sniperKills >= 10) tags.push("HIGH-OP THREAT");
+  if (player.openingKills >= 40) tags.push("ENTRY SPEARHEAD");
+  if (role?.toLowerCase() === "duelist" && player.kills >= 50 && player.kd >= 1.05) {
+    tags.push("HIGH-IMPACT DUELIST");
+  }
+  if (tags.length < 3 && player.sniperKills > 0) tags.push("SNIPER PICKS");
+  if (tags.length < 3 && player.openingKills > 0) tags.push("OPENING CONTACT");
+  if (tags.length < 3 && player.utilityCastsPerRound > 0) tags.push("UTILITY ACTIVE");
+  if (tags.length < 2 && player.kills > 0) tags.push("KILL CONTRIBUTOR");
+  return tags.slice(0, 3);
 }
 
 function getAgentKitTheme(agentName: string): AgentKitTheme {
@@ -820,14 +834,24 @@ export default function ChampionPlayersStage({
     resolveGuaranteedFullPortrait(primaryAgentAsset, activeAgentName);
   const challengerPortrait =
     challenger ? resolveGuaranteedFullPortrait(challengerAgentAsset, challenger.primaryAgent) : "";
+  const primaryRole = resolveAgentRole(primary.primaryAgent)
+    ?? (riotAssets ? findAgentAsset(riotAssets, primary.primaryAgent)?.role : null)
+    ?? primary.dnaProfile.role
+    ?? null;
+  const activeAgentRole = resolveAgentRole(activeAgentName)
+    ?? (riotAssets ? findAgentAsset(riotAssets, activeAgentName)?.role : null)
+    ?? null;
   const currentStatsAgent = selectedStatsAgent?.player === primary.player ? selectedStatsAgent.agent : null;
   const selectedAgentStat = currentStatsAgent
     ? primary.agentStats.find((item) => item.agent.toLowerCase() === currentStatsAgent.toLowerCase()) ?? null
     : null;
+  const dnaTags = primary.dnaProfile.tags.length > 0
+    ? primary.dnaProfile.tags.slice(0, 3)
+    : deriveBehaviorTags(primary, primaryRole);
   const dnaComfortMap = primary.dnaProfile.comfort_map || selectedAgentStat?.top_map || primary.highlights.find((highlight) => highlight.mapName !== "Unknown")?.mapName || null;
   const dnaDeadliestZone = primary.dnaProfile.deadliest_zone || (dnaComfortMap ? `${dnaComfortMap} · A Main` : "A Main · SUGGESTED");
   const dnaZoneSuggested = !primary.dnaProfile.deadliest_zone || primary.dnaProfile.deadliest_zone_status?.toLowerCase().includes("suggested") === true;
-  const dnaRole = primaryAgentAsset?.role || primary.dnaProfile.role || "Role unknown";
+  const dnaRole = primaryRole;
   const selectedAgentMissing = Boolean(currentStatsAgent && !selectedAgentStat);
   const statValues = {
     kd: selectedAgentStat?.kd ?? kpiAnim.kd,
@@ -910,7 +934,7 @@ export default function ChampionPlayersStage({
             <aside className="champ-wing-left">
               <div className="champ-badges-row">
                 <span className="champ-team-chip">{primary.team.toUpperCase()}</span>
-                <span className="champ-role-chip">{primary.dnaProfile.role?.toUpperCase() || primaryAgentAsset?.role?.toUpperCase() || kitTheme.role}</span>
+                {activeAgentRole && <span className="champ-role-chip">{activeAgentRole.toUpperCase()}</span>}
                 {primary.dnaProfile.is_op_threat && <span className="champ-threat-chip">OP THREAT</span>}
                 {tier && (
                   <span className="champ-tier-chip" style={{ borderColor: tier.color, color: tier.color }}>
@@ -985,12 +1009,10 @@ export default function ChampionPlayersStage({
               <section className="champ-dna-card" aria-label="Player DNA exploit profile">
                 <div className="champ-dna-head">
                   <span className="champ-mini-label">PLAYER DNA // EXPLOIT</span>
-                  <span className="champ-dna-role">{dnaRole.toUpperCase()}</span>
+                  {dnaRole && <span className="champ-dna-role">{dnaRole.toUpperCase()}</span>}
                 </div>
                 <div className="champ-dna-tags">
-                  {primary.dnaProfile.tags.length > 0
-                    ? primary.dnaProfile.tags.slice(0, 3).map((tag) => <span key={tag}>{tag}</span>)
-                    : <span>NO VERIFIED BEHAVIOR TAGS</span>}
+                  {dnaTags.map((tag) => <span key={tag}>{tag}</span>)}
                 </div>
                 <div className="champ-dna-maps">
                   <span>COMFORT <b>{dnaComfortMap?.toUpperCase() || "MAP UNINDEXED"}</b></span>
@@ -1018,11 +1040,11 @@ export default function ChampionPlayersStage({
                   <strong>{selectedAgentMissing ? "—" : statValues.kills}</strong>
                 </div>
                 <div className="champ-kpi-tile">
-                  <span>OPENING KILLS</span>
+                  <span>OPENING</span>
                   <strong style={{ color: "#fbbf24" }}>{selectedAgentMissing ? "—" : statValues.openingKills}</strong>
                 </div>
                 <div className="champ-kpi-tile">
-                  <span>SNIPER PICKS</span>
+                  <span>SNIPER</span>
                   <strong style={{ color: "#ff707d" }}>{selectedAgentMissing ? "—" : statValues.sniperKills}</strong>
                 </div>
                 <div className="champ-kpi-tile">
@@ -1152,7 +1174,7 @@ export default function ChampionPlayersStage({
                           <div className="champ-reel-bottom">
                             <div>
                               <strong>{hl.mapName.toUpperCase()} &middot; {hl.roundNumber > 0 ? `R${hl.roundNumber}` : "ROUND UNKNOWN"}</strong>
-                              <span>{hl.tacticalSubtitle || getTacticalReelSubtitle(hl)} · {hl.clockStr || "CLOCK UNRECORDED"}</span>
+                              <span>{hl.tacticalSubtitle || getTacticalReelSubtitle(hl)}{hl.clockStr ? ` · ${hl.clockStr}` : ""}</span>
                               {hl.highlightNote && <small>{hl.highlightNote}</small>}
                             </div>
                             <span className="champ-reel-play">&#9654; 3D REPLAY</span>
@@ -1352,6 +1374,7 @@ export default function ChampionPlayersStage({
         <div className="champ-dock-strip">
           {filteredRoster.map((p) => {
             const ag = riotAssets ? findAgentAsset(riotAssets, p.primaryAgent) : null;
+            const role = resolveAgentRole(p.primaryAgent) ?? ag?.role ?? null;
             const isSel = primary.player === p.player;
             const isChall = challenger?.player === p.player;
             return (
@@ -1375,11 +1398,13 @@ export default function ChampionPlayersStage({
                 </div>
                 <div className="champ-tile-meta">
                   <strong>{p.player.toUpperCase()}</strong>
-                  <span>{p.team} &middot; {p.kd.toFixed(2)}</span>
-                  <span className="champ-tile-pills">
-                    <i>{p.dnaProfile.role?.toUpperCase() || "ROLE N/A"}</i>
-                    {p.dnaProfile.is_op_threat && <b>OP THREAT</b>}
-                  </span>
+                  <div className="champ-tile-detail">
+                    <span>{p.team} &middot; {p.kd.toFixed(2)} K/D</span>
+                    <span className="champ-tile-pills">
+                      {role && <i>{role.toUpperCase()}</i>}
+                      {p.dnaProfile.is_op_threat && <b>OP THREAT</b>}
+                    </span>
+                  </div>
                 </div>
                 {!isSel && (
                   <button

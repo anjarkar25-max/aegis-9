@@ -20,7 +20,7 @@ import {
   type UtilityPoint,
   type UtilityProfile,
 } from "@/lib/api";
-import { findAbilityAsset, findAgentAsset, findWeaponAsset } from "@/lib/assets";
+import { findAbilityAsset, findAgentAsset } from "@/lib/assets";
 import { playSfx } from "@/lib/sfx";
 import KillBannerOverlay from "@/components/KillBannerOverlay";
 import VctReplayHud from "@/components/VctReplayHud";
@@ -741,7 +741,9 @@ function eventClock(event: ReplayEvent) {
 }
 
 function getVisibleEvents(replay: RoundReplay, playhead: number) {
-  return replay.timeline.filter((event) => eventClock(event) <= playhead);
+  return replay.timeline.filter((event) =>
+    typeof event.clock_seconds === "number" && Number.isFinite(event.clock_seconds) && event.clock_seconds <= playhead,
+  );
 }
 
 export default function TacticalCanvas({
@@ -800,6 +802,8 @@ export default function TacticalCanvas({
     baseRz: -6,
   });
   const lastKillSfxRef = useRef(0);
+  const bulletTimeUntilRef = useRef(0);
+  const lastBulletTimeKillRef = useRef("");
   const evidenceCallbackRef = useRef(onEvidenceSelect);
   const playheadRef = useRef(0);
 
@@ -906,7 +910,8 @@ export default function TacticalCanvas({
     };
 
     for (const ev of replay.timeline) {
-      const t = eventClock(ev);
+      if (typeof ev.clock_seconds !== "number" || !Number.isFinite(ev.clock_seconds)) continue;
+      const t = ev.clock_seconds;
       if (ev.type === "ability_cast" && ev.position.u != null && ev.position.v != null) {
         const p = ensurePlayer(ev.player, ev.team ?? "", ev.agent);
         p.waypoints.push({ t, u: ev.position.u, v: ev.position.v });
@@ -1058,6 +1063,8 @@ export default function TacticalCanvas({
   useEffect(() => {
     playheadRef.current = autoCue;
     lastKillSfxRef.current = 0;
+    bulletTimeUntilRef.current = 0;
+    lastBulletTimeKillRef.current = "";
   }, [replayKey, autoCue]);
 
   const maxTime = replay
@@ -1072,13 +1079,30 @@ export default function TacticalCanvas({
     let lastDisplayUpdate = 0;
     const advance = (timestamp: number) => {
       if (previousFrame === 0) previousFrame = timestamp;
-      const elapsed = ((timestamp - previousFrame) / 1000) * speed;
+      const realElapsed = (timestamp - previousFrame) / 1000;
       previousFrame = timestamp;
-      const next = Math.min(maxTime, playheadRef.current + elapsed);
+      const current = playheadRef.current;
+      const fullSpeedNext = current + realElapsed * speed;
+      if (bulletTime && autoCam) {
+        const crossedKill = replay.timeline.find((event) =>
+          event.type === "kill" && typeof event.clock_seconds === "number" && event.clock_seconds > current && event.clock_seconds <= fullSpeedNext,
+        );
+        if (crossedKill?.type === "kill") {
+          const killKey = `${replay.series_id}:${replay.round_number}:${crossedKill.kill_index ?? crossedKill.clock_seconds}:${crossedKill.killer}:${crossedKill.victim}`;
+          if (lastBulletTimeKillRef.current !== killKey) {
+            lastBulletTimeKillRef.current = killKey;
+            bulletTimeUntilRef.current = timestamp + 650;
+          }
+        }
+      }
+      const effectiveSpeed = bulletTime && autoCam && timestamp < bulletTimeUntilRef.current ? speed * 0.35 : speed;
+      const next = Math.min(maxTime, current + realElapsed * effectiveSpeed);
       playheadRef.current = next;
 
       // Subtle First Blood / elimination chime as new kills cross the playhead
-      const killCount = replay.timeline.filter((e) => e.type === "kill" && eventClock(e) <= next).length;
+      const killCount = replay.timeline.filter((e) =>
+        e.type === "kill" && typeof e.clock_seconds === "number" && e.clock_seconds <= next,
+      ).length;
       if (killCount > lastKillSfxRef.current) {
         lastKillSfxRef.current = killCount;
         playSfx("kill");
@@ -1093,7 +1117,7 @@ export default function TacticalCanvas({
     };
     frameId = window.requestAnimationFrame(advance);
     return () => window.cancelAnimationFrame(frameId);
-  }, [playing, replay, replayKey, maxTime, speed]);
+  }, [playing, replay, replayKey, maxTime, speed, autoCam, bulletTime]);
 
   // Live Smoke-Blocks-Operator occlusion summary
   const mapSniperVectors = useMemo(() => {
@@ -1923,7 +1947,8 @@ export default function TacticalCanvas({
       if (state.replay) {
         const curT = playheadRef.current;
         for (const ev of state.replay.timeline) {
-          const evT = eventClock(ev);
+          if (typeof ev.clock_seconds !== "number" || !Number.isFinite(ev.clock_seconds)) continue;
+          const evT = ev.clock_seconds;
           const age = curT - evT;
           if (age < 0 || age > 2.0) continue;
 
@@ -2335,6 +2360,8 @@ export default function TacticalCanvas({
 
   function changePlayhead(value: number) {
     playheadRef.current = value;
+    bulletTimeUntilRef.current = 0;
+    lastBulletTimeKillRef.current = "";
     setPlayback({ key: replayKey, seconds: value, playing: false });
   }
 
@@ -2365,12 +2392,6 @@ export default function TacticalCanvas({
   const replayOutcome = replay?.timeline.find(
     (event) => event.type === "round_outcome" && eventClock(event) <= playhead,
   );
-  const recentFeedEvents = replay
-    ? getVisibleEvents(replay, playhead)
-        .filter((event) => event.type === "kill" || event.type === "ability_cast")
-        .slice(-5)
-        .reverse()
-    : [];
   const visibleReplayEvents = replay ? getVisibleEvents(replay, playhead) : [];
   const atkTeamName = replaySetup?.type === "economy_setup" ? (replaySetup.attacking_team ?? "ATK") : "ATK";
   const defTeamName = replaySetup?.type === "economy_setup" ? (replaySetup.defending_team ?? "DEF") : "DEF";
@@ -2466,14 +2487,14 @@ export default function TacticalCanvas({
   const deadPlayers = new Set(
     visibleReplayEvents.filter((e) => e.type === "kill").map((e) => e.victim.toLowerCase()),
   );
-  const firstBloodEvent = replay?.timeline.find((e) => e.type === "kill");
+  const firstBloodEvent = replay?.timeline.find((e) => e.type === "kill" && typeof e.clock_seconds === "number");
   const firstBloodClock = firstBloodEvent ? eventClock(firstBloodEvent) : 0;
 
   const winProbTrack = useMemo(() => {
     if (!replay) return { points: "", atkPct: 50, killMarkers: [] as Array<{ t: number; pct: number; isFb: boolean; killer: string }> };
     const setup = replay.timeline.find((e) => e.type === "economy_setup");
     const atkTeam = (setup?.type === "economy_setup" ? setup.attacking_team ?? "" : "").toLowerCase();
-    const dur = Math.max(1, ...replay.timeline.map((e) => eventClock(e)));
+    const dur = Math.max(1, ...replay.timeline.map((e) => typeof e.clock_seconds === "number" ? e.clock_seconds : 0));
 
     let atkAlive = 5;
     let defAlive = 5;
@@ -2481,8 +2502,8 @@ export default function TacticalCanvas({
     const killMarkers: Array<{ t: number; pct: number; isFb: boolean; killer: string }> = [];
 
     for (const ev of replay.timeline) {
-      if (ev.type !== "kill") continue;
-      const t = eventClock(ev);
+      if (ev.type !== "kill" || typeof ev.clock_seconds !== "number") continue;
+      const t = ev.clock_seconds;
       const vicLow = (ev.victim_team ?? "").toLowerCase();
       if (atkTeam && vicLow === atkTeam) atkAlive = Math.max(0, atkAlive - 1);
       else defAlive = Math.max(0, defAlive - 1);
@@ -2514,17 +2535,13 @@ export default function TacticalCanvas({
     if (!replay) return null;
     const liveKill = [...replay.timeline]
       .reverse()
-      .find((e) => e.type === "kill" && playhead >= eventClock(e) && playhead - eventClock(e) <= 2.6);
+      .find((e) => e.type === "kill" && typeof e.clock_seconds === "number" && playhead >= e.clock_seconds && playhead - e.clock_seconds <= 2.6);
     if (!liveKill || liveKill.type !== "kill") return null;
     const s = liveKill.sightline;
-    const ku = s.killer_u ?? s.victim_u;
-    const kv = s.killer_v ?? s.victim_v;
-    const vu = s.victim_u ?? ku;
-    const vv = s.victim_v ?? kv;
-    if (ku == null || kv == null || vu == null || vv == null) return null;
+    if (s.killer_u == null || s.killer_v == null || s.victim_u == null || s.victim_v == null) return null;
     return {
-      u: (ku + vu) / 2,
-      v: (kv + vv) / 2,
+      u: (s.killer_u + s.victim_u) / 2,
+      v: (s.killer_v + s.victim_v) / 2,
       isSniper: Boolean(liveKill.is_sniper || /operator|marshal|outlaw/i.test(liveKill.weapon_name || "")),
     };
   }, [replay, playhead]);
@@ -2543,7 +2560,7 @@ export default function TacticalCanvas({
   // Instant First-Blood Auto-Cue (start 3s before First Blood - zero dead air)
   useEffect(() => {
     if (!replay) return;
-    const fb = replay.timeline.find((e) => e.type === "kill");
+    const fb = replay.timeline.find((e) => e.type === "kill" && typeof e.clock_seconds === "number");
     if (!fb) return;
     const fbT = eventClock(fb);
     if (fbT <= 5.5) return;
@@ -2551,7 +2568,7 @@ export default function TacticalCanvas({
     playheadRef.current = cue;
     const id = window.requestAnimationFrame(() => setPlayback((prev) => ({ ...prev, key: replayKey, seconds: cue })));
     return () => window.cancelAnimationFrame(id);
-  }, [replay]);
+  }, [replay, replayKey]);
 
   // Live Web Speech VOICE CAST synced to replay kills
   useEffect(() => {
@@ -2563,7 +2580,7 @@ export default function TacticalCanvas({
     }
     const liveKill = [...replay.timeline]
       .reverse()
-      .find((e) => e.type === "kill" && playhead >= eventClock(e) && playhead - eventClock(e) <= 2.4);
+      .find((e) => e.type === "kill" && typeof e.clock_seconds === "number" && playhead >= e.clock_seconds && playhead - e.clock_seconds <= 2.4);
     if (!liveKill || liveKill.type !== "kill") return;
     const killKey = `${replay.series_id}-${replay.round_number}-${liveKill.kill_index ?? ""}-${liveKill.killer}-${liveKill.victim}`;
     if (lastSpokenKillRef.current === killKey) return;
@@ -2624,15 +2641,12 @@ export default function TacticalCanvas({
       setRecording(false);
     }
   }
-  const activeKillBanner = replay
-    ? [...replay.timeline]
-        .reverse()
-        .find((e) => e.type === "kill" && playhead >= eventClock(e) && playhead - eventClock(e) <= 2.6)
-    : undefined;
   const midRoundTime = maxTime > 4 ? maxTime * 0.5 : 0;
 
   const timelineMarkers = replay
-    ? replay.timeline.filter((event) => event.type === "kill" || event.type === "round_outcome")
+    ? replay.timeline.filter((event) =>
+        (event.type === "kill" || event.type === "round_outcome") && typeof event.clock_seconds === "number",
+      )
     : [];
 
   const allVectors = operatorData?.sightline_vectors ?? [];
@@ -3217,90 +3231,6 @@ export default function TacticalCanvas({
           </div>
         )}
 
-        {replay && recentFeedEvents.length > 0 && (
-          <div
-            style={{
-              position: "absolute",
-              top: 10,
-              right: 10,
-              zIndex: 7,
-              display: "flex",
-              flexDirection: "column",
-              gap: 4,
-              maxWidth: 290,
-              pointerEvents: "none",
-            }}
-          >
-            {recentFeedEvents.map((event, idx) => (
-              <div
-                className="feed-card-anim"
-                key={`${event.type}-${event.clock_seconds ?? 0}-${event.type === "kill" ? event.kill_index ?? idx : idx}`}
-                style={{
-                  background: "rgba(8, 12, 22, 0.9)",
-                  border: `1px solid ${event.type === "kill" ? "rgba(255,70,85,0.58)" : "rgba(0,174,239,0.45)"}`,
-                  padding: "4px 8px",
-                  fontSize: 10.5,
-                  fontFamily: "var(--font-mono)",
-                  color: "#ECE8E1",
-                  backdropFilter: "blur(8px)",
-                }}
-              >
-                <span style={{ color: "#94A3B8", marginRight: 6 }}>{clockLabel(eventClock(event))}</span>
-                {event.type === "kill" ? (() => {
-                  const wAsset = findWeaponAsset(riotAssets, event.weapon_name);
-                  const wIcon = wAsset?.kill_stream_icon || wAsset?.display_icon;
-                  return (
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                      {event.kill_index ? <strong style={{ color: "#f59e0b" }}>#{event.kill_index}</strong> : null}
-                      <strong style={{ color: "#ff707d" }}>{event.killer}</strong>
-                      {wIcon ? (
-                        <img alt={event.weapon_name ?? "weapon"} src={wIcon} style={{ height: 12, width: "auto", maxWidth: 42, objectFit: "contain", opacity: 0.94 }} />
-                      ) : event.weapon_name ? (
-                        <span style={{ color: "#94a3b8" }}>[{event.weapon_name}]</span>
-                      ) : null}
-                      <span>{event.victim}{event.is_opening_duel ? " ★" : ""}</span>
-                    </span>
-                  );
-                })() : (() => {
-                  const aAsset = findAbilityAsset(riotAssets, event.agent, event.ability_name);
-                  return (
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                      <strong style={{ color: "#38bdf8" }}>{event.player}</strong>
-                      {aAsset?.display_icon && (
-                        <img alt={event.ability_name} src={aAsset.display_icon} style={{ width: 13, height: 13, objectFit: "contain" }} />
-                      )}
-                      <span>{event.ability_name.replaceAll("-", " ")}</span>
-                    </span>
-                  );
-                })()}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* VCT Broadcast Live Kill Banner (Sprint F1) */}
-        {replay && activeKillBanner?.type === "kill" && (() => {
-          const wAsset = findWeaponAsset(riotAssets, activeKillBanner.weapon_name);
-          const wIcon = wAsset?.kill_stream_icon || wAsset?.display_icon;
-          const isFb = Boolean(activeKillBanner.is_opening_duel || activeKillBanner.kill_index === 1);
-          return (
-            <div className={`vct-kill-banner${isFb ? " first-blood" : ""}`}>
-              <strong style={{ color: isFb ? "#fbbf24" : "#ff707d", letterSpacing: "0.1em" }}>
-                {isFb ? "★ FIRST BLOOD" : `ELIMINATION #${activeKillBanner.kill_index ?? ""}`}
-              </strong>
-              <strong style={{ color: "#38bdf8" }}>{activeKillBanner.killer}</strong>
-              {wIcon ? (
-                <img alt={activeKillBanner.weapon_name ?? "weapon"} src={wIcon} style={{ height: 14, width: "auto", maxWidth: 46, objectFit: "contain" }} />
-              ) : (
-                <span style={{ color: "#94a3b8" }}>[{activeKillBanner.weapon_name ?? "RIFLE"}]</span>
-              )}
-              <span style={{ color: "#f8fafc" }}>{activeKillBanner.victim}</span>
-              {activeKillBanner.callout && (
-                <span style={{ color: "#94a3b8", fontSize: 9 }}>@ {activeKillBanner.callout.toUpperCase()}</span>
-              )}
-            </div>
-          );
-        })()}
 
         {/* Multimodal Gemini Vision + Geometric Strat Critique Card (Sprint F1) */}
         {!replay && (critiqueState.data || critiqueState.error) && (
@@ -3447,6 +3377,8 @@ export default function TacticalCanvas({
                     onClick={() => {
                       const jumpT = Math.max(0, km.t - 1.2);
                       playheadRef.current = jumpT;
+                      bulletTimeUntilRef.current = 0;
+                      lastBulletTimeKillRef.current = "";
                       setPlayback((prev) => ({ ...prev, key: replayKey, seconds: jumpT }));
                       playSfx("tick");
                     }}
@@ -3464,6 +3396,8 @@ export default function TacticalCanvas({
                     onClick={() => {
                       const cue = Math.max(0, firstBloodClock - 2.5);
                       playheadRef.current = cue;
+                      bulletTimeUntilRef.current = 0;
+                      lastBulletTimeKillRef.current = "";
                       setPlayback((prev) => ({ ...prev, key: replayKey, seconds: cue }));
                       setPlayback((prev) => ({ ...prev, key: replayKey, playing: true }));
                       playSfx("radar");
@@ -3501,6 +3435,10 @@ export default function TacticalCanvas({
               className="play-button"
               onClick={() => {
                 const nextPlayhead = !playing && playhead >= maxTime ? autoCue : playhead;
+                if (!playing && playhead >= maxTime) {
+                  bulletTimeUntilRef.current = 0;
+                  lastBulletTimeKillRef.current = "";
+                }
                 playheadRef.current = nextPlayhead;
                 setPlayback({ key: replayKey, seconds: nextPlayhead, playing: !playing });
               }}

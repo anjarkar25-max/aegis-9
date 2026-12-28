@@ -9722,3 +9722,344 @@ body.aegis-replay-live [data-aegis-replay-dock="true"],
   .playbook-face-hud-copy { min-width: 60px; }
   .playbook-face-hud-counts { gap: 3px; padding-left: 5px; font-size: 6px; }
 }
+
+/* Champions Players: reclaim stage height and keep the telemetry card scan-ready. */
+.champ-arena-root {
+  min-height: 0;
+}
+
+.champ-main-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  gap: 10px;
+  padding: 8px 14px 4px;
+}
+
+.champ-wing-left {
+  align-self: stretch;
+  min-height: 0;
+  gap: 5px;
+  padding: 8px 10px;
+}
+
+.champ-hero-title {
+  margin: -2px 0 0;
+  font-size: clamp(34px, 3vw, 48px);
+}
+
+.champ-mini-label {
+  margin-bottom: 2px;
+}
+
+.champ-agent-pool {
+  gap: 3px;
+}
+
+.champ-agent-pill {
+  gap: 4px;
+  padding: 3px 6px;
+}
+
+.champ-weapon-card {
+  padding: 5px 7px;
+}
+
+.champ-dna-card {
+  gap: 4px;
+  padding: 5px 7px;
+}
+
+.champ-dna-tags {
+  gap: 3px;
+}
+
+.champ-dna-tags span {
+  padding: 2px 4px;
+  font-size: 6.5px;
+}
+
+.champ-dna-maps {
+  gap: 4px;
+}
+
+.champ-dna-maps span {
+  font-size: 6px;
+}
+
+.champ-dna-maps b {
+  font-size: 7px;
+}
+
+.champ-dna-jump {
+  padding: 3px 6px;
+}
+
+.champ-kpi-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.champ-kpi-tile {
+  padding: 4px 2px;
+  text-align: center;
+}
+
+.champ-kpi-tile span {
+  font-size: 6px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.champ-kpi-tile strong {
+  font-size: 13px;
+}
+
+.champ-stat-sample {
+  font-size: 6.5px;
+  line-height: 1.2;
+}
+
+.champ-center-showcase {
+  padding-bottom: 0;
+}
+
+.champ-rig-stage {
+  padding: 4px 6px;
+}
+
+.champ-center-showcase .broadcast-hero-stage {
+  min-height: 0;
+  height: 100%;
+}
+
+.bhs-dock {
+  flex: 0 0 auto;
+  margin-top: auto;
+  gap: 4px;
+  padding: 5px 8px 6px;
+}
+
+.bhs-counter-popover {
+  margin: 0 8px 3px;
+  padding: 6px 7px;
+}
+
+/* Compact bottom roster: 26px controls, 46px cards, and a 4px scroll rail. */
+.champ-roster-dock {
+  flex: 0 0 auto;
+  gap: 2px;
+  margin-top: 6px;
+  padding: 2px 14px 4px;
+}
+
+.champ-dock-controls {
+  height: 26px;
+  min-height: 26px;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.champ-dock-teams {
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.champ-team-filter {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  font-size: 7.5px;
+  white-space: nowrap;
+}
+
+.champ-dock-search-wrap {
+  flex: 0 0 auto;
+  gap: 6px;
+  min-width: 0;
+}
+
+.champ-dock-search {
+  width: clamp(125px, 14vw, 190px);
+  height: 24px;
+  padding: 2px 6px;
+  font-size: 8px;
+}
+
+.champ-dock-hint {
+  max-width: 260px;
+  overflow: hidden;
+  font-size: 7px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.champ-dock-strip {
+  flex: 0 0 46px;
+  align-items: stretch;
+  gap: 6px;
+  min-height: 46px;
+  padding-bottom: 0;
+  scrollbar-color: #34445d transparent;
+  scrollbar-width: thin;
+}
+
+.champ-dock-strip::-webkit-scrollbar,
+.champ-dock-teams::-webkit-scrollbar {
+  height: 4px;
+}
+
+.champ-roster-tile {
+  box-sizing: border-box;
+  height: 46px;
+  min-width: 148px;
+  gap: 6px;
+  padding: 4px 7px;
+}
+
+.champ-tile-avatar {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+}
+
+.champ-tile-meta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+
+.champ-tile-meta strong {
+  font-size: 9px;
+  line-height: 1;
+}
+
+.champ-tile-detail {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.champ-tile-detail > span:first-child {
+  overflow: hidden;
+  font-size: 6.5px;
+  text-overflow: ellipsis;
+}
+
+.champ-tile-pills {
+  display: inline-flex !important;
+  flex: 0 0 auto;
+  flex-wrap: nowrap !important;
+  gap: 2px;
+}
+
+.champ-tile-pills i,
+.champ-tile-pills b {
+  padding: 1px 3px;
+  font-size: 5.5px;
+  line-height: 1.15;
+}
+
+@media (max-width: 1100px) {
+  .champ-dock-hint {
+    display: none;
+  }
+
+  .champ-dock-search {
+    width: 145px;
+  }
+}
+
+@media (max-height: 720px) {
+  .champ-wing-left {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
+/* Compact replay ticker and time-bound elimination callout. */
+.vct-event-ticker {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 36;
+  display: grid;
+  width: min(250px, 30vw);
+  max-height: 142px;
+  gap: 3px;
+  overflow: hidden;
+  padding: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.19);
+  border-left: 2px solid rgba(0, 216, 255, 0.68);
+  background: rgba(5, 9, 18, 0.68);
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  pointer-events: none;
+  backdrop-filter: blur(7px);
+}
+
+.vct-event-ticker-title {
+  color: #7dd3fc;
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+}
+
+.vct-event-ticker-row {
+  display: grid;
+  grid-template-columns: 31px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 8px;
+  line-height: 1.25;
+}
+
+.vct-event-ticker-row time {
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.vct-event-ticker-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vct-event-ticker-row > b {
+  padding: 1px 4px;
+  border: 1px solid rgba(0, 216, 255, 0.3);
+  background: rgba(0, 216, 255, 0.12);
+  color: #7dd3fc;
+  font-size: 7px;
+}
+
+.val-kill-banner {
+  opacity: var(--kb-opacity, 1);
+  transition: opacity 90ms linear;
+}
+
+.val-kb-callout {
+  max-width: min(260px, 42vw);
+  overflow: hidden;
+  color: #cbd5e1;
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .vct-event-ticker {
+    width: min(210px, 48vw);
+    max-height: 122px;
+  }
+
+  .vct-event-ticker-row {
+    font-size: 7px;
+  }
+}

@@ -20,6 +20,8 @@ interface ActiveKillBanner {
   tierColor: string;
   tierGlow: string;
   tierLabel: string;
+  callout: string | null;
+  opacity: number;
 }
 
 function getStreakTier(streak: number): { color: string; glow: string; label: string } {
@@ -37,20 +39,17 @@ export default function KillBannerOverlay({ replay, playhead }: KillBannerOverla
     if (!replay || !replay.timeline || replay.timeline.length === 0) return null;
 
     const kills = replay.timeline
-      .filter((e) => e.type === "kill")
-      .map((ev, idx) => ({
-        ev,
-        t: typeof ev.clock_seconds === "number" && Number.isFinite(ev.clock_seconds) ? ev.clock_seconds : idx * 5 + 4,
-      }))
+      .filter((e) => e.type === "kill" && typeof e.clock_seconds === "number" && Number.isFinite(e.clock_seconds))
+      .map((ev) => ({ ev, t: ev.clock_seconds as number }))
       .sort((a, b) => a.t - b.t);
 
     if (kills.length === 0) return null;
 
-    // Match the most recent kill within a generous 3.4s broadcast showcase window
+    // Keep the callout bound to the recorded event for a short replay-clock window.
     let latestIdx = -1;
     for (let i = 0; i < kills.length; i += 1) {
       const dt = playhead - kills[i].t;
-      if (dt >= -0.25 && dt <= 3.4) {
+      if (dt >= 0 && dt <= 2.2) {
         latestIdx = i;
       }
     }
@@ -68,7 +67,7 @@ export default function KillBannerOverlay({ replay, playhead }: KillBannerOverla
       }
     }
 
-    const weapon = (ev.weapon_name || "RIFLE").toUpperCase();
+    const weapon = (ev.weapon_name || "WEAPON UNRECORDED").toUpperCase();
     const isSniper = Boolean(ev.is_sniper || /operator|marshal|outlaw/i.test(weapon));
     const tier = getStreakTier(streak);
 
@@ -78,11 +77,13 @@ export default function KillBannerOverlay({ replay, playhead }: KillBannerOverla
       victim: (ev.victim || "TARGET").toUpperCase(),
       weapon,
       streak,
-      isFirstBlood: latestIdx === 0,
+      isFirstBlood: Boolean(ev.is_opening_duel || ev.kill_index === 1),
       isSniper,
       tierColor: tier.color,
       tierGlow: tier.glow,
       tierLabel: tier.label,
+      callout: ev.callout?.trim() || null,
+      opacity: Math.min(1, Math.max(0, (2.2 - (playhead - kills[latestIdx].t)) / 0.38)),
     };
   }, [replay, playhead]);
 
@@ -105,6 +106,7 @@ export default function KillBannerOverlay({ replay, playhead }: KillBannerOverla
         {
           "--kb-color": activeBanner.tierColor,
           "--kb-glow": activeBanner.tierGlow,
+          "--kb-opacity": activeBanner.opacity,
         } as React.CSSProperties
       }
     >
@@ -150,6 +152,7 @@ export default function KillBannerOverlay({ replay, playhead }: KillBannerOverla
         <span className="val-kb-arrow">&#9656;</span>
         <span className="val-kb-victim">{activeBanner.victim}</span>
         {activeBanner.isFirstBlood && <span className="val-kb-fb">FIRST BLOOD</span>}
+        {activeBanner.callout && <span className="val-kb-callout">{activeBanner.callout.toUpperCase()}</span>}
       </div>
     </div>
   );

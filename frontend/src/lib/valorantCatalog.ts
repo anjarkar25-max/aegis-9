@@ -53,6 +53,12 @@ function normSlug(raw: string): string {
   return (raw || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 }
 
+export function resolveAgentRole(agentName?: string | null): AgentCatalogEntry["role"] | null {
+  const normalized = normSlug(agentName || "");
+  const key = normalized === "kay0" ? "kayo" : normalized;
+  return UUIDS[key]?.role ?? null;
+}
+
 export function resolveAgentCatalog(agentName?: string | null): AgentCatalogEntry {
   const n = normSlug(agentName || "");
   const alias = n === "kayo" || n === "kay0" ? "kayo" : n;

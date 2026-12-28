@@ -2,9 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
-import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import type {
   MapInfo,
   MatchupCollision,
@@ -45,6 +42,50 @@ interface Inspected3DTarget {
   u: number;
   v: number;
   agentKey?: string;
+}
+
+type AbilityVisual = "smoke" | "recon" | "control" | "barrier" | "wave" | "flash" | "other";
+
+function classifyAbilityVisual(abilityName: string): AbilityVisual {
+  const ability = abilityName.toLowerCase();
+  if (/paranoia/.test(ability)) return "wave";
+  if (/barrier mesh/.test(ability)) return "barrier";
+  if (/cyber cage|mosh|nanoswarm|sonic sensor|tripwire|spycam|spy cam|alarmbot|turret|snake bite|molly|swarm/.test(ability)) return "control";
+  if (/smoke|dark cover|sky smoke|nebula|toxic screen|cloudburst|orb|ruse|cascade|wall/.test(ability)) return "smoke";
+  if (/recon|haunt|zero.?point|sonar|drone|dart|eye|prowler|seeker/.test(ability)) return "recon";
+  if (/flash|blindside|blind|flashpoint|curveball|dizzy|fault|stun|leer/.test(ability)) return "flash";
+  return "other";
+}
+
+function replayPositionAt(points: HoloTrail["waypoints"], time: number): { u: number; v: number } | null {
+  if (points.length === 0) return null;
+  const first = points[0];
+  if (time <= first.t) return { u: first.u, v: first.v };
+  for (let i = 1; i < points.length; i += 1) {
+    const previous = points[i - 1];
+    const next = points[i];
+    if (time <= next.t) {
+      const progress = Math.max(0, Math.min(1, (time - previous.t) / Math.max(0.05, next.t - previous.t)));
+      return {
+        u: previous.u + (next.u - previous.u) * progress,
+        v: previous.v + (next.v - previous.v) * progress,
+      };
+    }
+  }
+  const last = points[points.length - 1];
+  return { u: last.u, v: last.v };
+}
+
+function setAgentOpacity(group: THREE.Group, opacity: number) {
+  group.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.material) return;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const material of materials) {
+      const baseOpacity = material.userData.aegisBaseOpacity as number | undefined;
+      material.opacity = (baseOpacity ?? 1) * opacity;
+    }
+  });
 }
 
 interface HoloArena3DProps {
@@ -488,6 +529,7 @@ function createOperatorFigure(
   group: THREE.Group;
   ring: THREE.Mesh;
   fovCone: THREE.Mesh;
+  trailLine: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>;
   lastX: number;
   lastZ: number;
   label: string;
@@ -535,11 +577,26 @@ function createOperatorFigure(
   head.userData.aegisInspect = inspectMeta;
 
   const fovCone = new THREE.Mesh(
-    new THREE.CircleGeometry(1.15, 16, -Math.PI / 6, Math.PI / 3),
-    new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.2, side: THREE.DoubleSide }),
+    new THREE.CircleGeometry(1.5, 24, -Math.PI * 65 / 360, Math.PI * 65 / 180),
+    new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.17, side: THREE.DoubleSide, depthWrite: false }),
   );
   fovCone.rotation.x = -Math.PI / 2;
   fovCone.position.y = 0.036;
+
+  const trailPositions = new Float32Array(10 * 3);
+  const trailColors = new Float32Array(10 * 3);
+  const trailGeometry = new THREE.BufferGeometry();
+  const positionAttribute = new THREE.BufferAttribute(trailPositions, 3).setUsage(THREE.DynamicDrawUsage);
+  const colorAttribute = new THREE.BufferAttribute(trailColors, 3).setUsage(THREE.DynamicDrawUsage);
+  trailGeometry.setAttribute("position", positionAttribute);
+  trailGeometry.setAttribute("color", colorAttribute);
+  trailGeometry.setDrawRange(0, 0);
+  const trailLine = new THREE.Line(
+    trailGeometry,
+    new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.62, depthWrite: false }),
+  );
+  trailLine.frustumCulled = false;
+  trailLine.visible = false;
 
   const labelSprite = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: createOperatorNameplate(label, cssHex), transparent: true }),
@@ -547,8 +604,17 @@ function createOperatorFigure(
   labelSprite.scale.set(0.95, 0.31, 1);
   labelSprite.position.y = 1.04;
 
-  group.add(ring, body, head, fovCone, labelSprite);
-  return { group, ring, fovCone, lastX: 0, lastZ: 0, label, isAttack };
+  group.add(ring, body, head, fovCone, trailLine, labelSprite);
+  group.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.material) return;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const material of materials) {
+      material.userData.aegisBaseOpacity = material.opacity;
+      material.transparent = true;
+    }
+  });
+  return { group, ring, fovCone, trailLine, lastX: 0, lastZ: 0, label, isAttack };
 }
 
 function findInspectMeta(obj: THREE.Object3D | null): Inspected3DTarget | null {
@@ -724,10 +790,6 @@ export default function HoloArena3D({
     renderer.domElement.addEventListener("webglcontextlost", onContextLost, false);
     renderer.domElement.addEventListener("webglcontextrestored", onContextRestored, false);
 
-    const composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(w0, h0), 0.34, 0.32, 0.76);
-    composer.addPass(bloomPass);
 
     scene.add(new THREE.HemisphereLight(0xbbe6ff, 0x0b1222, 0.78));
     const sun = new THREE.DirectionalLight(0xf0f7ff, 1.9);
@@ -820,31 +882,44 @@ export default function HoloArena3D({
     );
 
     // Pre-allocate ALL live-FX geometries AND materials ONCE (zero shader churn!)
-    const sharedSmokeDomeGeo = new THREE.SphereGeometry(0.68, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2);
-    const sharedSmokeWireGeo = new THREE.SphereGeometry(0.73, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2);
-    const sharedFlashGeo = new THREE.SphereGeometry(0.32, 12, 12);
-    const sharedReconGeo = new THREE.SphereGeometry(1.0, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+    const sharedSmokeShellGeo = new THREE.SphereGeometry(0.68, 24, 16);
+    const sharedSmokeRimGeo = new THREE.SphereGeometry(0.715, 24, 16);
+    const sharedFlashGeo = new THREE.OctahedronGeometry(0.22, 0);
     const sharedRingGeo = new THREE.RingGeometry(0.84, 1.0, 24);
     const sharedDeathBarGeo = new THREE.BoxGeometry(0.55, 0.04, 0.1);
+    const sharedBarrierBeamGeo = new THREE.BoxGeometry(1.6, 0.035, 0.035);
+    const sharedControlGeo = new THREE.CylinderGeometry(0.72, 0.72, 0.12, 32, 1, true);
+    const sharedWaveGeo = new THREE.PlaneGeometry(2.6, 0.82);
     const sharedSparkGeo = new THREE.BoxGeometry(0.06, 0.06, 0.16);
     const sharedThrowOrbGeo = new THREE.SphereGeometry(0.095, 8, 8);
     const sharedOccHitGeo = new THREE.SphereGeometry(0.11, 10, 10);
     const sharedSpikeCoreGeo = new THREE.OctahedronGeometry(0.24, 0);
     const sharedSpikeRingGeo = new THREE.RingGeometry(0.45, 0.58, 28);
 
-    const sharedSmokeCoreMat = new THREE.MeshStandardMaterial({
-      color: 0x4c1d95,
-      emissive: 0x1e1b4b,
-      roughness: 0.82,
+    const clearThrowArcs = () => {
+      while (throwArcsGroup.children.length > 0) {
+        const object = throwArcsGroup.children[0];
+        throwArcsGroup.remove(object);
+        object.traverse((child) => {
+          const mesh = child as THREE.Mesh;
+          if (mesh.geometry && mesh.geometry !== sharedThrowOrbGeo) mesh.geometry.dispose();
+        });
+      }
+    };
+
+    const sharedSmokeCoreMat = new THREE.MeshBasicMaterial({
+      color: 0x6d5bd0,
       transparent: true,
-      opacity: 0.74,
+      opacity: 0.28,
       side: THREE.DoubleSide,
+      depthWrite: false,
     });
-    const sharedSmokeWireMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      wireframe: true,
+    const sharedSmokeRimMat = new THREE.MeshBasicMaterial({
+      color: 0x93c5fd,
       transparent: true,
-      opacity: 0.36,
+      opacity: 0.12,
+      side: THREE.BackSide,
+      depthWrite: false,
     });
     const sharedFlashNovaMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.72 });
     const sharedFlashRingMat = new THREE.MeshBasicMaterial({
@@ -853,17 +928,27 @@ export default function HoloArena3D({
       transparent: true,
       opacity: 0.65,
     });
-    const sharedReconDomeMat = new THREE.MeshBasicMaterial({
-      color: 0x00d8ff,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.42,
-    });
     const sharedReconRingMat = new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 0.75,
+      depthWrite: false,
+    });
+    const sharedControlMat = new THREE.MeshBasicMaterial({
+      color: 0xa78bfa,
+      transparent: true,
+      opacity: 0.48,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const sharedBarrierMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.82 });
+    const sharedWaveMat = new THREE.MeshBasicMaterial({
+      color: 0xc084fc,
+      transparent: true,
+      opacity: 0.34,
+      side: THREE.DoubleSide,
+      depthWrite: false,
     });
     const sharedDeathMat = new THREE.MeshBasicMaterial({ color: 0xff4655, transparent: true, opacity: 0.78 });
 
@@ -1001,20 +1086,20 @@ export default function HoloArena3D({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
-      composer.setSize(w, h);
     };
     const ro = new ResizeObserver(onResize);
     ro.observe(mount);
 
-    const agentMeshes = new Map<
-      string,
-      { group: THREE.Group; ring: THREE.Mesh; fovCone: THREE.Mesh; lastX: number; lastZ: number; label: string; isAttack: boolean }
-    >();
+    const agentMeshes = new Map<string, ReturnType<typeof createOperatorFigure>>();
     let activeReplayLaser: THREE.Group | null = null;
+    let activeReplayKillKey = "";
+    let activeReplayCallout: THREE.Sprite | null = null;
+    let activeReplayCalloutKey = "";
     let lastFxBucket = -999;
     let seenSwoop = camSwoopRef.current;
     let lastShownPov = "";
     let raf = 0;
+    let lastAnimationTimestamp = 0;
     const clock = new THREE.Clock();
 
     const spawnThrowArc = (
@@ -1044,40 +1129,103 @@ export default function HoloArena3D({
       throwArcsGroup.add(arcLine, orb);
     };
 
-    const spawn3DAbilityFx = (kind: "smoke" | "flash" | "recon", u: number, v: number, prog: number, spin: number) => {
+    const spawn3DAbilityFx = (kind: AbilityVisual, u: number, v: number, prog: number, spin: number) => {
       const pos = uvToWorld(u, v);
       if (kind === "smoke") {
         const grp = new THREE.Group();
         grp.position.set(pos.x, 0.02, pos.z);
         grp.rotation.y = spin;
-        const grow = Math.min(1, prog * 5 + 0.35);
-        const core = new THREE.Mesh(sharedSmokeDomeGeo, sharedSmokeCoreMat);
-        const wire = new THREE.Mesh(sharedSmokeWireGeo, sharedSmokeWireMat);
-        grp.scale.set(grow, grow, grow);
-        grp.add(core, wire);
+        const grow = Math.min(1, prog * 6 + 0.32);
+        const fade = prog > 0.82 ? Math.max(0, (1 - prog) / 0.18) : 1;
+        const shell = new THREE.Mesh(sharedSmokeShellGeo, sharedSmokeCoreMat);
+        const rim = new THREE.Mesh(sharedSmokeRimGeo, sharedSmokeRimMat);
+        grp.scale.setScalar(grow * fade);
+        grp.add(shell, rim);
         liveFxGroup.add(grp);
-      } else if (kind === "flash") {
-        const nova = new THREE.Mesh(sharedFlashGeo, sharedFlashNovaMat);
-        const s = 0.6 + prog * 2.2;
-        nova.position.set(pos.x, 0.55, pos.z);
-        nova.scale.set(s, s, s);
-        const ring = new THREE.Mesh(sharedRingGeo, sharedFlashRingMat);
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.set(pos.x, 0.06, pos.z);
-        ring.scale.set(0.3 + prog * 1.9, 0.3 + prog * 1.9, 1);
-        liveFxGroup.add(nova, ring);
-      } else {
-        const pulse = prog % 1;
-        const dome = new THREE.Mesh(sharedReconGeo, sharedReconDomeMat);
-        const r = 0.28 + pulse * 2.25;
-        dome.position.set(pos.x, 0.02, pos.z);
-        dome.scale.set(r, r * 0.65, r);
+      } else if (kind === "recon") {
+        const pulse = Math.max(0, Math.min(1, prog));
+        const r = 0.22 + pulse * 2.45;
         const ring = new THREE.Mesh(sharedRingGeo, sharedReconRingMat);
         ring.rotation.x = -Math.PI / 2;
-        ring.position.set(pos.x, 0.05, pos.z);
+        ring.position.set(pos.x, 0.045, pos.z);
         ring.scale.set(r, r, 1);
-        liveFxGroup.add(dome, ring);
+        liveFxGroup.add(ring);
+      } else if (kind === "control") {
+        const grp = new THREE.Group();
+        grp.position.set(pos.x, 0.08, pos.z);
+        const ring = new THREE.Mesh(sharedControlGeo, sharedControlMat);
+        ring.scale.setScalar(0.82 + Math.min(1, prog) * 0.18);
+        const floorRing = new THREE.Mesh(sharedRingGeo, sharedControlMat);
+        floorRing.rotation.x = -Math.PI / 2;
+        floorRing.position.y = -0.02;
+        floorRing.scale.setScalar(0.62 + Math.min(1, prog) * 0.18);
+        grp.add(ring, floorRing);
+        liveFxGroup.add(grp);
+      } else if (kind === "barrier") {
+        const grp = new THREE.Group();
+        grp.position.set(pos.x, 0.48, pos.z);
+        const beamA = new THREE.Mesh(sharedBarrierBeamGeo, sharedBarrierMat);
+        const beamB = new THREE.Mesh(sharedBarrierBeamGeo, sharedBarrierMat);
+        beamA.rotation.y = Math.PI / 4;
+        beamB.rotation.y = -Math.PI / 4;
+        grp.scale.setScalar(0.72 + Math.min(1, prog) * 0.28);
+        grp.add(beamA, beamB);
+        liveFxGroup.add(grp);
+      } else if (kind === "wave") {
+        const travel = (Math.max(0, Math.min(1, prog)) - 0.5) * 2.2;
+        const wave = new THREE.Mesh(sharedWaveGeo, sharedWaveMat);
+        wave.position.set(pos.x + Math.cos(spin) * travel, 0.53, pos.z - Math.sin(spin) * travel);
+        wave.rotation.y = spin - Math.PI / 2;
+        wave.scale.set(0.5 + Math.min(1, prog) * 0.55, 0.72 + Math.min(1, prog) * 0.28, 1);
+        liveFxGroup.add(wave);
+      } else if (kind === "flash") {
+        const grp = new THREE.Group();
+        grp.position.set(pos.x, 0.55, pos.z);
+        const fade = Math.max(0, 1 - Math.max(0, prog) * 0.72);
+        const nova = new THREE.Mesh(sharedFlashGeo, sharedFlashNovaMat);
+        nova.scale.setScalar(0.55 + prog * 0.72);
+        grp.add(nova);
+        for (let ray = 0; ray < 8; ray += 1) {
+          const angle = (ray / 8) * Math.PI * 2;
+          const spark = new THREE.Mesh(sharedSparkGeo, sharedFlashRingMat);
+          spark.position.set(Math.cos(angle) * (0.18 + prog * 0.42), 0, Math.sin(angle) * (0.18 + prog * 0.42));
+          spark.rotation.y = -angle;
+          spark.scale.set(1, 1, fade);
+          grp.add(spark);
+        }
+        grp.scale.setScalar(0.75 + prog * 1.1);
+        liveFxGroup.add(grp);
       }
+    };
+
+    const disposeKillEffect = (group: THREE.Group) => {
+      for (const child of [...group.children]) {
+        group.remove(child);
+        child.traverse((object) => {
+          const mesh = object as THREE.Mesh;
+          if (!mesh.geometry) return;
+          if (mesh.geometry !== sharedFlashGeo && mesh.geometry !== sharedSparkGeo) mesh.geometry.dispose();
+          const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          materials.forEach((material) => material?.dispose());
+        });
+      }
+    };
+
+    const clearReplayKillEffects = () => {
+      const replayGroup = sceneBundleRef.current?.replayGroup;
+      if (activeReplayLaser) {
+        replayGroup?.remove(activeReplayLaser);
+        disposeKillEffect(activeReplayLaser);
+        activeReplayLaser = null;
+      }
+      if (activeReplayCallout) {
+        replayGroup?.remove(activeReplayCallout);
+        activeReplayCallout.material.map?.dispose();
+        activeReplayCallout.material.dispose();
+        activeReplayCallout = null;
+      }
+      activeReplayKillKey = "";
+      activeReplayCalloutKey = "";
     };
 
     const renderSmokeOcclusionRays = (
@@ -1117,10 +1265,13 @@ export default function HoloArena3D({
       }
     };
 
-    const animate = () => {
+    const animate = (timestamp = performance.now()) => {
       raf = window.requestAnimationFrame(animate);
       if (contextLost || renderer.getContext().isContextLost()) return;
 
+      const frameDelta = lastAnimationTimestamp > 0 ? Math.min(0.05, (timestamp - lastAnimationTimestamp) / 1000) : 0;
+      lastAnimationTimestamp = timestamp;
+      const cameraDamping = 1 - Math.exp(-7.5 * frameDelta);
       const elapsed = clock.getElapsedTime();
       const bundle = sceneBundleRef.current;
       const live = liveRef.current;
@@ -1178,6 +1329,7 @@ export default function HoloArena3D({
 
       // MODE A: PLAYBOOK 3D EXECUTE MODE
       if (bundle && live.playbookSim) {
+        clearReplayKillEffects();
         const pb = live.playbookSim;
         const t = pb.time;
         const seen = new Set<string>();
@@ -1207,7 +1359,7 @@ export default function HoloArena3D({
           const world = uvToWorld(pos2d.u, pos2d.v);
           node.group.position.x += (world.x - node.group.position.x) * 0.3;
           node.group.position.z += (world.z - node.group.position.z) * 0.3;
-          node.fovCone.rotation.z = pos2d.angle;
+          node.fovCone.rotation.y = pos2d.angle;
           node.ring.rotation.z = elapsed * 2.1;
           if (tok.team === "attack") atkPositions.push({ x: node.group.position.x, z: node.group.position.z });
           else defPositions.push({ x: node.group.position.x, z: node.group.position.z });
@@ -1243,7 +1395,7 @@ export default function HoloArena3D({
         if (fxBucket !== lastFxBucket) {
           lastFxBucket = fxBucket;
           liveFxGroup.clear();
-          disposeGroup(throwArcsGroup, false, true);
+          clearThrowArcs();
 
           for (const tr of pb.triggers) {
             const toW = uvToWorld(tr.u, tr.v);
@@ -1297,7 +1449,12 @@ export default function HoloArena3D({
         // MODE B: LIVE SQLITE ROUND REPLAY
         const curT = live.playhead;
         const seen = new Set<string>();
-        const deadSpots: Array<{ u: number; v: number }> = [];
+        const deadSpots = live.replay.timeline.flatMap((event) =>
+          event.type === "kill" && typeof event.clock_seconds === "number" && event.clock_seconds <= curT &&
+            event.sightline.victim_u !== null && event.sightline.victim_v !== null
+            ? [{ u: event.sightline.victim_u, v: event.sightline.victim_v }]
+            : [],
+        );
         const atkPositions: Array<{ x: number; z: number }> = [];
         const defPositions: Array<{ x: number; z: number }> = [];
 
@@ -1339,26 +1496,28 @@ export default function HoloArena3D({
             agentMeshes.set(key, node);
           }
 
-          const dead = trail.deathTime !== null && curT > trail.deathTime + 0.4;
-          if (dead) {
-            const lastPt = pts[pts.length - 1];
-            deadSpots.push({ u: lastPt.u, v: lastPt.v });
-          }
-
-          node.group.visible = !dead && curT >= Math.max(0, pts[0].t - 5);
+          const recordedDeath = live.replay.timeline.find(
+            (event) => event.type === "kill" && event.victim.toLowerCase() === trail.player.toLowerCase(),
+          );
+          const deathTime = trail.deathTime ??
+            (recordedDeath?.type === "kill" && typeof recordedDeath.clock_seconds === "number" ? recordedDeath.clock_seconds : null);
+          const deathOpacity = deathTime === null ? 1 : Math.max(0, Math.min(1, 1 - (curT - deathTime) / 0.42));
+          node.group.visible = deathOpacity > 0.01 && curT >= Math.max(0, pts[0].t - 5);
+          setAgentOpacity(node.group, deathOpacity);
           if (!node.group.visible) continue;
 
           const pos = uvToWorld(curU, curV);
           const dx = pos.x - node.lastX;
           const dz = pos.z - node.lastZ;
           if (Math.hypot(dx, dz) > 0.008) {
-            node.fovCone.rotation.z = Math.atan2(-dz, dx);
+            node.fovCone.rotation.y = Math.atan2(-dz, dx);
           }
           node.group.position.x += (pos.x - node.group.position.x) * 0.25;
           node.group.position.z += (pos.z - node.group.position.z) * 0.25;
           node.lastX = node.group.position.x;
           node.lastZ = node.group.position.z;
           node.ring.rotation.z = elapsed * 2.0;
+          node.trailLine.visible = true;
           if (trail.isAttack) atkPositions.push({ x: node.group.position.x, z: node.group.position.z });
           else defPositions.push({ x: node.group.position.x, z: node.group.position.z });
         }
@@ -1393,7 +1552,38 @@ export default function HoloArena3D({
         if (fxBucket !== lastFxBucket) {
           lastFxBucket = fxBucket;
           liveFxGroup.clear();
-          disposeGroup(throwArcsGroup, false, true);
+          clearThrowArcs();
+
+          for (const trail of live.replayTrails) {
+            const node = agentMeshes.get(`rep-${trail.player.toLowerCase()}`);
+            if (!node || !node.group.visible) continue;
+            const fromTime = Math.max(trail.waypoints[0]?.t ?? curT, curT - 3.8);
+            const toTime = Math.min(curT, trail.waypoints[trail.waypoints.length - 1]?.t ?? curT);
+            if (toTime <= fromTime) {
+              node.trailLine.visible = false;
+              continue;
+            }
+            const position = node.trailLine.geometry.getAttribute("position") as THREE.BufferAttribute;
+            const color = node.trailLine.geometry.getAttribute("color") as THREE.BufferAttribute;
+            const attackColor = [0, 0.85, 1];
+            const defenseColor = [1, 0.27, 0.33];
+            const teamColor = trail.isAttack ? attackColor : defenseColor;
+            let pointCount = 0;
+            for (let pointIndex = 0; pointIndex < 10; pointIndex += 1) {
+              const sampleTime = fromTime + ((toTime - fromTime) * pointIndex) / 9;
+              const sample = replayPositionAt(trail.waypoints, sampleTime);
+              if (!sample) continue;
+              const sampleWorld = uvToWorld(sample.u, sample.v);
+              position.setXYZ(pointCount, sampleWorld.x - node.group.position.x, 0.065, sampleWorld.z - node.group.position.z);
+              const fade = Math.pow(pointIndex / 9, 1.65);
+              color.setXYZ(pointCount, teamColor[0] * fade, teamColor[1] * fade, teamColor[2] * fade);
+              pointCount += 1;
+            }
+            position.needsUpdate = true;
+            color.needsUpdate = true;
+            node.trailLine.geometry.setDrawRange(0, pointCount);
+            node.trailLine.visible = pointCount > 1;
+          }
 
           for (const ds of deadSpots) {
             const p = uvToWorld(ds.u, ds.v);
@@ -1409,34 +1599,34 @@ export default function HoloArena3D({
 
           for (const ev of live.replay.timeline) {
             if (ev.type !== "ability_cast" || ev.position.u == null || ev.position.v == null) continue;
-            const evT = ev.clock_seconds ?? 0;
+            if (typeof ev.clock_seconds !== "number") continue;
+            const evT = ev.clock_seconds;
             const age = curT - evT;
-            if (age < 0 || age > 10) continue;
-            const ab = (ev.ability_name || "").toLowerCase();
+            const kind = classifyAbilityVisual(ev.ability_name);
+            const duration = kind === "smoke" ? 12 : kind === "recon" ? 3.2 : kind === "flash" ? 0.6 : kind === "wave" ? 0.65 : kind === "other" ? 0 : 8;
+            if (age < 0 || age > duration || kind === "other") continue;
             const toW = uvToWorld(ev.position.u, ev.position.v);
+            const casterNode = agentMeshes.get(`rep-${ev.player.toLowerCase()}`);
+            const aimAngle = ev.aim_vector.x != null && ev.aim_vector.y != null
+              ? Math.atan2(-ev.aim_vector.y, ev.aim_vector.x)
+              : casterNode?.fovCone.rotation.y ?? 0;
 
-            if (age <= 2.6) {
-              const casterKey = `rep-${(ev.player || "").toLowerCase()}`;
-              const casterNode = agentMeshes.get(casterKey);
-              const fromX = casterNode && casterNode.group.visible ? casterNode.group.position.x : toW.x * 0.72;
-              const fromZ = casterNode && casterNode.group.visible ? casterNode.group.position.z : toW.z * 0.72 + 1.1;
+            if (age <= 1.3 && casterNode?.group.visible) {
+              const fromX = casterNode.group.position.x;
+              const fromZ = casterNode.group.position.z;
               if (Math.hypot(toW.x - fromX, toW.z - fromZ) > 0.35) {
-                const kind: "smoke" | "flash" | "recon" = /flash|blind|paranoia|curveball|dizzy|fault|stun|leer/.test(ab)
-                  ? "flash"
-                  : /recon|haunt|drone|dart|eye|prowler|seeker|knife/.test(ab)
-                    ? "recon"
-                    : "smoke";
-                spawnThrowArc(kind, fromX, fromZ, toW.x, toW.z, Math.min(1, age / 1.2));
+                const projectileKind: "smoke" | "flash" | "recon" = kind === "recon" ? "recon" : kind === "flash" || kind === "wave" ? "flash" : "smoke";
+                spawnThrowArc(projectileKind, fromX, fromZ, toW.x, toW.z, Math.min(1, age / 1.2));
               }
             }
 
-            if (/smoke|cover|ruse|nebula|cloud|orb|screen|cascade|wall/.test(ab) && age <= 10) {
-              spawn3DAbilityFx("smoke", ev.position.u, ev.position.v, age / 10, elapsed * 0.75);
+            if (kind === "smoke") {
+              spawn3DAbilityFx(kind, ev.position.u, ev.position.v, age / duration, elapsed * 0.75);
               activeSmokeCircles.push({ x: toW.x, z: toW.z, r: 0.78 });
-            } else if (/flash|blind|paranoia|curveball|dizzy|fault|stun|leer/.test(ab) && age <= 1.4) {
-              spawn3DAbilityFx("flash", ev.position.u, ev.position.v, age / 1.4, elapsed);
-            } else if (/recon|haunt|drone|dart|eye|prowler|seeker|knife/.test(ab) && age <= 2.8) {
-              spawn3DAbilityFx("recon", ev.position.u, ev.position.v, (age % 1.2) / 1.2, elapsed);
+            } else if (kind === "recon") {
+              spawn3DAbilityFx(kind, ev.position.u, ev.position.v, (age % 1.2) / 1.2, elapsed);
+            } else {
+              spawn3DAbilityFx(kind, ev.position.u, ev.position.v, age / duration, aimAngle);
             }
           }
 
@@ -1456,84 +1646,133 @@ export default function HoloArena3D({
         const activeKill = [...live.replay.timeline]
           .reverse()
           .find((e) => {
-            if (e.type !== "kill") return false;
-            const et = e.clock_seconds ?? 0;
-            return curT >= et && curT - et <= 1.9;
+            if (e.type !== "kill" || typeof e.clock_seconds !== "number") return false;
+            return curT >= e.clock_seconds && curT - e.clock_seconds <= 2.2;
           });
 
-        if (activeReplayLaser) {
-          bundle.replayGroup.remove(activeReplayLaser);
-          disposeGroup(activeReplayLaser);
-          activeReplayLaser = null;
+        const activeKillKey = activeKill?.type === "kill"
+          ? `${live.replay.series_id}-${live.replay.round_number}-${activeKill.kill_index ?? activeKill.clock_seconds}-${activeKill.killer}-${activeKill.victim}`
+          : "";
+        if (activeReplayCallout && activeReplayCalloutKey !== activeKillKey) {
+          bundle.replayGroup.remove(activeReplayCallout);
+          activeReplayCallout.material.map?.dispose();
+          activeReplayCallout.material.dispose();
+          activeReplayCallout = null;
+          activeReplayCalloutKey = "";
         }
-        if (activeKill && activeKill.type === "kill") {
-          const s = activeKill.sightline;
-          if (s.killer_u != null && s.killer_v != null && s.victim_u != null && s.victim_v != null) {
-            const lg = new THREE.Group();
-            const kp = uvToWorld(s.killer_u, s.killer_v);
-            const vp = uvToWorld(s.victim_u, s.victim_v);
-            const isSniper = Boolean(activeKill.is_sniper || /operator|marshal|outlaw/i.test(activeKill.weapon_name || ""));
-            const age = Math.max(0.02, Math.min(1.9, curT - (activeKill.clock_seconds ?? curT)));
-            const burstProg = Math.min(1, age / 1.1);
-
-            const curve = new THREE.QuadraticBezierCurve3(
-              new THREE.Vector3(kp.x, 0.56, kp.z),
-              new THREE.Vector3((kp.x + vp.x) / 2, isSniper ? 1.85 : 1.1, (kp.z + vp.z) / 2),
-              new THREE.Vector3(vp.x, 0.48, vp.z),
-            );
-            const tube = new THREE.Mesh(
-              new THREE.TubeGeometry(curve, 20, isSniper ? 0.055 : 0.032, 6, false),
-              new THREE.MeshBasicMaterial({ color: isSniper ? 0xff4655 : 0x38bdf8 }),
-            );
-
-            const shockScale = 0.25 + burstProg * 1.45;
-            const impactRing = new THREE.Mesh(
-              new THREE.RingGeometry(0.24, 0.4, 24),
-              new THREE.MeshBasicMaterial({
-                color: isSniper ? 0xff4655 : 0xfef08a,
-                side: THREE.DoubleSide,
-                transparent: true,
-                opacity: Math.max(0.1, 1 - burstProg),
-              }),
-            );
-            impactRing.rotation.x = -Math.PI / 2;
-            impactRing.position.set(vp.x, 0.08, vp.z);
-            impactRing.scale.set(shockScale, shockScale, 1);
-            lg.add(tube, impactRing);
-
-            const sparkMat = new THREE.MeshBasicMaterial({
-              color: isSniper ? 0xfbbf24 : 0x7ee0ff,
+        if (activeKill?.type === "kill" && activeKillKey && activeKillKey !== activeReplayCalloutKey) {
+          const sightline = activeKill.sightline;
+          if (sightline.killer_u != null && sightline.killer_v != null && sightline.victim_u != null && sightline.victim_v != null) {
+            const killer = uvToWorld(sightline.killer_u, sightline.killer_v);
+            const victim = uvToWorld(sightline.victim_u, sightline.victim_v);
+            const weapon = (activeKill.weapon_name || "WEAPON UNRECORDED").toUpperCase();
+            const calloutText = `${activeKill.killer.toUpperCase()} → ${activeKill.victim.toUpperCase()} · ${weapon}${activeKill.callout ? ` · ${activeKill.callout.toUpperCase()}` : ""}`;
+            const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+              map: createHeatCalloutTexture(calloutText, activeKill.is_sniper ? "#FF4655" : "#00D8FF"),
               transparent: true,
-              opacity: Math.max(0.08, 1 - burstProg),
-            });
-            for (let sp = 0; sp < 10; sp += 1) {
-              const ang = (sp / 10) * Math.PI * 2;
-              const rad = 0.14 + burstProg * 0.95;
-              const spark = new THREE.Mesh(sharedSparkGeo, sparkMat);
-              spark.position.set(
-                vp.x + Math.cos(ang) * rad,
-                0.42 + Math.sin(burstProg * Math.PI) * 0.45 + (sp % 3) * 0.06,
-                vp.z + Math.sin(ang) * rad,
-              );
-              spark.rotation.y = -ang;
-              lg.add(spark);
-            }
-
-            bundle.replayGroup.add(lg);
-            activeReplayLaser = lg;
+              depthTest: false,
+            }));
+            sprite.scale.set(2.45, 0.42, 1);
+            sprite.position.set((killer.x + victim.x) / 2, 1.38, (killer.z + victim.z) / 2);
+            bundle.replayGroup.add(sprite);
+            activeReplayCallout = sprite;
+            activeReplayCalloutKey = activeKillKey;
           }
+        }
+        if (activeReplayCallout && activeKill?.type === "kill" && typeof activeKill.clock_seconds === "number") {
+          const age = curT - activeKill.clock_seconds;
+          activeReplayCallout.position.y = 1.38 + Math.min(0.2, age * 0.08);
+          activeReplayCallout.material.opacity = age > 1.8 ? Math.max(0, (2.2 - age) / 0.4) : 1;
+        }
+
+        const sightline = activeKill?.type === "kill" ? activeKill.sightline : null;
+        const effectAge = activeKill?.type === "kill" && typeof activeKill.clock_seconds === "number"
+          ? curT - activeKill.clock_seconds
+          : Infinity;
+        const effectKey = live.autoCam && activeKill?.type === "kill" && effectAge <= 0.65 && sightline?.killer_u != null && sightline.killer_v != null && sightline.victim_u != null && sightline.victim_v != null
+          ? activeKillKey
+          : "";
+        if (activeReplayKillKey !== effectKey) {
+          if (activeReplayLaser) {
+            bundle.replayGroup.remove(activeReplayLaser);
+            disposeKillEffect(activeReplayLaser);
+            activeReplayLaser = null;
+          }
+          activeReplayKillKey = effectKey;
+          if (effectKey && activeKill?.type === "kill" && sightline) {
+            const killer = uvToWorld(sightline.killer_u!, sightline.killer_v!);
+            const victim = uvToWorld(sightline.victim_u!, sightline.victim_v!);
+            const sniper = Boolean(activeKill.is_sniper || /operator|marshal|outlaw/i.test(activeKill.weapon_name || ""));
+            const tint = sniper ? 0xff4655 : 0x38bdf8;
+            const curve = new THREE.QuadraticBezierCurve3(
+              new THREE.Vector3(killer.x, 0.56, killer.z),
+              new THREE.Vector3((killer.x + victim.x) / 2, sniper ? 1.55 : 1.05, (killer.z + victim.z) / 2),
+              new THREE.Vector3(victim.x, 0.48, victim.z),
+            );
+            const beamMaterial = new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.92, depthWrite: false });
+            const impactMaterial = new THREE.MeshBasicMaterial({ color: sniper ? 0xff4655 : 0xfef08a, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
+            const sparkMaterial = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.95, depthWrite: false });
+            const muzzleMaterial = new THREE.MeshBasicMaterial({ color: 0xfff1a8, transparent: true, opacity: 1, depthWrite: false });
+            const beam = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, sniper ? 0.05 : 0.032, 6, false), beamMaterial);
+            const impact = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.38, 24), impactMaterial);
+            impact.rotation.x = -Math.PI / 2;
+            impact.position.set(victim.x, 0.075, victim.z);
+            const projectile = new THREE.Mesh(sharedFlashGeo, muzzleMaterial);
+            const muzzle = new THREE.Mesh(sharedFlashGeo, muzzleMaterial);
+            muzzle.position.set(killer.x, 0.56, killer.z);
+            const sparks: THREE.Mesh[] = [];
+            for (let sparkIndex = 0; sparkIndex < 8; sparkIndex += 1) {
+              const spark = new THREE.Mesh(sharedSparkGeo, sparkMaterial);
+              sparks.push(spark);
+            }
+            const effect = new THREE.Group();
+            effect.add(beam, impact, projectile, muzzle, ...sparks);
+            effect.userData.aegisKillEffect = { curve, beamMaterial, impact, impactMaterial, projectile, muzzle, muzzleMaterial, sparks, sparkMaterial, victim };
+            bundle.replayGroup.add(effect);
+            activeReplayLaser = effect;
+          }
+        }
+        if (activeReplayLaser) {
+          const effect = activeReplayLaser.userData.aegisKillEffect as {
+            curve: THREE.QuadraticBezierCurve3;
+            beamMaterial: THREE.MeshBasicMaterial;
+            impact: THREE.Mesh;
+            impactMaterial: THREE.MeshBasicMaterial;
+            projectile: THREE.Mesh;
+            muzzle: THREE.Mesh;
+            muzzleMaterial: THREE.MeshBasicMaterial;
+            sparks: THREE.Mesh[];
+            sparkMaterial: THREE.MeshBasicMaterial;
+            victim: { x: number; z: number };
+          };
+          const progress = Math.max(0, Math.min(1, effectAge / 0.65));
+          const opacity = 1 - progress;
+          effect.beamMaterial.opacity = opacity * 0.92;
+          effect.impactMaterial.opacity = opacity * 0.9;
+          effect.impact.scale.setScalar(0.3 + progress * 1.5);
+          effect.projectile.position.copy(effect.curve.getPoint(progress));
+          effect.projectile.scale.setScalar(0.08 + opacity * 0.1);
+          effect.muzzleMaterial.opacity = opacity;
+          effect.muzzle.scale.setScalar(0.08 + Math.sin(progress * Math.PI) * 0.22);
+          effect.sparkMaterial.opacity = opacity;
+          effect.sparks.forEach((spark, sparkIndex) => {
+            const angle = (sparkIndex / effect.sparks.length) * Math.PI * 2;
+            const radius = 0.1 + progress * 0.5;
+            spark.position.set(
+              effect.victim.x + Math.cos(angle) * radius,
+              0.34 + Math.sin(progress * Math.PI) * 0.36,
+              effect.victim.z + Math.sin(angle) * radius,
+            );
+            spark.rotation.y = -angle;
+          });
         }
       } else {
         // MODE C: STATIC 3D WAR ROOM (with Live Smoke-Occlusion Physics against Operator Sightlines!)
+        clearReplayKillEffects();
         spikeBeacon.visible = false;
         for (const node of agentMeshes.values()) node.group.visible = false;
         if (liveFxGroup.children.length > 0) liveFxGroup.clear();
-        if (throwArcsGroup.children.length > 0) disposeGroup(throwArcsGroup, false, true);
-        if (activeReplayLaser && bundle) {
-          bundle.replayGroup.remove(activeReplayLaser);
-          disposeGroup(activeReplayLaser);
-          activeReplayLaser = null;
-        }
+        if (throwArcsGroup.children.length > 0) clearThrowArcs();
 
         const fxBucket = Math.floor(elapsed * 4);
         if (fxBucket !== lastFxBucket) {
@@ -1580,7 +1819,7 @@ export default function HoloArena3D({
             lastShownPov = povNode.label;
             setPovLabel(povNode.label.toUpperCase());
           }
-          const ang = povNode.fovCone.rotation.z;
+          const ang = povNode.fovCone.rotation.y;
           const fwdX = Math.cos(ang);
           const fwdZ = -Math.sin(ang);
           const px = povNode.group.position.x;
@@ -1588,8 +1827,8 @@ export default function HoloArena3D({
 
           const desiredCam = new THREE.Vector3(px - fwdX * 1.95, 1.18, pz - fwdZ * 1.95);
           const desiredLook = new THREE.Vector3(px + fwdX * 2.9, 0.56, pz + fwdZ * 2.9);
-          povCamPos.lerp(desiredCam, 0.09);
-          povLookAt.lerp(desiredLook, 0.11);
+          povCamPos.lerp(desiredCam, cameraDamping);
+          povLookAt.lerp(desiredLook, cameraDamping);
           camera.position.copy(povCamPos);
           camera.lookAt(povLookAt);
         } else {
@@ -1601,8 +1840,8 @@ export default function HoloArena3D({
           const sweep = elapsed * 0.28;
           const desiredCam = new THREE.Vector3(Math.sin(sweep) * 5.2, 1.55, Math.cos(sweep) * 5.2);
           const desiredLook = new THREE.Vector3(Math.sin(sweep + 0.9) * 1.4, 0.45, Math.cos(sweep + 0.9) * 1.4);
-          povCamPos.lerp(desiredCam, 0.06);
-          povLookAt.lerp(desiredLook, 0.08);
+          povCamPos.lerp(desiredCam, cameraDamping);
+          povLookAt.lerp(desiredLook, cameraDamping);
           camera.position.copy(povCamPos);
           camera.lookAt(povLookAt);
         }
@@ -1622,11 +1861,11 @@ export default function HoloArena3D({
           targetTheta = orbitTargetRef.current.theta + Math.sin(elapsed * 0.8) * 0.24;
         }
 
-        camState.tx += (targetTx - camState.tx) * 0.075;
-        camState.tz += (targetTz - camState.tz) * 0.075;
-        camState.radius += (targetRadius - camState.radius) * 0.075;
-        camState.phi += (targetPhi - camState.phi) * 0.075;
-        camState.theta += (targetTheta - camState.theta) * 0.075;
+        camState.tx += (targetTx - camState.tx) * cameraDamping;
+        camState.tz += (targetTz - camState.tz) * cameraDamping;
+        camState.radius += (targetRadius - camState.radius) * cameraDamping;
+        camState.phi += (targetPhi - camState.phi) * cameraDamping;
+        camState.theta += (targetTheta - camState.theta) * cameraDamping;
 
         const sinPhi = Math.sin(camState.phi);
         camera.position.set(
@@ -1639,7 +1878,7 @@ export default function HoloArena3D({
         camera.lookAt(camState.tx, 0.2, camState.tz);
       }
 
-      composer.render();
+      renderer.render(scene, camera);
     };
 
     animate();
@@ -1655,7 +1894,7 @@ export default function HoloArena3D({
       renderer.domElement.removeEventListener("wheel", onWheel);
       onCanvasReadyRef.current?.(null);
       liveFxGroup.clear();
-      disposeGroup(throwArcsGroup, false, true);
+      clearThrowArcs();
       disposeGroup(occlusionGroup, false, true);
       disposeGroup(wallsGroup);
       disposeGroup(beaconsGroup);
@@ -1665,23 +1904,27 @@ export default function HoloArena3D({
       disposeGroup(staticGroup);
       disposeGroup(ribbonsGroup);
       disposeGroup(replayGroup);
-      sharedSmokeDomeGeo.dispose();
-      sharedSmokeWireGeo.dispose();
+      sharedSmokeShellGeo.dispose();
+      sharedSmokeRimGeo.dispose();
       sharedFlashGeo.dispose();
-      sharedReconGeo.dispose();
       sharedRingGeo.dispose();
       sharedDeathBarGeo.dispose();
+      sharedBarrierBeamGeo.dispose();
+      sharedControlGeo.dispose();
+      sharedWaveGeo.dispose();
       sharedSparkGeo.dispose();
       sharedThrowOrbGeo.dispose();
       sharedOccHitGeo.dispose();
       sharedSpikeCoreGeo.dispose();
       sharedSpikeRingGeo.dispose();
       sharedSmokeCoreMat.dispose();
-      sharedSmokeWireMat.dispose();
+      sharedSmokeRimMat.dispose();
       sharedFlashNovaMat.dispose();
       sharedFlashRingMat.dispose();
-      sharedReconDomeMat.dispose();
       sharedReconRingMat.dispose();
+      sharedControlMat.dispose();
+      sharedBarrierMat.dispose();
+      sharedWaveMat.dispose();
       sharedDeathMat.dispose();
       sharedArcSmokeMat.dispose();
       sharedArcFlashMat.dispose();
@@ -1698,7 +1941,6 @@ export default function HoloArena3D({
       fallbackTex.dispose();
       roughMap.dispose();
       slabMat.dispose();
-      composer.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === mount) {
         mount.removeChild(renderer.domElement);
@@ -1990,66 +2232,34 @@ export default function HoloArena3D({
       });
     }
 
-    if (replay && replay.timeline.length > 0) {
-      const kills = replay.timeline.filter((e) => e.type === "kill");
-      const fb = kills[0];
-      if (fb && fb.type === "kill" && fb.sightline.victim_u != null && fb.sightline.victim_v != null) {
-        const p = uvToWorld(fb.sightline.victim_u, fb.sightline.victim_v);
-        const sp = new THREE.Sprite(
-          new THREE.SpriteMaterial({
-            map: createHeatCalloutTexture(`FB +27.7% // ${(fb.killer || "ACE").toUpperCase()}`, "#FBBF24"),
-            transparent: true,
-            depthTest: false,
-          }),
-        );
-        sp.scale.set(1.9, 0.43, 1);
-        sp.position.set(p.x, 1.38, p.z);
-        bundle.calloutGroup.add(sp);
-      }
-      if (kills.length >= 3) {
-        const last = kills[kills.length - 1];
-        if (last.type === "kill" && last.sightline.killer_u != null && last.sightline.killer_v != null) {
-          const p = uvToWorld(last.sightline.killer_u, last.sightline.killer_v);
-          const sp = new THREE.Sprite(
-            new THREE.SpriteMaterial({
-              map: createHeatCalloutTexture(`${kills.length}K CLUSTER // ${(last.killer || "VCT").toUpperCase()}`, "#FF4655"),
-              transparent: true,
-              depthTest: false,
-            }),
-          );
-          sp.scale.set(1.9, 0.43, 1);
-          sp.position.set(p.x, 1.72, p.z);
-          bundle.calloutGroup.add(sp);
-        }
-      }
-    }
-
     stamps.forEach((st, idx) => {
       const pos = uvToWorld(st.u, st.v);
       const grp = new THREE.Group();
       grp.position.set(pos.x, 0.02, pos.z);
       if (st.kind === "smoke") {
         const core = new THREE.Mesh(
-          new THREE.SphereGeometry(0.66, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-          new THREE.MeshStandardMaterial({
-            color: 0x3b1a6b,
-            emissive: 0x1e1b4b,
-            roughness: 0.85,
-            transparent: true,
-            opacity: 0.76,
-            side: THREE.DoubleSide,
-          }),
+          new THREE.SphereGeometry(0.66, 24, 16),
+          new THREE.MeshBasicMaterial({ color: 0x6d5bd0, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }),
         );
         const rim = new THREE.Mesh(
-          new THREE.SphereGeometry(0.71, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
-          new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.32 }),
+          new THREE.SphereGeometry(0.7, 24, 16),
+          new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.12, side: THREE.BackSide, depthWrite: false }),
         );
         grp.add(core, rim);
         bundle.smokes.push({ group: grp, phase: idx * 0.7 });
+      } else if (st.kind === "recon") {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.18, 0.28, 24),
+          new THREE.MeshBasicMaterial({ color: 0x00d8ff, transparent: true, opacity: 0.72, side: THREE.DoubleSide }),
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.035;
+        grp.add(ring);
+        bundle.smokes.push({ group: grp, phase: idx * 1.3 });
       } else {
         const gem = new THREE.Mesh(
           new THREE.OctahedronGeometry(0.24),
-          new THREE.MeshBasicMaterial({ color: st.kind === "flash" ? 0xfbbf24 : 0x10b981 }),
+          new THREE.MeshBasicMaterial({ color: st.kind === "flash" ? 0xfbbf24 : 0xa78bfa }),
         );
         gem.position.y = 0.56;
         grp.add(gem);
@@ -2072,11 +2282,16 @@ export default function HoloArena3D({
       }}
     >
       <div className="holo3d-hud-bar">
-        <span className="holo3d-hud-label">
+        <span
+          className="holo3d-hud-label"
+          title={replay ? "Breadcrumbs interpolate recorded waypoint/event positions; they are not continuous motion or aim telemetry." : undefined}
+        >
           {camPreset === "pov"
             ? `CHASE-CAM POV // LOCKED: ${povLabel} \u00b7 CLICK ANY 3D AGENT TO SWITCH`
             : playbookSim
               ? "AEGIS-9 // 3D EXECUTE \u00b7 SMOKE OCCLUSION \u00b7 THROW ARCS"
+              : replay
+                ? "AEGIS-9 3D // RECORDED-POSITION TRAILS · INTERPOLATED"
               : "AEGIS-9 3D // CLICK ARCS OR AGENTS \u00b7 DRAG ORBIT"}
         </span>
         <div className="holo3d-cam-presets">

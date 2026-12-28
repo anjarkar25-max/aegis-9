@@ -51,6 +51,14 @@ interface HudSlot {
   deathTime: number | null;
 }
 
+interface ReplayTickerItem {
+  id: string;
+  time: number;
+  label: string;
+  count: number;
+  deployableKey: string | null;
+}
+
 function resolveAgentIcon(riotAssets: RiotAssetBundle | null, agentName: string | null): string | null {
   if (!agentName) return null;
   const low = agentName.trim().toLowerCase();
@@ -108,16 +116,17 @@ export default function VctReplayHud({
           if (vName) {
             const key = vName.toLowerCase();
             const existing = byPlayer.get(key);
-            const dt = typeof ev.clock_seconds === "number" ? ev.clock_seconds : null;
             if (existing) {
-              existing.deathTime = dt;
+              if (typeof ev.clock_seconds === "number" && Number.isFinite(ev.clock_seconds)) {
+                existing.deathTime = ev.clock_seconds;
+              }
             } else {
               byPlayer.set(key, {
                 player: vName,
                 team: vTeam || "DEF",
                 isAttack: firstTeam ? vTeam.toLowerCase() === firstTeam : false,
                 agent: (er.victim_agent as string | undefined) || null,
-                deathTime: dt,
+                deathTime: typeof ev.clock_seconds === "number" && Number.isFinite(ev.clock_seconds) ? ev.clock_seconds : null,
               });
             }
           }
@@ -159,10 +168,75 @@ export default function VctReplayHud({
     };
   }, [replay, replayTrails, playhead]);
 
-  if (!hud) return null;
+  const ticker = useMemo(() => {
+    if (!replay) return [];
+
+    const ordered = replay.timeline
+      .map((event, index) => ({ event, index }))
+      .filter(({ event }) => typeof event.clock_seconds === "number" && Number.isFinite(event.clock_seconds) && event.clock_seconds <= playhead)
+      .map(({ event, index }) => {
+        const time = event.clock_seconds as number;
+        if (event.type === "kill") {
+          return {
+            id: `kill-${index}`,
+            time,
+            label: `${event.killer} → ${event.victim} · ${(event.weapon_name || "WEAPON UNRECORDED").toUpperCase()}`,
+            count: 1,
+            deployableKey: null,
+          } satisfies ReplayTickerItem;
+        }
+        if (event.type === "ability_cast") {
+          const ability = event.ability_name.trim();
+          if (!ability) return null;
+          const normalizedAbility = ability.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+          const deployableKey = /sensor|spycam|camera|trap|tripwire|cage|nanoswarm|alarmbot|turret|barrier mesh|haunt|recon bolt|molly|snake bite|swarm/.test(normalizedAbility)
+            ? `${(event.player || "").toLowerCase()}|${normalizedAbility}`
+            : null;
+          return {
+            id: `ability-${index}`,
+            time,
+            label: `${event.player} · ${(event.agent || "AGENT").toUpperCase()} · ${ability.toUpperCase()}`,
+            count: 1,
+            deployableKey,
+          } satisfies ReplayTickerItem;
+        }
+        if (event.type === "round_outcome") {
+          return {
+            id: `outcome-${index}`,
+            time,
+            label: `ROUND RESULT · ${(event.winner || "UNRECORDED").toUpperCase()}`,
+            count: 1,
+            deployableKey: null,
+          } satisfies ReplayTickerItem;
+        }
+        return null;
+      })
+      .filter((item): item is ReplayTickerItem => item !== null)
+      .sort((a, b) => a.time - b.time);
+
+    const grouped: ReplayTickerItem[] = [];
+    const lastDeployableIndex = new Map<string, number>();
+    for (const item of ordered) {
+      const previousIndex = item.deployableKey ? lastDeployableIndex.get(item.deployableKey) : undefined;
+      const previous = previousIndex === undefined ? undefined : grouped[previousIndex];
+      if (item.deployableKey && previous && item.time - previous.time <= 6) {
+        previous.count += 1;
+        previous.time = item.time;
+        previous.id = item.id;
+      } else {
+        grouped.push({ ...item });
+        if (item.deployableKey) lastDeployableIndex.set(item.deployableKey, grouped.length - 1);
+      }
+    }
+    return grouped.sort((a, b) => a.time - b.time).slice(-5).reverse();
+  }, [replay, playhead]);
+
+  if (!hud && ticker.length === 0) return null;
 
   return (
-    <div aria-label="VCT Live 5v5 Broadcast Scoreboard" className="vct-replay-hud">
+    <div aria-label={hud ? "VCT Live 5v5 Broadcast Scoreboard and Recent Events" : "Recent replay events"} className="vct-replay-hud">
+      {hud && (
+        <>
       <div className="vct-hud-side atk">
         <div className="vct-hud-team-meta">
           <span className="vct-hud-side-tag atk">ATK</span>
@@ -233,6 +307,24 @@ export default function VctReplayHud({
           })}
         </div>
       </div>
+        </>
+      )}
+      {ticker.length > 0 && (
+        <aside aria-label="Recent replay events" className="vct-event-ticker">
+          <span className="vct-event-ticker-title">ROUND FEED</span>
+          {ticker.map((item) => {
+            const totalSeconds = Math.floor(item.time);
+            const clock = `${String(Math.floor(totalSeconds / 60)).padStart(2, "0")}:${String(totalSeconds % 60).padStart(2, "0")}`;
+            return (
+              <div className="vct-event-ticker-row" key={item.id}>
+                <time>{clock}</time>
+                <span>{item.label}</span>
+                {item.count > 1 && <b aria-label={`${item.count} repeated events`}>×{item.count}</b>}
+              </div>
+            );
+          })}
+        </aside>
+      )}
     </div>
   );
 }
