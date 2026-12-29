@@ -5,9 +5,15 @@ import { playSfx } from "@/lib/sfx";
 
 interface AegisBootIntroProps {
   forceOpenToken?: number;
+  killVectorCount?: number | null;
+  abilityCastCount?: number | null;
 }
 
-export default function AegisBootIntro({ forceOpenToken = 0 }: AegisBootIntroProps) {
+export default function AegisBootIntro({
+  forceOpenToken = 0,
+  killVectorCount = null,
+  abilityCastCount = null,
+}: AegisBootIntroProps) {
   const [phase, setPhase] = useState<"active" | "wipe" | "done">("done");
 
   useEffect(() => {
@@ -101,9 +107,9 @@ export default function AegisBootIntro({ forceOpenToken = 0 }: AegisBootIntroPro
         <div className="aegis-boot-telemetry">
           <span>GRID VCT AMERICAS VERIFIED</span>
           <span>&middot;</span>
-          <span>5,028 KILL VECTORS</span>
+          <span>{killVectorCount?.toLocaleString("en-US") ?? "—"} KILL VECTORS</span>
           <span>&middot;</span>
-          <span>25,675 ABILITY CASTS</span>
+          <span>{abilityCastCount?.toLocaleString("en-US") ?? "—"} ABILITY CASTS</span>
           <span>&middot;</span>
           <span style={{ color: "#34D399" }}>0.0% HALLUCINATION</span>
         </div>

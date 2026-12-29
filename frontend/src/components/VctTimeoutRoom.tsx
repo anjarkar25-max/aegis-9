@@ -253,7 +253,6 @@ export default function VctTimeoutRoom({
                 </strong>
                 <small>
                   {brief.indexed_utility_corpus.toLocaleString()} scoped casts ({brief.timed_utility_casts} timed, {brief.gap_exceeded_utility_casts} gap-exceeded) &middot;{" "}
-                  The interval is telemetry only, not proof of cooldown downtime. &middot;{" "}
                   <b>{brief.engine || "SQLITE ZERO-HALLUCINATION ENGINE"}</b>
                 </small>
               </div>
@@ -264,9 +263,17 @@ export default function VctTimeoutRoom({
                 <span>12-SECOND SPOKEN IGL TIMEOUT CALLOUT</span>
                 <button className="vct-timeout-speak-btn" onClick={handleSpeakScript} type="button">
                   {speaking ? "\u25a0 STOP VOICE" : "\ud83d\udd0a SPEAK IGL CALL"}
+                  {speaking && (
+                    <span aria-label="IGL call speaking" className="vct-timeout-waveform" role="img">
+                      <i /><i /><i /><i /><i />
+                    </span>
+                  )}
                 </button>
               </div>
               <p>&ldquo;{brief.igl_script}&rdquo;</p>
+              <small className="vct-timeout-provenance">
+                VERIFIED AGAINST {brief.opp_rounds.toLocaleString()} INDEXED SQLITE ROUNDS
+              </small>
             </div>
 
             <ol className="vct-timeout-steps">

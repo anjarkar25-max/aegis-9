@@ -14,6 +14,7 @@ import {
   getCoachBrief,
   getFeaturedMatchups,
   getLastApiLatencyMs,
+  API_BASE_URL,
   getMaps,
   getMatchupCollision,
   getOperatorProfile,
@@ -27,6 +28,7 @@ import {
   type CoachBrief,
   type EconomyTier,
   type FeaturedMatchup,
+  type KillReplayEvent,
   type MapInfo,
   type MatchupCollision,
   type OperatorProfile,
@@ -337,7 +339,7 @@ useEffect(() => {
       clickLeftRailStudio(/^playbook$/i);
       setAutoDirector({ active: true, step: "ACT 3 / 5 // A* PLAYBOOK 3D EXECUTE ENGINE" });
       playSfx("radar");
-      speakDirectorLine("Switching to Play-book Studio. Computing A-star corridor paths and launching volumetric three-D execution.");
+      speakDirectorLine("Switching to Play-book Studio. Computing A-star corridor paths and launching three-D spatial execution.");
     });
     schedule(14400, () => {
       const btnAuto = Array.from(document.querySelectorAll<HTMLElement>("button")).find((b) => /auto-build/i.test(b.textContent || ""));
@@ -383,7 +385,14 @@ useEffect(() => {
       setProvenanceOpen(true);
       setAutoDirector({ active: true, step: "ACT 5 / 5 // ZERO-HALLUCINATION PROVENANCE SEAL" });
       playSfx("ai");
-      speakDirectorLine("Every insight is verified against five thousand twenty-eight kill vectors and twenty-five thousand six hundred seventy-five ability casts at sub-five-millisecond latency. Ay-jis Nine showcase complete.");
+      const kills = indexedTelemetry?.kills.toLocaleString("en-US");
+      const casts = indexedTelemetry?.abilityCasts.toLocaleString("en-US");
+      const responseTime = indexedTelemetry?.responseMs;
+      speakDirectorLine(
+        `Verified SQLite telemetry: ${kills ?? "indexed"} kill vectors and ${casts ?? "indexed"} ability casts. ` +
+        `${responseTime != null ? `Latest SQLite response, ${responseTime} milliseconds. ` : ""}` +
+        "Three-D spatial execution. Ay-jis Nine showcase complete.",
+      );
     });
 
     schedule(32000, () => {
@@ -409,7 +418,7 @@ useEffect(() => {
     return () => window.removeEventListener("keydown", onDrawerAndEsc);
   }, [autoDirector.active]);
   const [provenanceOpen, setProvenanceOpen] = useState(false);
-  const [latencyHistory, setLatencyHistory] = useState<number[]>([385, 142, 11.4, 4.8, 3.2]);
+  const [latencyHistory, setLatencyHistory] = useState<number[]>([]);
 
 
   function handleVoiceCommand(spoken: string): string {
@@ -498,15 +507,42 @@ useEffect(() => {
   const [spotlightCallout, setSpotlightCallout] = useState<string | null>(null);
   const [apiLatencyMs, setApiLatencyMs] = useState<number | null>(null);
   const [sqliteSizeMb, setSqliteSizeMb] = useState<number | null>(null);
+  const [indexedTelemetry, setIndexedTelemetry] = useState<{
+    series: number;
+    rounds: number;
+    kills: number;
+    abilityCasts: number;
+    responseMs: number;
+  } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "http://127.0.0.1:8000";
-    fetch(`${apiBaseUrl}/api/provenance`, { signal: controller.signal })
+    fetch(`${API_BASE_URL}/api/provenance`, { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
-      .then((payload: { db_size_mb?: unknown } | null) => {
+      .then((payload: {
+        db_size_mb?: unknown;
+        counts?: { series?: unknown; rounds?: unknown; kills?: unknown; ability_casts?: unknown };
+        response_ms?: unknown;
+      } | null) => {
+        const responseMs = typeof payload?.response_ms === "number" ? payload.response_ms : 0;
         if (typeof payload?.db_size_mb === "number" && Number.isFinite(payload.db_size_mb)) {
           setSqliteSizeMb(payload.db_size_mb);
+        }
+        const counts = payload?.counts;
+        if (
+          typeof counts?.series === "number" && typeof counts.rounds === "number" &&
+          typeof counts.kills === "number" && typeof counts.ability_casts === "number"
+        ) {
+          setIndexedTelemetry({
+            series: counts.series,
+            rounds: counts.rounds,
+            kills: counts.kills,
+            abilityCasts: counts.ability_casts,
+            responseMs,
+          });
+        }
+        if (typeof payload?.response_ms === "number" && Number.isFinite(payload.response_ms)) {
+          setApiLatencyMs(payload.response_ms);
         }
       })
       .catch(() => {
@@ -600,20 +636,21 @@ useEffect(() => {
   }, []);
 
   useEffect(() => {
-    if (studioMode !== "players" || !apiConnected || playersLoaded) return;
     let active = true;
     getPlayersProfile({ limit: 50 })
       .then((res) => {
-        if (active) setPlayersList(res.players);
+        if (active) {
+          setPlayersList(res.players);
+          setPlayersLoaded(true);
+        }
       })
-      .catch(() => {})
-      .finally(() => {
+      .catch(() => {
         if (active) setPlayersLoaded(true);
       });
     return () => {
       active = false;
     };
-  }, [studioMode, apiConnected, playersLoaded]);
+  }, []);
 
   useEffect(() => {
     applyTeamAtmosphere(selectedTeam);
@@ -739,10 +776,39 @@ useEffect(() => {
       const selectedReplay = await getRoundReplay(evidence);
       setReplay(selectedReplay);
       setApiLatencyMs(getLastApiLatencyMs());
+      return selectedReplay;
     } catch (error) {
       setReplayError(error instanceof Error ? error.message : "Unable to load round evidence.");
+      return null;
     }
   }, [maps]);
+
+  const openCoachEvidence = useCallback(async (evidence: RoundEvidence) => {
+    setStudioMode("war_room");
+    setView25D(true);
+    await openEvidence(evidence);
+  }, [openEvidence]);
+
+  const dropCoachCounterSmoke = useCallback(async (evidence: RoundEvidence) => {
+    setStudioMode("war_room");
+    setView25D(true);
+    const selectedReplay = await openEvidence(evidence);
+    if (!selectedReplay) return;
+    const kills = selectedReplay.timeline.filter(
+      (event): event is KillReplayEvent => event.type === "kill",
+    );
+    const hasKillOrigin = (event: KillReplayEvent) =>
+      event.sightline.killer_u != null && event.sightline.killer_v != null;
+    const target = kills.find((event) => event.is_sniper && hasKillOrigin(event))
+      ?? kills.find(hasKillOrigin);
+    if (!target || target.sightline.killer_u == null || target.sightline.killer_v == null) {
+      setReplayError("3D ROUND OPENED · THIS ROUND HAS NO RECORDED KILL ORIGIN FOR A SMOKE MARKER.");
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("aegis-drop-antiop-smoke", {
+      detail: { u: target.sightline.killer_u, v: target.sightline.killer_v },
+    }));
+  }, [openEvidence]);
 
   const clearReplay = useCallback(() => {
     setReplay(null);
@@ -1112,6 +1178,8 @@ useEffect(() => {
         <main className="war-room-main">
           {studioMode === "players" ? (
             <PlayerDossierLab
+              activeTeam={selectedTeam}
+              activeOpponentTeam={opponentTeam}
               loading={playersLoading}
               onDeployToWarRoom={(teamName, mapName) => {
                 setSelectedTeam(teamName);
@@ -1178,7 +1246,8 @@ useEffect(() => {
             maps={maps}
             onClockChange={setClockBucket}
             onEconomyChange={setEconomyTier}
-            onEvidenceSelect={openEvidence}
+            onEvidenceSelect={openCoachEvidence}
+            onCounterSmokeDrop={dropCoachCounterSmoke}
             onMapChange={handleSelectMap}
             onOpponentChange={handleOpponentChange}
             onSideChange={setSide}
@@ -1313,7 +1382,10 @@ useEffect(() => {
           <button onClick={stopAutoDirector} type="button">STOP [ESC]</button>
         </div>
       )}
-      <AegisBootIntro />
+      <AegisBootIntro
+        abilityCastCount={indexedTelemetry?.abilityCasts}
+        killVectorCount={indexedTelemetry?.kills}
+      />
       {slashNonce > 0 && <div aria-hidden="true" className="aegis-studio-slash" key={slashNonce} />}
       <ProvenanceModal
         latencyHistory={latencyHistory}
@@ -1327,7 +1399,11 @@ useEffect(() => {
           <div className="cast-marquee-track">
             <div className="cast-marquee-content">
               <span>CLOUD9 VCT TACTICAL OS &middot; OFFICIAL GRID TELEMETRY</span>
-              <span>15 VCT SERIES &middot; 718 ROUNDS &middot; 5,028 KILL VECTORS &middot; 25,675 ABILITY CASTS</span>
+              <span>
+                {indexedTelemetry
+                  ? `${indexedTelemetry.series.toLocaleString("en-US")} VCT SERIES · ${indexedTelemetry.rounds.toLocaleString("en-US")} ROUNDS · ${indexedTelemetry.kills.toLocaleString("en-US")} KILL VECTORS · ${indexedTelemetry.abilityCasts.toLocaleString("en-US")} ABILITY CASTS`
+                  : "SQLITE TELEMETRY COUNTS LOADING"}
+              </span>
               <span>ZERO-HALLUCINATION SQLITE COMPOSITE ENGINE + GEMINI 2.5 FLASH VISION</span>
               <span>HOTKEYS: [1-8] STUDIOS &middot; [V] VOICE OS &middot; [P] PROVENANCE SEAL &middot; [C] EXIT 4K CAST</span>
             </div>

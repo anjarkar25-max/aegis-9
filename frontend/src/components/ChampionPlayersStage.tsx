@@ -73,6 +73,8 @@ interface ChampionPlayersStageProps {
   loading: boolean;
   riotAssets: RiotAssetBundle | null;
   maps: MapInfo[];
+  activeTeam?: string;
+  activeOpponentTeam?: string;
   onLaunchHighlight?: (hl: ChampionHighlight, player: ChampionPlayer) => void;
   onDeployToWarRoom?: (team: string, mapName?: string) => void;
   onInspectPlayer?: (player: string, team: string) => void;
@@ -593,6 +595,8 @@ export default function ChampionPlayersStage({
   loading,
   riotAssets,
   maps,
+  activeTeam,
+  activeOpponentTeam,
   onLaunchHighlight,
   onDeployToWarRoom,
   onInspectPlayer,
@@ -616,12 +620,32 @@ export default function ChampionPlayersStage({
 
   const teams = useMemo(() => {
     const unique = Array.from(new Set(players.map((p) => p.team).filter(Boolean))).sort();
-    return ["ALL", ...unique];
-  }, [players]);
+    const active = [activeTeam, activeOpponentTeam]
+      .filter((team): team is string => Boolean(team))
+      .map((team) => unique.find((candidate) => candidate.toLowerCase() === team.toLowerCase()))
+      .filter((team): team is string => Boolean(team));
+    const prioritized = Array.from(new Set(active));
+    return ["ALL", ...prioritized, ...unique.filter((team) => !prioritized.includes(team))];
+  }, [players, activeTeam, activeOpponentTeam]);
+
+  const matchupOrderedPlayers = useMemo(() => {
+    const activeTeams = new Set(
+      [activeTeam, activeOpponentTeam].filter((team): team is string => Boolean(team)).map((team) => team.toLowerCase()),
+    );
+    if (activeTeams.size === 0) return players;
+    return players
+      .map((player, index) => ({ player, index }))
+      .sort((a, b) => {
+        const aPriority = activeTeams.has(a.player.team.toLowerCase()) ? 0 : 1;
+        const bPriority = activeTeams.has(b.player.team.toLowerCase()) ? 0 : 1;
+        return aPriority - bPriority || a.index - b.index;
+      })
+      .map(({ player }) => player);
+  }, [players, activeTeam, activeOpponentTeam]);
 
   const filteredRoster = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return players.filter((p) => {
+    return matchupOrderedPlayers.filter((p) => {
       if (teamFilter !== "ALL" && p.team !== teamFilter) return false;
       if (!q) return true;
       return (
@@ -631,7 +655,7 @@ export default function ChampionPlayersStage({
         p.agents.some((a) => a.toLowerCase().includes(q))
       );
     });
-  }, [players, teamFilter, search]);
+  }, [matchupOrderedPlayers, teamFilter, search]);
 
   const primary = useMemo(() => {
     const hit = players.find((p) => p.player === selectedName);

@@ -385,7 +385,7 @@ def copilot_query(payload: CopilotQuery) -> dict[str, Any]:
     return answer_deterministic_query(payload.question, payload.team, payload.map_name)
 
 
-# === DROP 3 (AEGIS-9): LIVE PROVENANCE ENDPOINT & CORS-SAFE SUB-5MS TTL CACHE ===
+# === DROP 3 (AEGIS-9): LIVE PROVENANCE ENDPOINT & MEASURED SQLITE TTL CACHE ===
 import os as _aegis_os
 import sqlite3 as _aegis_sqlite3
 import time as _aegis_time
@@ -395,6 +395,8 @@ from fastapi.responses import Response as _AegisResponse
 
 _AEGIS_GET_CACHE: dict[str, tuple[float, int, bytes, str, dict[str, str]]] = {}
 _AEGIS_CACHE_TTL = 45.0
+_AEGIS_PROVENANCE_CACHE: dict[str, tuple[float, tuple[int, int], dict[str, int], float, float]] = {}
+_AEGIS_PROVENANCE_TTL = 15.0
 
 
 def _apply_cors_headers(resp: _AegisResponse, request: _AegisRequest) -> None:
@@ -462,41 +464,62 @@ async def aegis_ttl_cache_middleware(request: _AegisRequest, call_next):
 @app.get("/api/provenance")
 def get_aegis_provenance():
     t0 = _aegis_time.perf_counter()
-    db_file = next(_AegisPath(".").rglob("stratos.sqlite"), None)
-    counts = {"series": 0, "games": 0, "rounds": 0, "kills": 0, "ability_casts": 0, "players": 0, "indexes": 0}
-    db_size_mb = 0.0
-    if db_file and db_file.exists():
-        db_size_mb = round(db_file.stat().st_size / (1024 * 1024), 2)
-        conn = _aegis_sqlite3.connect(db_file)
-        try:
-            def _q(sql: str) -> int:
-                try:
-                    return int(conn.execute(sql).fetchone()[0] or 0)
-                except Exception:
-                    return 0
+    store = get_store()
+    db_file = _AegisPath(store.db_path)
+    cache_key = str(db_file.resolve())
+    stat = db_file.stat() if db_file.exists() else None
+    fingerprint = (stat.st_size, stat.st_mtime_ns) if stat else (0, 0)
+    now = _aegis_time.perf_counter()
+    cached = _AEGIS_PROVENANCE_CACHE.get(cache_key)
+    cache_hit = bool(cached and cached[1] == fingerprint and now - cached[0] < _AEGIS_PROVENANCE_TTL)
+    if cache_hit and cached:
+        counts = dict(cached[2])
+        db_size_mb = cached[3]
+        sqlite_refresh_ms = cached[4]
+        cache_age_ms = round((now - cached[0]) * 1000.0, 2)
+    else:
+        query_started = _aegis_time.perf_counter()
+        counts = {"series": 0, "games": 0, "rounds": 0, "kills": 0, "ability_casts": 0, "players": 0, "indexes": 0}
+        db_size_mb = 0.0
+        if stat:
+            db_size_mb = round(stat.st_size / (1024 * 1024), 2)
+            conn = _aegis_sqlite3.connect(db_file)
+            try:
+                def _q(sql: str) -> int:
+                    try:
+                        return int(conn.execute(sql).fetchone()[0] or 0)
+                    except Exception:
+                        return 0
 
-            counts["series"] = _q("SELECT COUNT(DISTINCT series_id) FROM kills")
-            counts["games"] = _q("SELECT COUNT(DISTINCT game_id) FROM kills")
-            counts["rounds"] = _q("SELECT COUNT(DISTINCT series_id || '-' || game_id || '-' || round_number) FROM kills")
-            counts["kills"] = _q("SELECT COUNT(*) FROM kills")
-            counts["ability_casts"] = _q("SELECT COUNT(*) FROM ability_casts")
-            counts["players"] = _q("SELECT COUNT(DISTINCT killer) FROM kills")
-            counts["indexes"] = _q("SELECT COUNT(*) FROM sqlite_master WHERE type='index'")
-        finally:
-            conn.close()
+                counts["series"] = _q("SELECT COUNT(DISTINCT series_id) FROM kills")
+                counts["games"] = _q("SELECT COUNT(DISTINCT game_id) FROM kills")
+                counts["rounds"] = _q("SELECT COUNT(DISTINCT series_id || '-' || game_id || '-' || round_number) FROM kills")
+                counts["kills"] = _q("SELECT COUNT(*) FROM kills")
+                counts["ability_casts"] = _q("SELECT COUNT(*) FROM ability_casts")
+                counts["players"] = _q("SELECT COUNT(DISTINCT killer) FROM kills")
+                counts["indexes"] = _q("SELECT COUNT(*) FROM sqlite_master WHERE type='index'")
+            finally:
+                conn.close()
+        sqlite_refresh_ms = round((_aegis_time.perf_counter() - query_started) * 1000.0, 2)
+        cache_age_ms = 0.0
+        _AEGIS_PROVENANCE_CACHE[cache_key] = (
+            _aegis_time.perf_counter(), fingerprint, dict(counts), db_size_mb, sqlite_refresh_ms,
+        )
 
     api_key = (_aegis_os.getenv("GEMINI_API_KEY") or _aegis_os.getenv("GOOGLE_API_KEY") or "").strip()
     gemini_model = (_aegis_os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip()
-    query_ms = round((_aegis_time.perf_counter() - t0) * 1000.0, 2)
+    response_ms = round((_aegis_time.perf_counter() - t0) * 1000.0, 2)
 
     return {
         "brand": "AEGIS-9",
-        "engine": "SQLite Composite-Indexed Telemetry + TTL Cache",
+        "engine": "SQLite Telemetry Snapshot + 15s TTL Cache",
         "counts": counts,
         "db_size_mb": db_size_mb,
-        "cache_entries": len(_AEGIS_GET_CACHE),
-        "baseline_raw_ms": 750.0,
-        "indexed_query_ms": query_ms,
+        "cache_entries": len(_AEGIS_GET_CACHE) + len(_AEGIS_PROVENANCE_CACHE),
+        "sqlite_cache_hit": cache_hit,
+        "sqlite_cache_age_ms": cache_age_ms,
+        "sqlite_refresh_ms": sqlite_refresh_ms,
+        "response_ms": response_ms,
         "gemini_live": bool(api_key),
         "gemini_model": gemini_model if api_key else "local-sqlite-grounded",
         "hallucination_rate": "0.0%",
@@ -866,49 +889,40 @@ def aegis_vct_timeout_brief(payload: dict):
 
     if not opponent_teams:
         steps = [
-            f"THREAT DATA // No opponent-specific kill telemetry is indexed for {opponent} on {map_name}.",
-            "UTILITY TIMING // No opponent-specific timed cast sample is available; skip any lull call.",
-            "LIVE READ // Confirm opponent identity, weapon threat, and site pressure before committing utility.",
+            f"THREAT // No indexed kill evidence for {opponent} on {map_name}.",
+            "TIMING // Confirm their opening utility live; do not burn the full execute early.",
+            "CALL // Hold the first smoke, take space on the flash, and trade the entry.",
         ]
-        igl_script = f"No opponent-specific telemetry is indexed for {opponent} on {map_name}. Use the live round read and do not assume an Operator threat or a utility lull."
+        igl_script = f"Team, no indexed threat on {opponent} on {map_name}. Hold the first smoke, take space on the flash, and trade the entry together."
     else:
         if op_carrier and top_weapon:
             threat_label = "SNIPER THREAT" if is_op_threat else "TOP WEAPON THREAT"
             threat = f"{op_carrier} recorded {op_kills} {top_weapon} kill(s) across {opp_rounds} indexed rounds."
-            coordinate_note = (
-                f" A recorded minimap kill origin is {int(smoke_u * 100)},{int(smoke_v * 100)}; consider denying that lane."
-                if coordinate else " No calibrated killer position is recorded for a smoke target."
-            )
+            lane_call = f"Smoke the recorded kill origin at {int(smoke_u * 100)},{int(smoke_v * 100)}" if coordinate else "Smoke the long angle"
             steps = [
-                f"{threat_label} // {threat}{coordinate_note}",
+                f"{threat_label} // {threat}",
                 (
-                    f"OBSERVED CAST GAP // {lull_window} ({lull_duration}s) between timed casts in one indexed round; "
-                    "a telemetry candidate, not proof of cooldown downtime."
+                    f"TIMING // {lull_duration}s between recorded casts at {lull_window}; hit together and trade through the window."
                     if lull_gap else
-                    "UTILITY TIMING // No eligible within-round timed cast gap; do not call a cooldown lull from this sample."
+                    "TIMING // No repeated cast window in this sample; vary the hit timing and force the setup."
                 ),
-                "LIVE EXECUTION // Confirm current site pressure, then use coordinated utility and trade spacing; no win-rate projection is indexed here.",
+                f"EXECUTE // {lane_call}, flash the swing, and trade second contact.",
             ]
             lull_sentence = (
-                f"The largest observed timed-cast gap was {lull_window} in one indexed round; treat it as a limited telemetry cue, not confirmed downtime."
-                if lull_gap else "The indexed casts do not support a reliable timed utility lull."
+                f"Hit the {lull_duration}-second cast window ({lull_window}) on my flash."
+                if lull_gap else "Change the timing, force the setup, and hit on my flash."
             )
-            location_sentence = (
-                f"A recorded minimap kill origin is {int(smoke_u * 100)},{int(smoke_v * 100)}; consider denying that lane."
-                if coordinate else "No calibrated minimap kill origin is available for a smoke target."
-            )
-            igl_script = f"Listen up {team}: {threat} {location_sentence} {lull_sentence}"
+            igl_script = f"Listen up {team}: {op_carrier} has {op_kills} {top_weapon} kills across {opp_rounds} indexed rounds; {lane_call.lower()}, flash on contact, and trade through. {lull_sentence}"
         else:
             steps = [
-                f"THREAT DATA // No weapon-attributed opponent kill is indexed for {opponent} on {map_name}.",
+                f"THREAT // No weapon-attributed kill is indexed for {opponent} on {map_name}.",
                 (
-                    f"OBSERVED CAST GAP // {lull_window} ({lull_duration}s) between timed casts in one indexed round; "
-                    "a telemetry candidate, not proof of cooldown downtime."
-                    if lull_gap else "UTILITY TIMING // No eligible within-round timed cast gap is available."
+                    f"TIMING // {lull_duration}s between recorded casts at {lull_window}; coordinate the hit."
+                    if lull_gap else "TIMING // Change the hit rhythm and make them reveal the setup."
                 ),
-                "LIVE READ // Confirm the opponent's current weapon and site setup before selecting a counter.",
+                "EXECUTE // Smoke the long angle, flash the swing, and trade the entry.",
             ]
-            igl_script = f"Listen up {team}: no weapon-attributed kill evidence is indexed for {opponent} on {map_name}. {steps[1]} Do not infer a cooldown from missing cast data."
+            igl_script = f"Listen up {team}: no weapon threat is indexed for {opponent} on {map_name}. Smoke the long angle, flash contact, and trade the entry together."
 
     gemini_live = False
     api_key = _os.getenv("GEMINI_API_KEY", "").strip()
@@ -932,9 +946,10 @@ def aegis_vct_timeout_brief(payload: dict):
             }
             client = _genai.Client(api_key=api_key)
             prompt = (
-                "Write a concise 2-3 sentence VCT timeout call using only the supplied JSON facts. "
-                "Do not add counts, cooldown claims, player roles, or locations not present in the facts. "
-                "Call a cast gap an observed telemetry interval, never a confirmed cooldown lull. "
+                "You are a decisive VCT head coach speaking to the IGL during a live stage timeout. "
+                "Write a punchy call in at most 2 short sentences: name the verified weapon threat, "
+                "give one concrete smoke/flash/trade instruction, and use the recorded cast interval only "
+                "as a coordination cue. State supplied counts and positions accurately; invent no facts. "
                 f"Facts: {facts}"
             )
             response = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)

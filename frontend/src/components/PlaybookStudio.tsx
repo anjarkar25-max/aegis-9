@@ -119,6 +119,56 @@ function evalTokenPosition(token: PlaybookToken, t: number): { u: number; v: num
   return { u: last.u, v: last.v, angle: Math.atan2(last.v - prev.v, last.u - prev.u) };
 }
 
+function getSeparatedTokenPositions(
+  tokens: PlaybookToken[],
+  time: number,
+  rect: { x: number; y: number; width: number; height: number },
+) {
+  const points = tokens.map((token, index) => {
+    const position = evalTokenPosition(token, time);
+    return {
+      id: token.id,
+      index,
+      angle: position.angle,
+      x: rect.x + position.u * rect.width,
+      y: rect.y + position.v * rect.height,
+    };
+  });
+  const minDistance = 28;
+  const clamp = (point: typeof points[number]) => {
+    point.x = Math.max(rect.x + 15, Math.min(rect.x + rect.width - 15, point.x));
+    point.y = Math.max(rect.y + 15, Math.min(rect.y + rect.height - 15, point.y));
+  };
+
+  for (let pass = 0; pass < 8; pass += 1) {
+    let moved = false;
+    for (let first = 0; first < points.length; first += 1) {
+      for (let second = first + 1; second < points.length; second += 1) {
+        const a = points[first];
+        const b = points[second];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance >= minDistance) continue;
+        const angle = distance > 0.001 ? Math.atan2(dy, dx) : (a.index + b.index + 1) * 0.73;
+        const push = (minDistance - distance) * 0.5;
+        const offsetX = Math.cos(angle) * push;
+        const offsetY = Math.sin(angle) * push;
+        a.x -= offsetX;
+        a.y -= offsetY;
+        b.x += offsetX;
+        b.y += offsetY;
+        clamp(a);
+        clamp(b);
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+
+  return new Map(points.map(({ id, x, y, angle }) => [id, { x, y, angle }]));
+}
+
 function rayCircleDist(ox: number, oy: number, dx: number, dy: number, cx: number, cy: number, r: number): number | null {
   const fx = ox - cx;
   const fy = oy - cy;
@@ -165,7 +215,8 @@ export default function PlaybookStudio({
     items: [],
   });
   const [activeId, setActiveId] = useState<string | undefined>(undefined);
-  const [playName, setPlayName] = useState("Custom VCT Execute");
+  const [playName, setPlayName] = useState("");
+  const [playNameEdited, setPlayNameEdited] = useState(false);
   const [playTeam, setPlayTeam] = useState(selectedTeam || teams[0] || "Cloud9");
   const [playOpp, setPlayOpp] = useState(opponentTeam || "");
   const [autoBuilding, setAutoBuilding] = useState(false);
@@ -202,6 +253,17 @@ export default function PlaybookStudio({
     () => maps.find((m) => m.name.toLowerCase() === selectedMap.toLowerCase()) ?? maps[0] ?? null,
     [maps, selectedMap],
   );
+  const generatedPlayName = useMemo(() => {
+    const mapLabel = (activeMapInfo?.name || selectedMap || "VCT").toUpperCase();
+    const opponentLabel = playOpp
+      .replace(/\b(ESPORTS|GAMING|TEAM|CLUB)\b/gi, "")
+      .replace(/[^a-z0-9]/gi, "")
+      .slice(0, 8)
+      .toUpperCase();
+    const structure = triggers.length >= 2 ? "UTILITY EXECUTE" : "COUNTER SETUP";
+    return `${mapLabel} // ${opponentLabel ? `ANTI-${opponentLabel}` : "COUNTER"} ${structure}`;
+  }, [activeMapInfo?.name, playOpp, selectedMap, triggers.length]);
+  const displayedPlayName = !playNameEdited && !activeId ? generatedPlayName : playName;
 
   // Sync playbooks list from SQLite on mount
   useEffect(() => {
@@ -422,6 +484,7 @@ export default function PlaybookStudio({
         ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
       }
       rectRef.current = rect;
+      const separatedTokenPositions = getSeparatedTokenPositions(st.tokens, t, rect);
 
       // Subtle tactical grid
       ctx.strokeStyle = "rgba(148,163,184,0.1)";
@@ -710,8 +773,9 @@ export default function PlaybookStudio({
       // Draw 10 Gliding Agent Tokens
       for (const tok of st.tokens) {
         const pos = evalTokenPosition(tok, t);
-        const px = rect.x + pos.u * rect.width;
-        const py = rect.y + pos.v * rect.height;
+        const visualPos = separatedTokenPositions.get(tok.id);
+        const px = visualPos?.x ?? rect.x + pos.u * rect.width;
+        const py = visualPos?.y ?? rect.y + pos.v * rect.height;
         const isSel = tok.id === st.selectedTokenId;
         const isHovered = tok.id === st.hoveredTokenId;
         const color = tok.team === "attack" ? "#00AEEF" : "#FF4655";
@@ -767,7 +831,7 @@ export default function PlaybookStudio({
         ctx.shadowBlur = 0;
 
         ctx.translate(px, py);
-        ctx.rotate(pos.angle);
+        ctx.rotate(visualPos?.angle ?? pos.angle);
         ctx.beginPath();
         ctx.moveTo(11.5, -3.1);
         ctx.lineTo(19, 0);
@@ -866,10 +930,11 @@ export default function PlaybookStudio({
 
     // Move tool: hit-test tokens at current simTime
     let hitId: string | null = null;
+    const separatedPositions = getSeparatedTokenPositions(tokens, simTimeRef.current, r);
     for (const tok of tokens) {
-      const pos = evalTokenPosition(tok, simTime);
-      const px = r.x + pos.u * r.width;
-      const py = r.y + pos.v * r.height;
+      const pos = separatedPositions.get(tok.id);
+      const px = pos?.x ?? r.x + evalTokenPosition(tok, simTime).u * r.width;
+      const py = pos?.y ?? r.y + evalTokenPosition(tok, simTime).v * r.height;
       if (Math.hypot(x - px, y - py) <= 18) {
         hitId = tok.id;
         break;
@@ -891,11 +956,11 @@ export default function PlaybookStudio({
     if (!dragId) {
       const { x, y } = pointerToUv(event);
       const r = rectRef.current;
+      const separatedPositions = getSeparatedTokenPositions(tokens, simTimeRef.current, r);
       const nextHoveredId = [...tokens].reverse().find((tok) => {
-        const pos = evalTokenPosition(tok, simTimeRef.current);
-        const px = r.x + pos.u * r.width;
-        const py = r.y + pos.v * r.height;
-        return Math.hypot(x - px, y - py) <= 18;
+        const pos = separatedPositions.get(tok.id);
+        if (!pos) return false;
+        return Math.hypot(x - pos.x, y - pos.y) <= 18;
       })?.id ?? null;
       setHoveredTokenId((current) => current === nextHoveredId ? current : nextHoveredId);
       return;
@@ -917,6 +982,7 @@ export default function PlaybookStudio({
   function loadRecord(rec: PlaybookRecord) {
     setActiveId(rec.id);
     setPlayName(rec.name);
+    setPlayNameEdited(true);
     setPlayTeam(rec.team);
     setPlaySide(rec.side === "defense" ? "defense" : "attack");
     setNotes(rec.notes || "");
@@ -940,6 +1006,7 @@ export default function PlaybookStudio({
       });
       setActiveId(undefined);
       setPlayName(built.name);
+      setPlayNameEdited(true);
       setNotes(built.notes);
       setTokens(routeTokensThroughCorridors(built.payload.tokens, walkableGridRef.current));
       setTriggers(built.payload.triggers);
@@ -962,7 +1029,7 @@ export default function PlaybookStudio({
     try {
       const saved = await savePlaybook({
         id: activeId,
-        name: playName.trim() || "Untitled Strat",
+        name: displayedPlayName.trim() || "Untitled Strat",
         map_name: activeMapInfo?.name || selectedMap || "Ascent",
         team: playTeam,
         side: playSide,
@@ -1010,7 +1077,7 @@ export default function PlaybookStudio({
       .map((tok) => `${tok.agent.toUpperCase()} (${tok.label}): ${tok.waypoints.length} waypoint(s)`);
 
     exportStageBinderPdf({
-      title: playName,
+      title: displayedPlayName,
       subtitle: `${playSide.toUpperCase()} PLAYBOOK EXECUTE`,
       team: playTeam,
       mapName: activeMapInfo?.name || selectedMap,
@@ -1055,7 +1122,7 @@ export default function PlaybookStudio({
             className="layer-toggle"
             onClick={() => {
               setActiveId(undefined);
-              setPlayName(`${activeMapInfo?.name ?? "Map"} Execute`);
+              setPlayNameEdited(false);
               setTokens(createDefaultTokens());
               setTriggers(createDefaultTriggers());
               setPlaying(false);
@@ -1073,9 +1140,12 @@ export default function PlaybookStudio({
           <input
             aria-label="Playbook name"
             className="roster-search"
-            onChange={(e) => setPlayName(e.target.value)}
+            onChange={(e) => {
+              setPlayNameEdited(true);
+              setPlayName(e.target.value);
+            }}
             placeholder="Strat name..."
-            value={playName}
+            value={displayedPlayName}
           />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
             <select
@@ -1179,7 +1249,7 @@ export default function PlaybookStudio({
         <div className="panel-heading">
           <div>
             <div className="eyebrow">60FPS TACTICAL SANDBOX &middot; RAYCAST SMOKE OCCLUSION</div>
-            <h2>{activeMapInfo?.name ?? selectedMap} &middot; {playName}</h2>
+            <h2>{activeMapInfo?.name ?? selectedMap} &middot; {displayedPlayName}</h2>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <button

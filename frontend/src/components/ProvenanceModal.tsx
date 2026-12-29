@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { API_BASE_URL } from "@/lib/api";
 
 interface ProvenancePayload {
   brand: string;
@@ -16,8 +17,11 @@ interface ProvenancePayload {
   };
   db_size_mb: number;
   cache_entries: number;
-  baseline_raw_ms: number;
-  indexed_query_ms: number;
+  response_ms: number;
+  sqlite_cache_hit: boolean;
+  sqlite_cache_age_ms: number;
+  sqlite_refresh_ms: number;
+  raw_grid_poll_ms?: number;
   gemini_live: boolean;
   gemini_model: string;
   hallucination_rate: string;
@@ -42,8 +46,7 @@ export default function ProvenanceModal({
   useEffect(() => {
     if (!open) return;
     let active = true;
-    const base = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:8001";
-    fetch(`${base}/api/provenance`)
+    fetch(`${API_BASE_URL}/api/provenance`)
       .then((r) => (r.ok ? r.json() : null))
       .then((json: ProvenancePayload | null) => {
         if (active && json) setData(json);
@@ -64,7 +67,8 @@ export default function ProvenanceModal({
 
   if (!open) return null;
 
-  const samples = latencyHistory.length > 1 ? latencyHistory : [420, 180, 12, 4.2, latestLatencyMs ?? 3.8];
+  const currentMs = data?.response_ms ?? latestLatencyMs ?? null;
+  const samples = latencyHistory.length > 0 ? latencyHistory : currentMs == null ? [0] : [currentMs];
   const maxVal = Math.max(25, ...samples);
   const sparkPts = samples
     .map((v, idx) => {
@@ -74,8 +78,9 @@ export default function ProvenanceModal({
     })
     .join(" ");
 
-  const currentMs = latestLatencyMs ?? data?.indexed_query_ms ?? 3.8;
-  const speedup = Math.max(1, Math.round((data?.baseline_raw_ms ?? 750) / Math.max(1, currentMs)));
+  const speedup = data?.raw_grid_poll_ms != null && currentMs != null
+    ? Math.max(1, Math.round(data.raw_grid_poll_ms / Math.max(1, currentMs)))
+    : null;
 
   return (
     <div
@@ -99,7 +104,7 @@ export default function ProvenanceModal({
 
         <div className="prov-seal-row">
           <div className="prov-seal-badge">
-            <strong>{data?.hallucination_rate ?? "0.0%"} HALLUCINATION</strong>
+            <strong>{data?.hallucination_rate ?? "—"} HALLUCINATION</strong>
             <span>100% SQLITE GRID TELEMETRY GROUNDED</span>
           </div>
           <div className={`prov-seal-badge${data?.gemini_live ? " live" : " warn"}`}>
@@ -107,44 +112,48 @@ export default function ProvenanceModal({
             <span>{data?.gemini_live ? `MODEL: ${data.gemini_model}` : "SET GEMINI_API_KEY IN .ENV FOR LIVE VISION"}</span>
           </div>
           <div className="prov-seal-badge speed">
-            <strong>{speedup}x SPEEDUP</strong>
-            <span>750 ms RAW JSONL &#8594; {currentMs.toFixed(1)} ms</span>
+            <strong>{speedup != null ? `${speedup}x SPEEDUP` : `${currentMs == null ? "—" : currentMs.toFixed(1)} ms LOCAL SQLITE`}</strong>
+            <span>
+              {speedup != null
+                ? `${data?.raw_grid_poll_ms?.toFixed(1)} ms measured raw poll → ${currentMs?.toFixed(1)} ms`
+                : `Measured response · ${data?.sqlite_cache_hit ? `TTL cache ${data.sqlite_cache_age_ms.toFixed(0)} ms old` : `SQLite refresh ${data?.sqlite_refresh_ms.toFixed(1) ?? "—"} ms`}`}
+            </span>
           </div>
         </div>
 
         <div className="prov-corpus-grid">
           <div className="prov-stat">
             <span>VCT SERIES</span>
-            <strong>{data?.counts.series ?? 15}</strong>
+            <strong>{data?.counts.series.toLocaleString("en-US") ?? "—"}</strong>
           </div>
           <div className="prov-stat">
             <span>ROUNDS INDEXED</span>
-            <strong>{data?.counts.rounds ?? 718}</strong>
+            <strong>{data?.counts.rounds.toLocaleString("en-US") ?? "—"}</strong>
           </div>
           <div className="prov-stat">
             <span>KILL VECTORS</span>
-            <strong>{(data?.counts.kills ?? 5028).toLocaleString()}</strong>
+            <strong>{data?.counts.kills.toLocaleString("en-US") ?? "—"}</strong>
           </div>
           <div className="prov-stat">
             <span>ABILITY CASTS</span>
-            <strong>{(data?.counts.ability_casts ?? 25675).toLocaleString()}</strong>
+            <strong>{data?.counts.ability_casts.toLocaleString("en-US") ?? "—"}</strong>
           </div>
           <div className="prov-stat">
             <span>PRO PLAYERS</span>
-            <strong>{data?.counts.players ?? 50}</strong>
+            <strong>{data?.counts.players.toLocaleString("en-US") ?? "—"}</strong>
           </div>
           <div className="prov-stat">
             <span>SQLITE INDEXES</span>
-            <strong>{data?.counts.indexes ?? 12}</strong>
+            <strong>{data?.counts.indexes.toLocaleString("en-US") ?? "—"}</strong>
           </div>
         </div>
 
         <div className="prov-spark-card">
           <div className="prov-spark-head">
-            <span>LIVE API LATENCY SPARKLINE (X-PROCESS-TIME-MS)</span>
+            <span>MEASURED API RESPONSE LATENCY</span>
             <strong>
-              LATEST: {currentMs.toFixed(1)} ms &middot; CACHE KEYS: {data?.cache_entries ?? 0} &middot; DB:{" "}
-              {data?.db_size_mb ?? 14.2} MB
+              LATEST: {currentMs?.toFixed(1) ?? "—"} ms &middot; CACHE KEYS: {data?.cache_entries ?? "—"} &middot; DB:{" "}
+              {data?.db_size_mb ?? "—"} MB
             </strong>
           </div>
           <svg className="prov-spark-svg" viewBox="0 0 280 60">
@@ -154,7 +163,7 @@ export default function ProvenanceModal({
         </div>
 
         <div className="prov-footer">
-          <span>SOURCE: {data?.data_source ?? "Official GRID VCT Americas Telemetry"}</span>
+          <span>SOURCE: {data?.data_source ?? "Awaiting live provenance"}</span>
           <span>HOTKEYS: [1-7] STUDIOS &middot; [V] VOICE OS &middot; [C] 4K CAST &middot; [P] PROVENANCE</span>
         </div>
       </div>

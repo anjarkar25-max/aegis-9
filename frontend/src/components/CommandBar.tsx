@@ -37,6 +37,7 @@ interface CommandBarProps {
   onClockChange: (bucket: ClockBucket) => void;
   onVoiceAction?: (action: "toggle_25d" | "toggle_heatmap") => void;
   onEvidenceSelect: (round: RoundEvidence) => void;
+  onCounterSmokeDrop: (round: RoundEvidence) => void;
 }
 
 type PickerMenu = "team" | "opponent" | "map" | "economy" | "clock" | null;
@@ -126,6 +127,7 @@ export default function CommandBar({
   onClockChange,
   onVoiceAction,
   onEvidenceSelect,
+  onCounterSmokeDrop,
 }: CommandBarProps) {
   const [openMenu, setOpenMenu] = useState<PickerMenu>(null);
   const [question, setQuestion] = useState("");
@@ -672,7 +674,7 @@ export default function CommandBar({
 
       {aiError && <p className="copilot-error" role="alert">{aiError}</p>}
       {aiResult && (
-        <div className="copilot-answer floating-ai-drawer" aria-live="polite">
+        <div className="copilot-answer floating-ai-drawer copilot-intel-panel" aria-live="polite">
           <div className="answer-copy">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
@@ -720,6 +722,31 @@ export default function CommandBar({
                 {aiResult.confidence_label.replace("_", " ")}
               </span>
               {aiResult.single_match_spike && <span className="warning-inline">SINGLE-MATCH SPIKE</span>}
+            </div>
+            <div className="copilot-action-row">
+              <button
+                className="copilot-replay-action primary"
+                disabled={!aiResult.evidence_rounds[0]}
+                onClick={() => {
+                  const evidence = aiResult.evidence_rounds[0];
+                  if (evidence) onEvidenceSelect(evidence);
+                }}
+                type="button"
+              >
+                JUMP TO ROUND
+              </button>
+              <button
+                className="copilot-replay-action"
+                disabled={!aiResult.evidence_rounds[0]}
+                onClick={() => {
+                  const evidence = aiResult.evidence_rounds[0];
+                  if (evidence) onCounterSmokeDrop(evidence);
+                }}
+                title="Open the cited replay in 3D and place a smoke only at a recorded kill origin"
+                type="button"
+              >
+                DROP COUNTER-SMOKE IN 3D
+              </button>
             </div>
           </div>
           <div className="answer-evidence">

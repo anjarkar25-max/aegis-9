@@ -89,6 +89,10 @@ def test_timeout_brief_uses_normalized_team_and_map_evidence(
     assert brief["smoke_v"] == pytest.approx(0.41)
     assert brief["engine"] == "SQLITE ZERO-HALLUCINATION ENGINE"
     assert "MIBR-Sniper" in brief["igl_script"]
+    assert "indexed rounds" in brief["igl_script"]
+    assert "trade through" in brief["igl_script"]
+    assert "not proof of cooldown" not in brief["igl_script"]
+    assert "no win-rate projection" not in " ".join(brief["steps"]).lower()
 
 
 def test_timeout_brief_handles_all_solo_and_unmatched_opponent_without_inventing_data(
@@ -115,7 +119,8 @@ def test_timeout_brief_handles_all_solo_and_unmatched_opponent_without_inventing
     assert brief["smoke_v"] is None
     assert brief["lull_window"] is None
     assert brief["indexed_utility_corpus"] == 0
-    assert "No opponent-specific telemetry" in brief["igl_script"]
+    assert "no indexed threat" in brief["igl_script"].lower()
+    assert "trade the entry together" in brief["igl_script"]
 
     unmatched = TestClient(main.app).post(
         "/api/timeout/brief",
@@ -132,3 +137,26 @@ def test_timeout_brief_handles_all_solo_and_unmatched_opponent_without_inventing
     assert wrong_map.json()["op_carrier"] is None
     assert wrong_map.json()["opp_rounds"] == 0
     assert wrong_map.json()["lull_window"] is None
+
+
+def test_provenance_uses_configured_store_and_reports_real_ttl_cache(
+    monkeypatch: pytest.MonkeyPatch, timeout_store: Store
+) -> None:
+    monkeypatch.setattr(main, "get_store", lambda: timeout_store)
+    main._AEGIS_PROVENANCE_CACHE.clear()
+
+    client = TestClient(main.app)
+    first = client.get("/api/provenance")
+    second = client.get("/api/provenance")
+
+    assert first.status_code == second.status_code == 200
+    initial = first.json()
+    cached = second.json()
+    assert initial["counts"]["kills"] == 3
+    assert initial["counts"]["ability_casts"] == 5
+    assert initial["sqlite_cache_hit"] is False
+    assert cached["sqlite_cache_hit"] is True
+    assert cached["sqlite_cache_age_ms"] >= 0
+    assert initial["sqlite_refresh_ms"] >= 0
+    assert cached["response_ms"] >= 0
+    assert "baseline_raw_ms" not in cached

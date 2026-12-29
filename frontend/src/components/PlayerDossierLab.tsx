@@ -23,6 +23,8 @@ interface PlayerDossierLabProps {
   players: PlayerDossier[];
   loading: boolean;
   riotAssets: RiotAssetBundle | null;
+  activeTeam?: string;
+  activeOpponentTeam?: string;
   onWatchHighlight: (round: RoundEvidence) => void;
   onDeployToWarRoom: (team: string, mapName?: string) => void;
   onInspectPlayer?: (player: string, team: string) => void;
@@ -210,7 +212,16 @@ function normalizePlayer(raw: PlayerDossier): ChampionPlayer {
   };
 }
 
-export default function PlayerDossierLab({ players, loading, riotAssets, onWatchHighlight, onDeployToWarRoom, onInspectPlayer }: PlayerDossierLabProps) {
+export default function PlayerDossierLab({
+  players,
+  loading,
+  riotAssets,
+  activeTeam,
+  activeOpponentTeam,
+  onWatchHighlight,
+  onDeployToWarRoom,
+  onInspectPlayer,
+}: PlayerDossierLabProps) {
   const [fetched, setFetched] = useState<{ loaded: boolean; items: PlayerDossier[] }>({
     loaded: false,
     items: [],
@@ -261,6 +272,8 @@ export default function PlayerDossierLab({ players, loading, riotAssets, onWatch
     <ChampionPlayersStage
       loading={isLoading}
       maps={resolvedMaps}
+      activeTeam={activeTeam}
+      activeOpponentTeam={activeOpponentTeam}
       onDeployToWarRoom={onDeployToWarRoom}
       onInspectPlayer={onInspectPlayer}
       onLaunchHighlight={(hl) => {
