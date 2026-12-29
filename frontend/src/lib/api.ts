@@ -1,5 +1,5 @@
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "http://127.0.0.1:8000";
+const configuredApiBase = process.env.NEXT_PUBLIC_API_BASE?.trim();
+export const API_BASE_URL = (configuredApiBase || "http://127.0.0.1:8001").replace(/\/+$/, "");
 
 let lastApiLatencyMs: number | null = null;
 

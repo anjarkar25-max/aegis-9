@@ -1,0 +1,14 @@
+.git
+.venv
+**/.venv
+**/__pycache__
+**/*.pyc
+frontend
+data/cache
+*.sqlite
+*.sqlite.gz
+*.zst
+*.jsonl
+meta/*.csv
+val
+val-ability-supplements

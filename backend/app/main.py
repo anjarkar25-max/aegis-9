@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 # === AEGIS-9 AUTO .ENV LOADER ===
+from contextlib import asynccontextmanager
 import os as _env_os
 from pathlib import Path as _EnvPath
 
@@ -21,7 +22,7 @@ for _cand_env in (_EnvPath(__file__).resolve().parents[2] / ".env", _EnvPath.cwd
 
 import re
 import time
-from typing import Any
+from typing import Any, AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -44,20 +45,38 @@ from backend.app.analytics.strat_critic import critique_drawn_strat
 from backend.app.analytics.player_profiler import get_players_profile
 from backend.app.analytics.veto_highlights import get_highlights_vault, get_veto_matrix
 from backend.app.analytics.playbooks import auto_build_counter_strat, delete_playbook, list_playbooks, save_playbook
+from backend.app.core.db_bootstrap import bootstrap_database
 from backend.app.core.riot_assets import get_riot_assets_payload
 from backend.app.core.store import get_store
 
 
-app = FastAPI(title="STRATOS Analytics API", version="2.1.0")
+_DEFAULT_CORS_ORIGINS = "http://localhost:3001,http://127.0.0.1:3001"
+_VERCEL_ORIGIN_REGEX = (
+    r"^(?:https://[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.vercel\.app|"
+    r"http://(?:localhost|127\.0\.0\.1):3000)$"
+)
+
+
+def _configured_cors_origins(value: str | None = None) -> list[str]:
+    raw = _env_os.getenv("CORS_ORIGINS", _DEFAULT_CORS_ORIGINS) if value is None else value
+    return list(dict.fromkeys(origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()))
+
+
+def _is_allowed_cors_origin(origin: str) -> bool:
+    return origin in _configured_cors_origins() or re.fullmatch(_VERCEL_ORIGIN_REGEX, origin) is not None
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    bootstrap_database()
+    yield
+
+
+app = FastAPI(title="STRATOS Analytics API", version="2.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:3001",
-        "http://127.0.0.1:3001",
-    ],
-    allow_origin_regex=r"^http://(localhost|127\.0\.0\.1):\d+$",
+    allow_origins=_configured_cors_origins(),
+    allow_origin_regex=_VERCEL_ORIGIN_REGEX,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -402,9 +421,14 @@ _AEGIS_PROVENANCE_TTL = 15.0
 def _apply_cors_headers(resp: _AegisResponse, request: _AegisRequest) -> None:
     origin = request.headers.get("origin")
     if origin:
-        resp.headers["Access-Control-Allow-Origin"] = origin
-        resp.headers["Access-Control-Allow-Credentials"] = "true"
         resp.headers["Vary"] = "Origin"
+        if _is_allowed_cors_origin(origin):
+            resp.headers["Access-Control-Allow-Origin"] = origin
+            resp.headers["Access-Control-Allow-Credentials"] = "true"
+        else:
+            for header in ("Access-Control-Allow-Origin", "Access-Control-Allow-Credentials"):
+                if header in resp.headers:
+                    del resp.headers[header]
     else:
         resp.headers.setdefault("Access-Control-Allow-Origin", "*")
     resp.headers["Access-Control-Expose-Headers"] = "X-Process-Time-Ms, X-Aegis-Cache"

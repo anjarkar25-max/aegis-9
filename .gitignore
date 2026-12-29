@@ -27,5 +27,6 @@ val-ability-supplements/
 !.env.example
 *.parquet
 *.sqlite
+*.sqlite.gz
 *.duckdb
 stl-hackathon-2026-grid-starter/
