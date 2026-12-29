@@ -658,6 +658,7 @@ export default function HoloArena3D({
   const [recoveryKey, setRecoveryKey] = useState(0);
   const [inspected, setInspected] = useState<Inspected3DTarget | null>(null);
   const [siteNotice, setSiteNotice] = useState<{ label: string; seconds: number | null; estimated: boolean } | null>(null);
+  const [occlusionStats, setOcclusionStats] = useState<{ severed: number; total: number }>({ severed: 0, total: 0 });
   const orbitTargetRef = useRef({ theta: -0.36, phi: 0.74, radius: 11.2, tx: 0, tz: 0 });
   const cameraPoseRef = useRef({ theta: -0.36, phi: 0.74, radius: 11.2, tx: 0, tz: 0 });
   const focusPinRef = useRef<{ x: number; z: number } | null>(null);
@@ -913,7 +914,12 @@ export default function HoloArena3D({
     const sharedWaveGeo = new THREE.PlaneGeometry(2.6, 0.82);
     const sharedSparkGeo = new THREE.BoxGeometry(0.06, 0.06, 0.16);
     const sharedThrowOrbGeo = new THREE.SphereGeometry(0.095, 8, 8);
-    const sharedOccHitGeo = new THREE.SphereGeometry(0.11, 10, 10);
+    const sharedOccHitGeo = new THREE.SphereGeometry(0.12, 12, 12);
+    const sharedOccBeamGeo = new THREE.BoxGeometry(1, 0.042, 0.078);
+    const sharedOccRibbonGeo = new THREE.PlaneGeometry(1, 0.36);
+    sharedOccRibbonGeo.rotateX(-Math.PI / 2);
+    const sharedOccShieldGeo = new THREE.RingGeometry(0.17, 0.29, 24);
+    sharedOccShieldGeo.rotateX(-Math.PI / 2);
     const sharedSpikeCoreGeo = new THREE.OctahedronGeometry(0.24, 0);
     const sharedSpikeRingGeo = new THREE.RingGeometry(0.45, 0.58, 28);
     const sharedSpikeCountdownGeo = new THREE.RingGeometry(0.92, 1.02, 48);
@@ -981,8 +987,11 @@ export default function HoloArena3D({
     const sharedOrbSmokeMat = new THREE.MeshBasicMaterial({ color: 0xd8b4fe });
     const sharedOrbFlashMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
     const sharedOrbReconMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
-    const sharedOccRedMat = new THREE.LineBasicMaterial({ color: 0xff3b52, transparent: true, opacity: 0.92 });
-    const sharedOccGreenMat = new THREE.LineBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.86 });
+    const sharedOccRedMat = new THREE.MeshBasicMaterial({ color: 0xff3b52, transparent: true, opacity: 0.92, depthWrite: false });
+    const sharedOccGreenMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.86, depthWrite: false });
+    const sharedOccRibbonRedMat = new THREE.MeshBasicMaterial({ color: 0xff3b52, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
+    const sharedOccRibbonGreenMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false });
+    const sharedOccShieldMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
     const sharedOccHitMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
     const sharedSpikeCoreMat = new THREE.MeshBasicMaterial({ color: 0xff4655 });
     const sharedSpikeWireMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, wireframe: true });
@@ -1297,41 +1306,66 @@ export default function HoloArena3D({
       activeReplayCalloutKey = "";
     };
 
+    let lastOccKey = "";
+    const setOcclusionStatsIfChanged = (severed: number, total: number) => {
+      const key = `${severed}/${total}`;
+      if (key === lastOccKey) return;
+      lastOccKey = key;
+      setOcclusionStats({ severed, total });
+    };
+
+    const addSightBeam = (x1: number, z1: number, x2: number, z2: number, cleared: boolean) => {
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.04) return;
+      const angle = Math.atan2(-dz, dx);
+      const mx = (x1 + x2) / 2;
+      const mz = (z1 + z2) / 2;
+
+      const beam = new THREE.Mesh(sharedOccBeamGeo, cleared ? sharedOccGreenMat : sharedOccRedMat);
+      beam.position.set(mx, 0.24, mz);
+      beam.rotation.y = angle;
+      beam.scale.set(len, 1, 1);
+
+      const ribbon = new THREE.Mesh(sharedOccRibbonGeo, cleared ? sharedOccRibbonGreenMat : sharedOccRibbonRedMat);
+      ribbon.position.set(mx, 0.048, mz);
+      ribbon.rotation.y = angle;
+      ribbon.scale.set(len, 1, 1);
+
+      occlusionGroup.add(beam, ribbon);
+    };
+
     const renderSmokeOcclusionRays = (
       activeSmokes: Array<{ x: number; z: number; r: number }>,
       sightRays: Array<{ ax: number; az: number; bx: number; bz: number }>,
     ) => {
-      disposeGroup(occlusionGroup, false, true);
-      if (sightRays.length === 0) return;
+      occlusionGroup.clear();
+      if (sightRays.length === 0) {
+        setOcclusionStatsIfChanged(0, 0);
+        return;
+      }
 
+      let severedCount = 0;
       for (const ray of sightRays) {
         const hitT = activeSmokes.length > 0 ? segmentSmokeIntersectT(ray.ax, ray.az, ray.bx, ray.bz, activeSmokes) : null;
         if (hitT !== null) {
+          severedCount += 1;
           const hx = ray.ax + (ray.bx - ray.ax) * hitT;
           const hz = ray.az + (ray.bz - ray.az) * hitT;
-          const redGeo = new THREE.BufferGeometry().setFromPoints([
-            new THREE.Vector3(ray.ax, 0.24, ray.az),
-            new THREE.Vector3(hx, 0.24, hz),
-          ]);
-          const greenGeo = new THREE.BufferGeometry().setFromPoints([
-            new THREE.Vector3(hx, 0.24, hz),
-            new THREE.Vector3(ray.bx, 0.24, ray.bz),
-          ]);
+          addSightBeam(ray.ax, ray.az, hx, hz, false);
+          addSightBeam(hx, hz, ray.bx, ray.bz, true);
+
           const hitOrb = new THREE.Mesh(sharedOccHitGeo, sharedOccHitMat);
           hitOrb.position.set(hx, 0.28, hz);
-          occlusionGroup.add(
-            new THREE.Line(redGeo, sharedOccRedMat),
-            new THREE.Line(greenGeo, sharedOccGreenMat),
-            hitOrb,
-          );
+          const shieldRing = new THREE.Mesh(sharedOccShieldGeo, sharedOccShieldMat);
+          shieldRing.position.set(hx, 0.062, hz);
+          occlusionGroup.add(hitOrb, shieldRing);
         } else {
-          const fullGeo = new THREE.BufferGeometry().setFromPoints([
-            new THREE.Vector3(ray.ax, 0.24, ray.az),
-            new THREE.Vector3(ray.bx, 0.24, ray.bz),
-          ]);
-          occlusionGroup.add(new THREE.Line(fullGeo, sharedOccRedMat));
+          addSightBeam(ray.ax, ray.az, ray.bx, ray.bz, false);
         }
       }
+      setOcclusionStatsIfChanged(severedCount, sightRays.length);
     };
 
     let lastSiteNoticeKey = "";
@@ -1549,7 +1583,8 @@ export default function HoloArena3D({
             }
             renderSmokeOcclusionRays(activeSmokeCircles, occRays);
           } else {
-            disposeGroup(occlusionGroup, false, true);
+            occlusionGroup.clear();
+            setOcclusionStatsIfChanged(0, 0);
           }
         }
       } else if (bundle && live.replay && live.replayTrails.length > 0) {
@@ -1772,7 +1807,8 @@ export default function HoloArena3D({
             }
             renderSmokeOcclusionRays(activeSmokeCircles, occRays);
           } else {
-            disposeGroup(occlusionGroup, false, true);
+            occlusionGroup.clear();
+            setOcclusionStatsIfChanged(0, 0);
           }
         }
 
@@ -1926,7 +1962,8 @@ export default function HoloArena3D({
               });
             renderSmokeOcclusionRays(activeSmokeCircles, rays);
           } else {
-            disposeGroup(occlusionGroup, false, true);
+            occlusionGroup.clear();
+            setOcclusionStatsIfChanged(0, 0);
           }
         }
       }
@@ -2055,7 +2092,7 @@ export default function HoloArena3D({
       onCanvasReadyRef.current?.(null);
       liveFxGroup.clear();
       clearThrowArcs();
-      disposeGroup(occlusionGroup, false, true);
+      occlusionGroup.clear();
       disposeGroup(wallsGroup);
       disposeGroup(beaconsGroup);
       disposeGroup(siteControlGroup);
@@ -2076,6 +2113,9 @@ export default function HoloArena3D({
       sharedSparkGeo.dispose();
       sharedThrowOrbGeo.dispose();
       sharedOccHitGeo.dispose();
+      sharedOccBeamGeo.dispose();
+      sharedOccRibbonGeo.dispose();
+      sharedOccShieldGeo.dispose();
       sharedSpikeCoreGeo.dispose();
       sharedSpikeRingGeo.dispose();
       sharedSpikeCountdownGeo.dispose();
@@ -2096,6 +2136,9 @@ export default function HoloArena3D({
       sharedOrbReconMat.dispose();
       sharedOccRedMat.dispose();
       sharedOccGreenMat.dispose();
+      sharedOccRibbonRedMat.dispose();
+      sharedOccRibbonGreenMat.dispose();
+      sharedOccShieldMat.dispose();
       sharedOccHitMat.dispose();
       sharedSpikeCoreMat.dispose();
       sharedSpikeWireMat.dispose();
@@ -2555,6 +2598,60 @@ export default function HoloArena3D({
           </button>
         </div>
       </div>
+
+      {occlusionOn && occlusionStats.total > 0 && (
+        <div
+          role="status"
+          style={{
+            position: "absolute",
+            left: 14,
+            bottom: 14,
+            zIndex: 22,
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            padding: "7px 12px",
+            background: "rgba(5, 10, 22, 0.9)",
+            border: `1px solid ${occlusionStats.severed > 0 ? "rgba(16, 185, 129, 0.65)" : "rgba(255, 70, 85, 0.55)"}`,
+            borderLeft: `3px solid ${occlusionStats.severed > 0 ? "#10B981" : "#FF4655"}`,
+            borderRadius: 4,
+            fontFamily: "var(--font-mono)",
+            fontSize: 11,
+            letterSpacing: "0.06em",
+            color: "#E2E8F0",
+            pointerEvents: "none",
+            backdropFilter: "blur(6px)",
+          }}
+        >
+          <span
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: "50%",
+              background: occlusionStats.severed > 0 ? "#10B981" : "#FF4655",
+              boxShadow: occlusionStats.severed > 0 ? "0 0 10px #10B981" : "0 0 10px #FF4655",
+            }}
+          />
+          <span style={{ color: "#94A3B8" }}>SIGHTLINES SEVERED</span>
+          <strong style={{ color: occlusionStats.severed > 0 ? "#34D399" : "#FF6B7A", fontSize: 12 }}>
+            {occlusionStats.severed} / {occlusionStats.total}
+          </strong>
+          <span
+            style={{
+              padding: "2px 6px",
+              borderRadius: 3,
+              fontSize: 10,
+              fontWeight: 700,
+              background: occlusionStats.severed > 0 ? "rgba(16, 185, 129, 0.16)" : "rgba(255, 70, 85, 0.16)",
+              color: occlusionStats.severed > 0 ? "#34D399" : "#FF6B7A",
+            }}
+          >
+            {occlusionStats.severed > 0
+              ? `${Math.round((occlusionStats.severed / occlusionStats.total) * 100)}% DENIED`
+              : "EXPOSED ? DROP SMOKE"}
+          </span>
+        </div>
+      )}
 
       {replay && siteNotice && (
         <div className={`holo3d-site-notice${siteNotice.estimated ? " estimated" : " planted"}`} role="status">
