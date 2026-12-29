@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+  <title id="title">AEGIS-9 — VCT &amp; Premier Tactical War Room</title>
+  <desc id="desc">Dark tactical HUD banner with radar grid, cyan and crimson targeting accents, telemetry subtitle, and live cloud deployment status.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#050912" />
+      <stop offset="1" stop-color="#0B1324" />
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#00D8FF" stop-opacity="0" />
+      <stop offset=".48" stop-color="#00D8FF" stop-opacity=".34" />
+      <stop offset="1" stop-color="#FF4655" stop-opacity="0" />
+    </linearGradient>
+    <radialGradient id="radarGlow">
+      <stop offset="0" stop-color="#00D8FF" stop-opacity=".12" />
+      <stop offset="1" stop-color="#00D8FF" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#5A779A" stroke-opacity=".13" stroke-width="1" />
+      <circle cx="0" cy="0" r="1.2" fill="#8DA8C7" fill-opacity=".24" />
+    </pattern>
+    <filter id="cyanGlow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="4" result="blur" />
+      <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+    </filter>
+    <filter id="redGlow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="300" rx="18" fill="url(#bg)" />
+  <rect width="1200" height="300" rx="18" fill="url(#grid)" />
+  <ellipse cx="986" cy="145" rx="330" ry="245" fill="url(#radarGlow)" />
+  <path d="M0 228H1200" stroke="url(#beam)" stroke-width="1" />
+
+  <g fill="none" stroke="#00D8FF" stroke-opacity=".22">
+    <circle cx="1010" cy="147" r="164" />
+    <circle cx="1010" cy="147" r="124" />
+    <circle cx="1010" cy="147" r="84" />
+    <path d="M846 147h328M1010-17v328M894 31l232 232M894 263l232-232" />
+  </g>
+  <path d="M1010 147 1117 56" stroke="#00D8FF" stroke-opacity=".68" stroke-width="2" />
+  <path d="M1010 147 1123 146" stroke="#FF4655" stroke-opacity=".66" stroke-width="2" />
+  <circle cx="1010" cy="147" r="5" fill="#00D8FF" filter="url(#cyanGlow)" />
+  <circle cx="1117" cy="56" r="4" fill="#FF4655" filter="url(#redGlow)" />
+  <circle cx="1123" cy="146" r="3" fill="#00D8FF" />
+
+  <g fill="none" stroke-width="2">
+    <path d="M28 66V28h38M1134 28h38v38M28 234v38h38M1134 272h38v-38" stroke="#00D8FF" stroke-opacity=".8" />
+    <path d="M40 77h20M40 77v20M1160 77h-20M1160 77v20M40 223h20M40 223v-20M1160 223h-20M1160 223v-20" stroke="#FF4655" stroke-opacity=".7" />
+  </g>
+
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="86" y="151" fill="#F4F8FF" font-size="78" font-weight="800" letter-spacing="7">AEGIS-9</text>
+    <path d="M90 171h104" stroke="#00D8FF" stroke-width="3" filter="url(#cyanGlow)" />
+    <text x="88" y="201" fill="#A9BCD3" font-size="15" font-weight="600" letter-spacing="1.35">VCT &amp; PREMIER TACTICAL WAR ROOM // TELEMETRY · 3D OCCLUSION · 60S TIMEOUT COMMAND</text>
+
+    <g transform="translate(88 226)">
+      <rect width="218" height="34" rx="17" fill="#091722" stroke="#00D8FF" stroke-opacity=".58" />
+      <circle cx="19" cy="17" r="4" fill="#00D8FF" filter="url(#cyanGlow)" />
+      <text x="32" y="21" fill="#D9F9FF" font-size="11" font-weight="700" letter-spacing="1.1">LIVE CLOUD DEPLOYMENT</text>
+    </g>
+  </g>
+
+  <g font-family="Arial, Helvetica, sans-serif" font-size="9" font-weight="700" letter-spacing="1.3" fill="#83A0BE" opacity=".8">
+    <text x="853" y="36">AEGIS // RADAR GRID</text>
+    <text x="1077" y="265">VCT · 09</text>
+  </g>
+  <path d="M75 18h128M997 282h128" stroke="#FF4655" stroke-opacity=".48" />
+</svg>
