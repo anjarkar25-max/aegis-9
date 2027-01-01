@@ -3,31 +3,8 @@
 import { useEffect, useState } from "react";
 import { exportStageCoachingPdf } from "@/lib/stagePdfExport";
 import { playSfx } from "@/lib/sfx";
-import { API_BASE_URL } from "@/lib/api";
-
-interface TimeoutBriefResponse {
-  team: string;
-  opponent: string;
-  map_name: string;
-  op_carrier: string | null;
-  top_weapon: string | null;
-  op_kills: number;
-  is_op_threat: boolean;
-  opp_rounds: number;
-  smoke_u: number | null;
-  smoke_v: number | null;
-  smoke_coordinate_source: string | null;
-  lull_window: string | null;
-  lull_duration: number | null;
-  indexed_utility_corpus: number;
-  timed_utility_casts: number;
-  gap_exceeded_utility_casts: number;
-  evidence_rounds: Array<{ series_id: string; game_id: string; map_name: string; round_number: number }>;
-  igl_script: string;
-  steps: string[];
-  engine: string;
-  gemini_live: boolean;
-}
+import { API_BASE_URL, type TimeoutBriefResponse } from "@/lib/api";
+import VerificationAuditStrip from "@/components/VerificationAuditStrip";
 
 interface VctTimeoutRoomProps {
   open: boolean;
@@ -354,6 +331,7 @@ export default function VctTimeoutRoom({
                 VERIFIED AGAINST {brief.opp_rounds.toLocaleString()} INDEXED SQLITE ROUNDS
               </small>
             </div>
+            <VerificationAuditStrip verification={brief.verification} />
 
             <ol className="vct-timeout-steps">
               {briefSteps.map((st, idx) => (

@@ -35,6 +35,7 @@ from backend.app.analytics.brief_engine import (
 )
 from backend.app.analytics.backtest_engine import run_held_out_backtest
 from backend.app.analytics.fog_of_war import predict_unseen_teammates
+from backend.app.analytics.claim_verifier import verify_tactical_claims
 from backend.app.analytics.matchup_engine import (
     get_matchup_collision,
     list_featured_matchups,
@@ -355,6 +356,7 @@ def ai_coach(payload: AICoachRequest) -> dict[str, Any]:
             side=payload.side,
             economy_tier=payload.economy_tier,
             opponent_team=payload.opponent_team,
+            store=get_store(),
         )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"AI Coach error: {exc}") from exc
@@ -827,7 +829,7 @@ def aegis_vct_timeout_brief(payload: dict):
         map_clause = " AND lower(map_name) = lower(?)" if map_filter else ""
         parameters: tuple[Any, ...] = (*opponent_teams, map_filter) if map_filter else tuple(opponent_teams)
         scoped_kills = store.fetch_all(
-            f"""SELECT series_id, game_id, map_name, round_number, killer, weapon_name,
+            f"""SELECT series_id, game_id, map_name, round_number, killer, victim, weapon_name,
                        is_sniper, clock_seconds, killer_u, killer_v
                 FROM kills WHERE killer_team IN ({placeholders}){map_clause}""",
             parameters,
@@ -840,7 +842,7 @@ def aegis_vct_timeout_brief(payload: dict):
             (*opponent_teams, *opponent_teams, map_filter) if map_filter else (*opponent_teams, *opponent_teams),
         )
         scoped_casts = store.fetch_all(
-            f"""SELECT series_id, game_id, map_name, round_number, clock_seconds, gap_exceeded
+            f"""SELECT series_id, game_id, map_name, round_number, player, clock_seconds, gap_exceeded
                 FROM ability_casts WHERE team IN ({placeholders}){map_clause}""",
             parameters,
         )
@@ -1018,6 +1020,77 @@ def aegis_vct_timeout_brief(payload: dict):
         except Exception:
             pass
 
+    all_player_rows = store.fetch_all(
+        """SELECT player FROM (
+               SELECT killer AS player FROM kills
+               UNION SELECT victim AS player FROM kills
+               UNION SELECT player FROM ability_casts
+           ) WHERE player IS NOT NULL AND trim(player) <> ''"""
+    )
+    allowed_players = {
+        str(row.get("player") or "").strip()
+        for row in scoped_casts
+        if str(row.get("player") or "").strip()
+    }
+    for row in scoped_kills:
+        for player_value in (row.get("killer"), row.get("victim")):
+            if str(player_value or "").strip():
+                allowed_players.add(str(player_value).strip())
+    allowed_weapons = {
+        str(row.get("weapon_name") or "").strip()
+        for row in scoped_kills
+        if str(row.get("weapon_name") or "").strip().casefold() not in {"unknown", "unclassified", "none", "n/a"}
+    }
+    allowed_zones: set[str] = set()
+    if coordinate:
+        try:
+            from backend.app.core.callouts import resolve_callout
+
+            callout = resolve_callout(map_name, smoke_u, smoke_v).get("callout")
+            if callout and str(callout).casefold() != "unmapped sector":
+                allowed_zones.add(str(callout))
+        except (KeyError, TypeError, ValueError):
+            pass
+    verified_numbers: dict[str, int | float | str] = {
+        "op_kills": op_kills,
+        "sniper_kills": op_kills if is_op_threat else 0,
+        "total_kills": len(scoped_kills),
+        "opp_rounds": opp_rounds,
+        "team_rounds": team_rounds,
+        "timed_utility_casts": timed_casts,
+        "gap_exceeded_utility_casts": gap_exceeded_casts,
+    }
+    if lull_duration is not None:
+        verified_numbers["lull_duration"] = lull_duration
+    if smoke_u is not None and smoke_v is not None:
+        verified_numbers["smoke_coord"] = f"{int(smoke_u * 100)},{int(smoke_v * 100)}"
+    verification = verify_tactical_claims(
+        igl_script,
+        {
+            "allowed_players": allowed_players,
+            "all_known_players": {str(row["player"]).strip() for row in all_player_rows if row.get("player")},
+            "allowed_weapons": allowed_weapons,
+            "allowed_zones": allowed_zones,
+            "verified_numbers": verified_numbers,
+            "verified_number_sources": {
+                "op_kills": "SQLite kills · scoped top weapon kills",
+                "sniper_kills": "SQLite kills · scoped sniper kills",
+                "total_kills": "SQLite kills · scoped kill count",
+                "opp_rounds": "SQLite rounds · scoped opponent rounds",
+                "team_rounds": "SQLite rounds · scoped team rounds",
+                "timed_utility_casts": "SQLite ability_casts · timed scoped casts",
+                "gap_exceeded_utility_casts": "SQLite ability_casts · gap_exceeded count",
+                "lull_duration": "SQLite ability_casts · observed timed gap seconds",
+                "smoke_coord": "SQLite kills · killer_u/killer_v",
+            },
+            "evidence_rounds_count": len(evidence_rounds),
+            "scope_label": f"{team} vs {opponent} · {map_name}",
+        },
+        steps,
+    )
+    igl_script = verification["sanitized_text"]
+    steps = verification["sanitized_extra_texts"]
+
     return {
         "team": team,
         "opponent": opponent,
@@ -1042,6 +1115,7 @@ def aegis_vct_timeout_brief(payload: dict):
         "steps": steps,
         "engine": "GEMINI 2.5 FLASH + SQLITE" if gemini_live else "SQLITE ZERO-HALLUCINATION ENGINE",
         "gemini_live": gemini_live,
+        "verification": verification,
     }
 # === DROP 15: VETO LAB CROSS-CORPUS NORMALIZER (ZERO 0W-0L / 0 OP CARDS) ===
 def _aegis_team_sqlite_profile(connection, team_column: str, map_column: str | None, team: str, map_filter: str):

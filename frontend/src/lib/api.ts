@@ -713,6 +713,54 @@ export interface AICoachResponse {
   confidence_label: ConfidenceLabel;
   single_match_spike: boolean;
   evidence_rounds: RoundEvidence[];
+  verification?: VerificationAudit;
+}
+
+export interface VerificationClaim {
+  category: "player" | "weapon" | "coordinate" | "stat";
+  value: string;
+  status: "verified" | "stripped";
+  source: string;
+}
+
+export interface VerificationAudit {
+  status: "verified" | "sanitized" | "no_claims";
+  verified_count: number;
+  stripped_count: number;
+  total_claims: number;
+  evidence_rounds_count: number;
+  scope_label: string;
+  claims: VerificationClaim[];
+  sanitized_text: string;
+  sanitized_extra_texts?: string[];
+  audit_note?: string;
+}
+
+export interface TimeoutBriefResponse {
+  team: string;
+  opponent: string;
+  map_name: string;
+  op_carrier: string | null;
+  top_weapon: string | null;
+  op_kills: number;
+  is_op_threat: boolean;
+  opp_rounds: number;
+  team_rounds: number;
+  smoke_u: number | null;
+  smoke_v: number | null;
+  smoke_coordinate_source: string | null;
+  lull_window: string | null;
+  lull_duration: number | null;
+  lull_sample_round?: RoundEvidence | null;
+  indexed_utility_corpus: number;
+  timed_utility_casts: number;
+  gap_exceeded_utility_casts: number;
+  evidence_rounds: RoundEvidence[];
+  igl_script: string;
+  steps: string[];
+  engine: string;
+  gemini_live: boolean;
+  verification?: VerificationAudit;
 }
 
 export interface RoundBeat {

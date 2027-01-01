@@ -12,6 +12,7 @@ from backend.app.analytics.brief_engine import generate_coach_brief, get_round_r
 from backend.app.analytics.matchup_engine import get_matchup_collision
 from backend.app.analytics.operator_profiler import get_operator_profile
 from backend.app.analytics.utility_profiler import get_utility_profile
+from backend.app.analytics.claim_verifier import verify_tactical_claims
 from backend.app.core.store import Store, get_store
 
 
@@ -467,6 +468,114 @@ def _deterministic_coach_synthesis(
     }
 
 
+def _claim_ground_truth(
+    store: Store,
+    team: str,
+    map_name: str,
+    dossier: dict[str, Any],
+    evidence: list[dict[str, Any]],
+) -> dict[str, Any]:
+    scope_teams = [team]
+    opponent = str((dossier.get("context") or {}).get("opponent_team") or "").strip()
+    if opponent and opponent.casefold() != team.casefold():
+        scope_teams.append(opponent)
+    player_team_predicates = " OR ".join(
+        "(lower(killer_team) = lower(?) OR lower(victim_team) = lower(?))"
+        for _ in scope_teams
+    )
+    weapon_team_predicates = " OR ".join("lower(killer_team) = lower(?)" for _ in scope_teams)
+    team_predicates = " OR ".join("lower(team) = lower(?)" for _ in scope_teams)
+    player_team_params = tuple(value for scoped_team in scope_teams for value in (scoped_team, scoped_team))
+    scoped_kills = store.fetch_all(
+        f"""SELECT killer, victim FROM kills
+            WHERE lower(map_name) = lower(?) AND ({player_team_predicates})""",
+        (map_name, *player_team_params),
+    )
+    scoped_weapon_rows = store.fetch_all(
+        f"""SELECT weapon_name FROM kills
+            WHERE lower(map_name) = lower(?) AND ({weapon_team_predicates})""",
+        (map_name, *scope_teams),
+    )
+    scoped_casts = store.fetch_all(
+        f"""SELECT player FROM ability_casts
+            WHERE lower(map_name) = lower(?) AND ({team_predicates})""",
+        (map_name, *scope_teams),
+    )
+    all_players = store.fetch_all(
+        """SELECT player FROM (
+               SELECT killer AS player FROM kills
+               UNION SELECT victim AS player FROM kills
+               UNION SELECT player FROM ability_casts
+           ) WHERE player IS NOT NULL AND trim(player) <> ''"""
+    )
+    allowed_players = {
+        str(row.get("player") or "").strip()
+        for row in (*scoped_kills, *scoped_casts)
+        if str(row.get("player") or "").strip()
+    }
+    allowed_weapons = {
+        str(row.get("weapon_name") or "").strip()
+        for row in scoped_weapon_rows
+        if str(row.get("weapon_name") or "").strip().casefold() not in {"unknown", "unclassified", "none", "n/a"}
+    }
+    for row in scoped_kills:
+        for player_value in (row.get("killer"), row.get("victim")):
+            if str(player_value or "").strip():
+                allowed_players.add(str(player_value).strip())
+
+    verified_numbers: dict[str, list[int | float]] = {}
+    verified_number_sources: dict[str, str] = {}
+
+    def metric_source(path: str) -> str:
+        normalized = path.casefold()
+        metric = path.rsplit(".", 1)[-1]
+        if "utility_summary" in normalized or "top_habits" in normalized or "cadence" in normalized:
+            table = "ability_casts"
+        elif "sample.matches" in normalized:
+            table = "series"
+        elif "sample.rounds" in normalized or "economy_vulnerabilities" in normalized or "matchup" in normalized or "round_win_rate" in normalized:
+            table = "rounds"
+        else:
+            table = "kills"
+        return f"SQLite {table} · {metric}"
+
+    def collect_numbers(value: Any, path: str = "") -> None:
+        if isinstance(value, dict):
+            for key, child in value.items():
+                collect_numbers(child, f"{path}.{key}" if path else str(key))
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                collect_numbers(child, f"{path}.{index}" if path else str(index))
+        elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            verified_numbers.setdefault(path, []).append(value)
+            verified_number_sources[path] = metric_source(path)
+
+    collect_numbers(dossier)
+    for metric, values in verified_numbers.items():
+        verified_numbers[metric] = list(dict.fromkeys(values))
+    zones = {
+        str(item.get("callout") or "").strip()
+        for item in dossier.get("danger_zones", [])
+        if str(item.get("callout") or "").strip()
+    }
+    if isinstance(dossier.get("matchup"), dict):
+        zones.update(
+            str(item.get("callout") or "").strip()
+            for item in dossier["matchup"].get("collision_zones", [])
+            if str(item.get("callout") or "").strip()
+        )
+    return {
+        "allowed_players": allowed_players,
+        "all_known_players": {str(row["player"]).strip() for row in all_players if row.get("player")},
+        "allowed_weapons": allowed_weapons,
+        "allowed_zones": zones,
+        "verified_numbers": verified_numbers,
+        "verified_number_sources": verified_number_sources,
+        "evidence_rounds_count": len(evidence),
+        "scope_label": f"{team}" + (f" vs {dossier['context']['opponent_team']}" if dossier["context"].get("opponent_team") else "") + f" · {map_name}",
+    }
+
+
 def ask_grounded_ai_coach(
     question: str,
     team: str,
@@ -476,6 +585,7 @@ def ask_grounded_ai_coach(
     opponent_team: str | None = None,
     store: Store | None = None,
 ) -> dict[str, Any]:
+    store = store or get_store()
     dossier, evidence = _build_verified_dossier(
         team=team,
         map_name=map_name,
@@ -484,6 +594,25 @@ def ask_grounded_ai_coach(
         opponent_team=opponent_team,
         store=store,
     )
+    ground_truth = _claim_ground_truth(store, team, map_name, dossier, evidence)
+
+    def audited_payload(headline: str, answer: str, bullets: list[str], voice_summary: str) -> dict[str, Any]:
+        audit = verify_tactical_claims(
+            answer,
+            ground_truth,
+            [headline, *bullets, voice_summary],
+        )
+        extra = audit["sanitized_extra_texts"]
+        safe_headline = extra[0] if extra else headline
+        safe_bullets = extra[1:1 + len(bullets)]
+        safe_voice_summary = extra[1 + len(bullets)] if len(extra) > 1 + len(bullets) else voice_summary
+        return {
+            "headline": safe_headline,
+            "answer": audit["sanitized_text"],
+            "bullets": safe_bullets,
+            "voice_summary": safe_voice_summary,
+            "verification": audit,
+        }
 
     system_prompt = (
         "You are STRATOS, Cloud9's VCT VALORANT Chief Tactical Strategist. "
@@ -505,15 +634,17 @@ def ask_grounded_ai_coach(
         bullets = gemini_result.get("bullets")
         if not isinstance(bullets, list):
             bullets = []
+        headline = str(gemini_result.get("headline") or f"{team} · {map_name} Intelligence")
+        answer = str(gemini_result["answer"])
+        clean_bullets = [str(b) for b in bullets[:4]]
+        voice_summary = str(gemini_result.get("voice_summary") or answer)
+        audited = audited_payload(headline, answer, clean_bullets, voice_summary)
         return {
             "status": "answered",
             "engine": f"gemini:{model_used}",
             "grounded": True,
             "question": question,
-            "headline": str(gemini_result.get("headline") or f"{team} · {map_name} Intelligence"),
-            "answer": str(gemini_result["answer"]),
-            "bullets": [str(b) for b in bullets[:4]],
-            "voice_summary": str(gemini_result.get("voice_summary") or gemini_result["answer"]),
+            **audited,
             "sample_rounds": dossier["sample"]["rounds"],
             "sample_matches": dossier["sample"]["matches"],
             "confidence_label": dossier["sample"]["confidence_label"],
@@ -522,15 +653,13 @@ def ask_grounded_ai_coach(
         }
 
     fallback = _deterministic_coach_synthesis(question, dossier)
+    audited = audited_payload(fallback["headline"], fallback["answer"], fallback["bullets"], fallback["voice_summary"])
     return {
         "status": "answered",
         "engine": "deterministic_sql",
         "grounded": True,
         "question": question,
-        "headline": fallback["headline"],
-        "answer": fallback["answer"],
-        "bullets": fallback["bullets"],
-        "voice_summary": fallback["voice_summary"],
+        **audited,
         "sample_rounds": dossier["sample"]["rounds"],
         "sample_matches": dossier["sample"]["matches"],
         "confidence_label": dossier["sample"]["confidence_label"],
