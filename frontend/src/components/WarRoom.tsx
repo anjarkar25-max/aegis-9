@@ -1,5 +1,6 @@
 "use client";
 import VctTimeoutRoom from "@/components/VctTimeoutRoom";
+import BacktestModal from "@/components/BacktestModal";
 import { exportStageCoachingPdf } from "@/lib/stagePdfExport";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -104,6 +105,7 @@ function AnimatedNumber({
 
 export default function WarRoom() {
   const [timeoutRoomOpen, setTimeoutRoomOpen] = useState(false);
+  const [backtestOpen, setBacktestOpen] = useState(false);
   const [studioMenuOpen, setStudioMenuOpen] = useState(false);
   const studioMenuRef = useRef<HTMLDivElement>(null);
   const studioMenuButtonRef = useRef<HTMLButtonElement>(null);
@@ -1085,6 +1087,14 @@ useEffect(() => {
               &#9201; 60s TIMEOUT
             </button>
             <button
+              className="aegis-backtest-trigger-btn"
+              onClick={() => setBacktestOpen(true)}
+              title="Open leakage-free held-out match backtest proof"
+              type="button"
+            >
+              ✓ BACKTEST PROOF
+            </button>
+            <button
               aria-pressed={autoDirector.active}
               className={`aegis-director-btn${autoDirector.active ? " active" : ""}`}
               onClick={startAutoDirector}
@@ -1416,6 +1426,12 @@ useEffect(() => {
         onClose={() => setTimeoutRoomOpen(false)}
         open={timeoutRoomOpen}
         opponent={String(opponentTeam || "G2 Esports")}
+        team={String(selectedTeam || "Cloud9")}
+      />
+      <BacktestModal
+        mapName={String(selectedMap || "Ascent")}
+        onClose={() => setBacktestOpen(false)}
+        open={backtestOpen}
         team={String(selectedTeam || "Cloud9")}
       />
     </div>

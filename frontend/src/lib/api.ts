@@ -895,6 +895,111 @@ export interface PlayersProfileResponse {
   players: PlayerDossier[];
 }
 
+export interface BacktestGame {
+  series_id: string;
+  game_id: string;
+  opponent: string | null;
+  scheduled_start: string | null;
+  event: string | null;
+}
+
+export interface BacktestOption {
+  team: string;
+  map_name: string;
+  games_count: number;
+}
+
+export interface BacktestMetricModel {
+  hits: number;
+  total: number;
+  accuracy_pct: number | null;
+  lift_pct: number | null;
+  sample_rounds: number;
+  sample_matches: number;
+  small_sample_warning: boolean;
+}
+
+export interface BacktestMetric {
+  recency_model: BacktestMetricModel;
+  naive_baseline: BacktestMetricModel;
+  label?: string;
+  top_k?: number;
+}
+
+export interface BacktestHabitShift {
+  kind: string;
+  habit: string;
+  older_count: number;
+  recent_count: number;
+  older_share_pct: number;
+  recent_share_pct: number;
+  delta_pct_points: number;
+  older_recency_weight: number;
+  recent_recency_weight: number;
+}
+
+export interface BacktestRoundVerdict {
+  task: "kill_zones" | "early_utility_zones";
+  round_number: number;
+  side: "attack" | "defense" | "unknown";
+  predicted_zones: { recency_model: string[]; naive_baseline: string[] };
+  prediction_source?: { recency_model: string; naive_baseline: string };
+  actual_zone: string;
+  actual_player: string | null;
+  actual_weapon: string | null;
+  actual_ability?: string | null;
+  recency_hit: boolean;
+  naive_hit: boolean;
+  actual_macro_sector?: string | null;
+  predicted_macro_sectors?: { recency_model: string[]; naive_baseline: string[] };
+  macro_sector_hit?: { recency_model: boolean | null; naive_baseline: boolean | null };
+}
+
+export interface BacktestResponse {
+  status: "ok" | "insufficient_history";
+  team: string;
+  map_name: string;
+  half_life_days: number;
+  held_out_game: BacktestGame | null;
+  held_out_match: (BacktestGame & {
+    training_games_count: number;
+    training_rounds_count: number;
+    held_out_rounds_count: number;
+  }) | null;
+  training_games: BacktestGame[];
+  metrics: {
+    kill_zones: BacktestMetric;
+    early_utility_zones: BacktestMetric;
+    macro_sector: BacktestMetric;
+    combined: BacktestMetric;
+  };
+  predicted_hotspots: {
+    kill_zones: Array<{ zone: string; recency_share_pct: number | null; naive_share_pct: number | null }>;
+    early_utility_zones: Array<{ zone: string; recency_share_pct: number | null; naive_share_pct: number | null }>;
+  };
+  habit_shifts: {
+    rising: BacktestHabitShift[];
+    dropped: BacktestHabitShift[];
+    split: { older_games: number; recent_games: number };
+  };
+  round_verdicts: BacktestRoundVerdict[];
+  available_backtests: BacktestOption[];
+  reason?: string;
+}
+
+export function fetchBacktest(
+  team: string,
+  mapName: string,
+  halfLifeDays: number,
+): Promise<BacktestResponse> {
+  const query = new URLSearchParams({
+    team,
+    map_name: mapName,
+    half_life_days: String(halfLifeDays),
+  });
+  return requestJson(`/api/analytics/backtest?${query.toString()}`);
+}
+
 export function getPlayersProfile(params?: {
   team?: string;
   map_name?: string;

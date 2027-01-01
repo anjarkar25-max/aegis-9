@@ -33,6 +33,7 @@ from backend.app.analytics.brief_engine import (
     generate_coach_brief,
     get_round_replay,
 )
+from backend.app.analytics.backtest_engine import run_held_out_backtest
 from backend.app.analytics.matchup_engine import (
     get_matchup_collision,
     list_featured_matchups,
@@ -167,6 +168,18 @@ def operator_analytics(
 ) -> dict[str, Any]:
     try:
         return get_operator_profile(team, player, map_name, side, economy_tier, clock_bucket)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/analytics/backtest")
+def analytics_backtest(
+    team: str = "Cloud9",
+    map_name: str = "lotus",
+    half_life_days: float = Query(default=45.0, gt=0.0),
+) -> dict[str, Any]:
+    try:
+        return run_held_out_backtest(get_store(), team, map_name, half_life_days)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
