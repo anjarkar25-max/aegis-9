@@ -11141,3 +11141,206 @@ body.aegis-replay-live .holo3d-hud-label {
     animation: none;
   }
 }
+
+.holo3d-walk-toggle.active {
+  border-color: rgba(52, 211, 153, 0.62);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(0, 216, 255, 0.07));
+  color: #a7f3d0;
+  box-shadow: inset 0 -1px 0 #34d399, 0 0 11px rgba(52, 211, 153, 0.14);
+}
+
+.holo3d-walk-card {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 35;
+  display: grid;
+  width: min(358px, calc(100% - 28px));
+  max-height: min(48vh, 390px);
+  gap: 7px;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid rgba(0, 216, 255, 0.32);
+  border-left: 2px solid #00d8ff;
+  background: linear-gradient(145deg, rgba(4, 11, 22, 0.96), rgba(7, 17, 29, 0.91));
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  backdrop-filter: blur(12px);
+  scrollbar-width: thin;
+}
+
+.holo3d-walk-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.holo3d-walk-head > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.holo3d-walk-head strong {
+  color: #e0f7ff;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  line-height: 1.4;
+}
+
+.holo3d-walk-head small {
+  color: #7890a6;
+  font-size: 6px;
+  letter-spacing: 0.07em;
+}
+
+.holo3d-walk-head > span {
+  flex: 0 0 auto;
+  color: #6ee7b7;
+  font-size: 10px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.holo3d-walk-progress {
+  height: 3px;
+  overflow: hidden;
+  background: rgba(148, 163, 184, 0.16);
+}
+
+.holo3d-walk-progress i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #00d8ff, #34d399);
+  box-shadow: 0 0 9px rgba(52, 211, 153, 0.65);
+}
+
+.holo3d-walk-sites {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.holo3d-walk-sites button {
+  min-height: 22px;
+  padding: 3px 6px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.72);
+  color: #9caec0;
+  font-family: inherit;
+  font-size: 6.5px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  cursor: pointer;
+}
+
+.holo3d-walk-sites button.active {
+  border-color: rgba(0, 216, 255, 0.52);
+  background: rgba(0, 216, 255, 0.1);
+  color: #c8f4ff;
+}
+
+.holo3d-walk-sites button.holo3d-walk-action {
+  border-color: rgba(52, 211, 153, 0.32);
+  color: #a7f3d0;
+}
+
+.holo3d-walk-sites button.holo3d-walk-action.replay {
+  border-color: rgba(251, 191, 36, 0.38);
+  color: #fde68a;
+}
+
+.holo3d-walk-list {
+  display: grid;
+  gap: 4px;
+}
+
+.holo3d-walk-threat {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "number player status" "proof proof proof";
+  align-items: center;
+  gap: 3px 6px;
+  padding: 5px 6px;
+  border: 1px solid rgba(148, 163, 184, 0.13);
+  background: rgba(15, 23, 42, 0.54);
+}
+
+.holo3d-walk-threat.locked {
+  border-color: rgba(0, 216, 255, 0.55);
+  background: linear-gradient(90deg, rgba(0, 216, 255, 0.11), rgba(15, 23, 42, 0.55));
+}
+
+.holo3d-walk-number {
+  grid-area: number;
+  color: #7dd3fc;
+  font-size: 6px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.holo3d-walk-threat > strong {
+  grid-area: player;
+  overflow: hidden;
+  color: #f1f5f9;
+  font-size: 7px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.holo3d-walk-proof {
+  grid-area: proof;
+  color: #91a3b7;
+  font-size: 6px;
+  letter-spacing: 0.04em;
+}
+
+.holo3d-walk-status {
+  grid-area: status;
+  padding: 3px 4px;
+  border: 1px solid rgba(255, 70, 85, 0.42);
+  background: rgba(127, 29, 29, 0.18);
+  color: #fda4af;
+  font-size: 5.7px;
+  font-weight: 900;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.holo3d-walk-status.severed {
+  border-color: rgba(52, 211, 153, 0.42);
+  background: rgba(6, 78, 59, 0.2);
+  color: #6ee7b7;
+}
+
+.holo3d-walk-status.estimated {
+  border-color: rgba(251, 191, 36, 0.33);
+  background: rgba(120, 53, 15, 0.16);
+  color: #fcd34d;
+}
+
+.holo3d-walk-empty,
+.holo3d-walk-hint {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 6.5px;
+  line-height: 1.45;
+}
+
+.holo3d-walk-hint {
+  color: #fda4af;
+}
+
+@media (max-width: 760px) {
+  .holo3d-walk-card {
+    right: 7px;
+    bottom: 7px;
+    width: min(330px, calc(100% - 14px));
+    max-height: 42vh;
+    padding: 8px;
+  }
+}

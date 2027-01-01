@@ -60,47 +60,48 @@ function MetricComparison({ label, metric }: { label: string; metric: BacktestMe
   );
 }
 
-export default function BacktestModal({
-  open,
+export default function BacktestModal(props: {
+  open: boolean;
+  onClose: () => void;
+  team: string;
+  mapName: string;
+}) {
+  if (!props.open) return null;
+  return <BacktestModalContent key={`${props.team}:${props.mapName}`} onClose={props.onClose} team={props.team} mapName={props.mapName} />;
+}
+
+function BacktestModalContent({
   onClose,
   team,
   mapName,
 }: {
-  open: boolean;
   onClose: () => void;
   team: string;
   mapName: string;
 }) {
   const [selection, setSelection] = useState({ team, mapName });
   const [halfLifeDays, setHalfLifeDays] = useState<number>(45);
-  const [result, setResult] = useState<BacktestResponse | null>(null);
+  const [resultRecord, setResultRecord] = useState<{ requestKey: string; value: BacktestResponse } | null>(null);
   const [options, setOptions] = useState<BacktestOption[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [requestResult, setRequestResult] = useState<{ requestKey: string; error: string | null } | null>(null);
   const fallbackAttempted = useRef(false);
 
-  useEffect(() => {
-    if (!open) return;
-    setSelection({ team, mapName });
-    setResult(null);
-    setError(null);
-    fallbackAttempted.current = false;
-  }, [open, team, mapName]);
+  const requestKey = `${optionKey({ team: selection.team, map_name: selection.mapName })}::${halfLifeDays}`;
+  const result = resultRecord?.requestKey === requestKey ? resultRecord.value : null;
+  const loading = Boolean(selection.team && selection.mapName) && requestResult?.requestKey !== requestKey;
+  const error = requestResult?.requestKey === requestKey ? requestResult.error : null;
 
   useEffect(() => {
-    if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  }, [onClose]);
 
   useEffect(() => {
-    if (!open || !selection.team || !selection.mapName) return;
+    if (!selection.team || !selection.mapName) return;
     let active = true;
-    setLoading(true);
-    setError(null);
     fetchBacktest(selection.team, selection.mapName, halfLifeDays)
       .then((payload) => {
         if (!active) return;
@@ -122,18 +123,18 @@ export default function BacktestModal({
             }
           }
         }
-        setResult(payload);
-        setLoading(false);
+        setResultRecord({ requestKey, value: payload });
+        setRequestResult({ requestKey, error: null });
       })
       .catch((requestError: unknown) => {
         if (!active) return;
-        setError(requestError instanceof Error ? requestError.message : "Backtest request failed.");
-        setLoading(false);
+        setRequestResult({
+          requestKey,
+          error: requestError instanceof Error ? requestError.message : "Backtest request failed.",
+        });
       });
     return () => { active = false; };
-  }, [open, selection, halfLifeDays]);
-
-  if (!open) return null;
+  }, [selection.team, selection.mapName, halfLifeDays, requestKey]);
 
   const match = result?.held_out_match;
   const date = formatDate(match?.scheduled_start);

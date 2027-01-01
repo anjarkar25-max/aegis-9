@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type {
   MapInfo,
@@ -108,6 +108,26 @@ interface HoloArena3DProps {
 type CamPreset = "iso" | "low" | "top" | "pov";
 type ReplayCameraMode = "director" | "tactical" | "orbit";
 
+interface WalkModeState {
+  active: boolean;
+  siteLabel: string;
+  progress: number;
+  paused: boolean;
+}
+
+interface WalkThreat {
+  key: string;
+  peekT: number;
+  player: string | null;
+  weapon: string | null;
+  round: number | null;
+  killer: { u: number; v: number } | null;
+  victim: { u: number; v: number } | null;
+  source: "sightline" | "danger-zone";
+}
+
+type WalkThreatStatus = "exposed" | "severed" | "estimated";
+
 const ARENA_SIZE = 10.8;
 
 const MAP_SITE_BEACONS: Record<string, Array<{ label: string; u: number; v: number; color: string }>> = {
@@ -171,6 +191,22 @@ function uvToWorld(u: number, v: number): { x: number; z: number } {
     x: (u - 0.5) * ARENA_SIZE,
     z: (v - 0.5) * ARENA_SIZE,
   };
+}
+
+function normalizedMapKey(value: string): string {
+  return value.toLocaleLowerCase().replace(/[^a-z]/g, "");
+}
+
+function clamp01(value: number): number {
+  return Math.max(0, Math.min(1, value));
+}
+
+function pointSegmentDistance(u: number, v: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lengthSquared = dx * dx + dy * dy;
+  const t = lengthSquared > 0 ? clamp01(((u - ax) * dx + (v - ay) * dy) / lengthSquared) : 0;
+  return Math.hypot(u - (ax + dx * t), v - (ay + dy * t));
 }
 
 function segmentSmokeIntersectT(
@@ -659,14 +695,110 @@ export default function HoloArena3D({
   const [inspected, setInspected] = useState<Inspected3DTarget | null>(null);
   const [siteNotice, setSiteNotice] = useState<{ label: string; seconds: number | null; estimated: boolean } | null>(null);
   const [occlusionStats, setOcclusionStats] = useState<{ severed: number; total: number }>({ severed: 0, total: 0 });
+  const [walkMode, setWalkMode] = useState<WalkModeState>({ active: false, siteLabel: "", progress: 0, paused: false });
+  const [walkTelemetry, setWalkTelemetry] = useState<{ currentPeekIndex: number; statuses: WalkThreatStatus[] }>({
+    currentPeekIndex: -1,
+    statuses: [],
+  });
   const orbitTargetRef = useRef({ theta: -0.36, phi: 0.74, radius: 11.2, tx: 0, tz: 0 });
   const cameraPoseRef = useRef({ theta: -0.36, phi: 0.74, radius: 11.2, tx: 0, tz: 0 });
+  const walkProgressRef = useRef(0);
+  const walkCameraPoseRef = useRef({ theta: -0.36, phi: 0.74, radius: 11.2, tx: 0, tz: 0 });
   const focusPinRef = useRef<{ x: number; z: number } | null>(null);
   const povAgentKeyRef = useRef<string | null>(null);
   const camSwoopRef = useRef<number>(1);
 
   const heatActive = Boolean(heatTerrain || localHeat);
   const playbookTokens = playbookSim?.tokens ?? null;
+  const mapKey = normalizedMapKey(mapInfo?.name ?? "");
+  const walkSites = useMemo(
+    () => (MAP_SITE_BEACONS[mapKey] ?? []).filter((site) => /^[ABC] SITE$/i.test(site.label)),
+    [mapKey],
+  );
+  const siteSightlineCounts = useMemo(
+    () => walkSites.map((site) => ({
+      label: site.label,
+      count: (operatorData?.sightline_vectors ?? []).filter((vector) =>
+        normalizedMapKey(vector.map_name) === mapKey
+        && pointSegmentDistance(site.u, site.v, vector.killer_u, vector.killer_v, vector.victim_u, vector.victim_v) <= 0.34,
+      ).length,
+    })),
+    [mapKey, operatorData, walkSites],
+  );
+  const defaultWalkSiteLabel = [...siteSightlineCounts]
+    .sort((a, b) => b.count - a.count || (a.label === "B SITE" ? -1 : b.label === "B SITE" ? 1 : a.label.localeCompare(b.label)))[0]?.label
+    ?? walkSites.find((site) => site.label === "B SITE")?.label
+    ?? walkSites.find((site) => site.label === "A SITE")?.label
+    ?? walkSites[0]?.label
+    ?? "";
+  const walkSite = walkSites.find((site) => site.label === walkMode.siteLabel)
+    ?? walkSites.find((site) => site.label === defaultWalkSiteLabel)
+    ?? null;
+  const walkPathData = useMemo(() => {
+    if (!walkSite) return null;
+    const startU = clamp01(walkSite.u + (walkSite.u - 0.5) * 0.42);
+    const chokeU = (startU + walkSite.u) / 2;
+    const chokeV = (0.82 + walkSite.v) / 2;
+    const points = [
+      { ...uvToWorld(startU, 0.82), y: 0.78 },
+      { ...uvToWorld(chokeU, chokeV), y: 0.78 },
+      { ...uvToWorld(walkSite.u, walkSite.v), y: 0.78 },
+    ].map((point) => new THREE.Vector3(point.x, point.y, point.z));
+    const curve = new THREE.CatmullRomCurve3(points, false, "centripetal");
+    const vectors = (operatorData?.sightline_vectors ?? []).filter((vector) =>
+      normalizedMapKey(vector.map_name) === mapKey
+      && pointSegmentDistance(walkSite.u, walkSite.v, vector.killer_u, vector.killer_v, vector.victim_u, vector.victim_v) <= 0.34,
+    );
+    const closestProgress = (ax: number, av: number, bx: number, bv: number) => {
+      let closest = { t: 0, distance: Number.POSITIVE_INFINITY };
+      for (let step = 0; step <= 80; step += 1) {
+        const t = step / 80;
+        const point = curve.getPoint(t);
+        const u = point.x / ARENA_SIZE + 0.5;
+        const v = point.z / ARENA_SIZE + 0.5;
+        const distance = pointSegmentDistance(u, v, ax, av, bx, bv);
+        if (distance < closest.distance) closest = { t, distance };
+      }
+      return closest;
+    };
+    const sightlineThreats: WalkThreat[] = vectors.map((vector) => ({
+      key: `${vector.series_id}:${vector.round_number}:${vector.killer}:${vector.victim}`,
+      peekT: closestProgress(vector.killer_u, vector.killer_v, vector.victim_u, vector.victim_v).t,
+      player: vector.killer || null,
+      weapon: vector.weapon_name,
+      round: vector.round_number,
+      killer: { u: vector.killer_u, v: vector.killer_v },
+      victim: { u: vector.victim_u, v: vector.victim_v },
+      source: "sightline" as const,
+    })).filter((threat) => threat.peekT >= 0.1 && threat.peekT <= 0.95)
+      .sort((a, b) => a.peekT - b.peekT)
+      .slice(0, 4);
+    const dangerThreats: WalkThreat[] = sightlineThreats.length > 0 ? [] : (operatorData?.danger_zones ?? [])
+      .filter((zone) => normalizedMapKey(zone.map_name) === mapKey
+        && Math.hypot(zone.center.u - walkSite.u, zone.center.v - walkSite.v) <= 0.38)
+      .map((zone, index) => {
+        const closest = closestProgress(zone.center.u, zone.center.v, zone.center.u, zone.center.v);
+        return {
+          key: `danger:${zone.map_name}:${zone.center.u}:${zone.center.v}:${index}`,
+          peekT: closest.t,
+          player: null,
+          weapon: zone.weapon_name ?? null,
+          round: zone.evidence_rounds[0]?.round_number ?? null,
+          killer: null,
+          victim: null,
+          source: "danger-zone" as const,
+        };
+      })
+      .filter((threat) => threat.peekT >= 0.1 && threat.peekT <= 0.95)
+      .sort((a, b) => a.peekT - b.peekT)
+      .slice(0, 4);
+    return { curve, threats: sightlineThreats.length > 0 ? sightlineThreats : dangerThreats };
+  }, [mapKey, operatorData, walkSite]);
+  const walkAvailable = !replay && !playbookSim && walkSites.length > 0;
+  const effectiveWalkMode = useMemo(
+    () => walkAvailable ? walkMode : { ...walkMode, active: false },
+    [walkAvailable, walkMode],
+  );
 
   useEffect(() => {
     onCanvasReadyRef.current = onCanvasReady;
@@ -708,6 +840,8 @@ export default function HoloArena3D({
     camPreset,
     occlusionOn,
     mapName: mapInfo?.name ?? "ascent",
+    walkMode: effectiveWalkMode,
+    walkPathData,
   });
 
   useEffect(() => {
@@ -723,6 +857,8 @@ export default function HoloArena3D({
       camPreset,
       occlusionOn,
       mapName: mapInfo?.name ?? "ascent",
+      walkMode: effectiveWalkMode,
+      walkPathData,
     };
   }, [
     playhead,
@@ -736,6 +872,8 @@ export default function HoloArena3D({
     camPreset,
     occlusionOn,
     mapInfo?.name,
+    effectiveWalkMode,
+    walkPathData,
   ]);
 
   const sceneBundleRef = useRef<{
@@ -1060,6 +1198,7 @@ export default function HoloArena3D({
     let lastX = 0;
     let lastY = 0;
     let hoverTick = 0;
+    let lastWalkUiAt = 0;
 
     const pickTelemetryAt = (clientX: number, clientY: number): Inspected3DTarget | null => {
       const rect = renderer.domElement.getBoundingClientRect();
@@ -1094,6 +1233,10 @@ export default function HoloArena3D({
       if (dragging) {
         if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5 && !dragMoved) {
           dragMoved = true;
+          if (!liveRef.current.replay && liveRef.current.walkMode.active) {
+            orbitTargetRef.current = { ...walkCameraPoseRef.current };
+            setWalkMode((current) => ({ ...current, active: false, paused: false }));
+          }
           if (liveRef.current.replay && liveRef.current.cameraMode === "director") {
             orbitTargetRef.current = { ...cameraPoseRef.current };
             onCameraModeChangeRef.current("orbit");
@@ -1968,8 +2111,67 @@ export default function HoloArena3D({
         }
       }
 
+      // Static entry walk uses the indexed site path and the same smoke-circle physics as the arena raycaster.
+      if (!live.replay && !live.playbookSim && live.walkMode.active && live.walkPathData && !dragging) {
+        if (!live.walkMode.paused) {
+          walkProgressRef.current = (walkProgressRef.current + frameDelta / 5.5) % 2;
+        }
+        const progress = walkProgressRef.current <= 1 ? walkProgressRef.current : 2 - walkProgressRef.current;
+        const threats = live.walkPathData.threats;
+        let currentPeekIndex = -1;
+        let closestPeekDelta = Number.POSITIVE_INFINITY;
+        threats.forEach((threat, index) => {
+          const delta = Math.abs(progress - threat.peekT);
+          if (delta < 0.16 && delta < closestPeekDelta) {
+            closestPeekDelta = delta;
+            currentPeekIndex = index;
+          }
+        });
+        const position = live.walkPathData.curve.getPoint(progress);
+        const nextPosition = live.walkPathData.curve.getPoint(Math.min(1, progress + 0.12));
+        let desiredLook = nextPosition.clone();
+        const currentThreat = currentPeekIndex >= 0 ? threats[currentPeekIndex] : null;
+        if (currentThreat?.source === "sightline" && currentThreat.killer) {
+          const origin = uvToWorld(currentThreat.killer.u, currentThreat.killer.v);
+          desiredLook = new THREE.Vector3(origin.x, 0.78, origin.z);
+        }
+        camera.position.copy(position);
+        povCamPos.copy(position);
+        povLookAt.lerp(desiredLook, cameraDamping);
+        camera.lookAt(povLookAt);
+
+        const offset = camera.position.clone().sub(povLookAt);
+        const radius = Math.max(0.1, offset.length());
+        const pose = {
+          theta: Math.atan2(offset.x, offset.z),
+          phi: Math.acos(Math.max(-1, Math.min(1, offset.y / radius))),
+          radius,
+          tx: povLookAt.x,
+          tz: povLookAt.z,
+        };
+        camState.theta = pose.theta;
+        camState.phi = pose.phi;
+        camState.radius = pose.radius;
+        camState.tx = pose.tx;
+        camState.tz = pose.tz;
+        walkCameraPoseRef.current = pose;
+        orbitTargetRef.current = pose;
+
+        if (timestamp - lastWalkUiAt >= 100) {
+          lastWalkUiAt = timestamp;
+          setWalkMode((current) => current.active ? { ...current, progress } : current);
+          const statuses = threats.map((threat): WalkThreatStatus => {
+            if (threat.source !== "sightline" || !threat.killer || !threat.victim) return "estimated";
+            const from = uvToWorld(threat.killer.u, threat.killer.v);
+            const to = uvToWorld(threat.victim.u, threat.victim.v);
+            return segmentSmokeIntersectT(from.x, from.z, to.x, to.z, activeSmokeCircles) === null
+              ? "exposed"
+              : "severed";
+          });
+          setWalkTelemetry({ currentPeekIndex, statuses });
+        }
       // Camera modes are isolated from the legacy Playbook POV preset.
-      if (!live.replay && live.camPreset === "pov" && !dragging) {
+      } else if (!live.replay && live.camPreset === "pov" && !dragging) {
         let povNode = povAgentKeyRef.current ? agentMeshes.get(povAgentKeyRef.current) : undefined;
         if (!povNode || !povNode.group.visible) {
           for (const node of agentMeshes.values()) {
@@ -2551,9 +2753,11 @@ export default function HoloArena3D({
             ] as Array<[CamPreset, string]>
             ).map(([id, label]) => (
             <button
+              aria-pressed={camPreset === id}
               className={`holo3d-cam-btn${camPreset === id ? " active" : ""}`}
               key={id}
               onClick={() => {
+                setWalkMode((current) => ({ ...current, active: false, paused: false }));
                 setCamPreset(id);
                 focusPinRef.current = null;
                 const presets: Record<CamPreset, { theta: number; phi: number; radius: number }> = {
@@ -2569,6 +2773,29 @@ export default function HoloArena3D({
               {label}
             </button>
             ))
+          )}
+          {walkAvailable && (
+            <button
+              aria-pressed={walkMode.active}
+              className={`holo3d-cam-btn holo3d-walk-toggle${walkMode.active ? " active" : ""}`}
+              onClick={() => {
+                if (walkMode.active) {
+                  orbitTargetRef.current = { ...walkCameraPoseRef.current };
+                  setWalkMode((current) => ({ ...current, active: false, paused: false }));
+                } else {
+                  const siteLabel = walkMode.siteLabel || defaultWalkSiteLabel;
+                  walkProgressRef.current = 0;
+                  setWalkTelemetry({ currentPeekIndex: -1, statuses: [] });
+                  setWalkMode({ active: true, siteLabel, progress: 0, paused: false });
+                  setCamPreset("iso");
+                  focusPinRef.current = null;
+                }
+              }}
+              title="Walk the estimated attacker entry curve and inspect recorded site-adjacent sightlines"
+              type="button"
+            >
+              WALK ENTRY
+            </button>
           )}
           <button
             aria-pressed={occlusionOn}
@@ -2598,6 +2825,80 @@ export default function HoloArena3D({
           </button>
         </div>
       </div>
+
+      {walkMode.active && walkAvailable && (
+        <aside aria-label="First-person entry walk peek order" className="holo3d-walk-card" role="region">
+          <div className="holo3d-walk-head">
+            <div>
+              <strong>FIRST-PERSON ENTRY WALK // {walkSite?.label ?? "SITE"}</strong>
+              <small>ESTIMATED PATH · SMOKE CIRCLES ONLY · WALL OCCLUSION NOT MODELED</small>
+            </div>
+            <span>{Math.round(walkMode.progress * 100)}%</span>
+          </div>
+          <div aria-label={`Walk progress ${Math.round(walkMode.progress * 100)} percent`} className="holo3d-walk-progress">
+            <i style={{ width: `${Math.max(0, Math.min(100, walkMode.progress * 100))}%` }} />
+          </div>
+          <div aria-label="Bomb site" className="holo3d-walk-sites" role="group">
+            {walkSites.map((site) => (
+              <button
+                aria-pressed={walkSite?.label === site.label}
+                className={walkSite?.label === site.label ? "active" : ""}
+                key={site.label}
+                onClick={() => {
+                  walkProgressRef.current = 0;
+                  setWalkTelemetry({ currentPeekIndex: -1, statuses: [] });
+                  setWalkMode((current) => ({ ...current, siteLabel: site.label, progress: 0 }));
+                }}
+                type="button"
+              >
+                {site.label}
+              </button>
+            ))}
+            <button
+              className="holo3d-walk-action"
+              onClick={() => setWalkMode((current) => ({ ...current, paused: !current.paused }))}
+              type="button"
+            >
+              {walkMode.paused ? "RESUME" : "PAUSE"}
+            </button>
+            <button
+              className="holo3d-walk-action replay"
+              onClick={() => {
+                walkProgressRef.current = 0;
+                setWalkTelemetry({ currentPeekIndex: -1, statuses: [] });
+                setWalkMode((current) => ({ ...current, active: true, progress: 0, paused: false }));
+              }}
+              type="button"
+            >
+              REPLAY WALK
+            </button>
+          </div>
+          <div className="holo3d-walk-list">
+            {(walkPathData?.threats ?? []).length > 0 ? walkPathData?.threats.map((threat, index) => {
+              const status = walkTelemetry.statuses[index] ?? (threat.source === "sightline" ? "exposed" : "estimated");
+              const locked = walkTelemetry.currentPeekIndex === index;
+              return (
+                <div className={`holo3d-walk-threat${locked ? " locked" : ""}`} key={threat.key}>
+                  <span className="holo3d-walk-number">PEEK #{index + 1}</span>
+                  <strong>{threat.player ?? "ZONE EVIDENCE"}</strong>
+                  <span className="holo3d-walk-proof">
+                    {(threat.weapon || (threat.source === "sightline" ? "WEAPON UNRECORDED" : "DANGER-ZONE CENTER")).toUpperCase()}
+                    {threat.round != null ? ` · R${threat.round}` : " · ROUND UNRECORDED"}
+                  </span>
+                  <span className={`holo3d-walk-status ${status}`}>
+                    {status === "severed" ? "✓ SEVERED BY SMOKE" : status === "exposed" ? "⚠ EXPOSED LETHAL LOS" : "ESTIMATED · NO RECORDED RAY"}
+                  </span>
+                </div>
+              );
+            }) : (
+              <div className="holo3d-walk-empty">No map-matched sightline or danger-zone evidence for this site.</div>
+            )}
+          </div>
+          {walkTelemetry.statuses.includes("exposed") && (
+            <p className="holo3d-walk-hint">Click + AUTO-SMOKE to sever exposed Operator angles live.</p>
+          )}
+        </aside>
+      )}
 
       {occlusionOn && occlusionStats.total > 0 && (
         <div

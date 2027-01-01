@@ -787,10 +787,12 @@ export default function TacticalCanvas({
   const holoCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [fogMode, setFogMode] = useState(false);
   const [fogClockWindow, setFogClockWindow] = useState<FogClockWindow>("early");
-  const [fogSpot, setFogSpot] = useState<{ u: number; v: number; zone?: string } | null>(null);
-  const [fogIntel, setFogIntel] = useState<FogOfWarResponse | null>(null);
-  const [fogLoading, setFogLoading] = useState(false);
-  const [fogError, setFogError] = useState<string | null>(null);
+  const [fogSpotRecord, setFogSpotRecord] = useState<{
+    scopeKey: string;
+    value: { u: number; v: number; zone?: string };
+  } | null>(null);
+  const [fogIntelRecord, setFogIntelRecord] = useState<{ requestKey: string; value: FogOfWarResponse } | null>(null);
+  const [fogRequestResult, setFogRequestResult] = useState<{ requestKey: string; error: string | null } | null>(null);
   const fogModeRef = useRef(false);
   const fogSpotRef = useRef<{ u: number; v: number; zone?: string } | null>(null);
   const fogIntelRef = useRef<FogOfWarResponse | null>(null);
@@ -929,6 +931,21 @@ export default function TacticalCanvas({
     (imageStatus.url === mapInfo.display_image_url && imageStatus.failed);
   const fogTeam = (scoutingTeam?.trim() || opponentTeam.trim() || selectedTeam.trim()).trim();
   const fogMapName = mapInfo?.name ?? "";
+  const fogScopeKey = `${fogTeam.toLocaleLowerCase()}|${fogMapName.toLocaleLowerCase()}|${side}`;
+  const fogSpot = fogSpotRecord?.scopeKey === fogScopeKey ? fogSpotRecord.value : null;
+  const fogRequestKey = `${fogScopeKey}|${fogClockWindow}|${fogMode ? "on" : "off"}|${fogSpot?.u ?? ""}|${fogSpot?.v ?? ""}|${fogSpot?.zone ?? ""}`;
+  const fogIntel = fogIntelRecord?.requestKey === fogRequestKey ? fogIntelRecord.value : null;
+  const fogError = fogRequestResult?.requestKey === fogRequestKey ? fogRequestResult.error : null;
+  const fogLoading = Boolean(fogMode && fogMapName && fogTeam) && fogRequestResult?.requestKey !== fogRequestKey;
+  const setFogSpot = (spot: { u: number; v: number; zone?: string } | null) => {
+    setFogSpotRecord(spot ? { scopeKey: fogScopeKey, value: spot } : null);
+  };
+  const setFogIntel = (intel: FogOfWarResponse | null) => {
+    setFogIntelRecord(intel ? { requestKey: fogRequestKey, value: intel } : null);
+  };
+  const setFogError = (error: string | null) => {
+    setFogRequestResult(error == null ? null : { requestKey: fogRequestKey, error });
+  };
 
   useEffect(() => {
     fogModeRef.current = fogMode;
@@ -937,21 +954,8 @@ export default function TacticalCanvas({
   }, [fogMode, fogSpot, fogIntel]);
 
   useEffect(() => {
-    setFogSpot(null);
-    setFogIntel(null);
-    setFogError(null);
-  }, [fogTeam, fogMapName, side]);
-
-  useEffect(() => {
-    if (!fogMode || !fogMapName || !fogTeam) {
-      setFogIntel(null);
-      setFogError(null);
-      setFogLoading(false);
-      return;
-    }
+    if (!fogMode || !fogMapName || !fogTeam) return;
     let active = true;
-    setFogLoading(true);
-    setFogError(null);
     void fetchFogOfWar({
       team: fogTeam,
       mapName: fogMapName,
@@ -963,21 +967,21 @@ export default function TacticalCanvas({
     })
       .then((response) => {
         if (!active) return;
-        setFogIntel(response);
-        setFogError(null);
+        setFogIntelRecord({ requestKey: fogRequestKey, value: response });
+        setFogRequestResult({ requestKey: fogRequestKey, error: null });
       })
       .catch((error: unknown) => {
         if (!active) return;
-        setFogIntel(null);
-        setFogError(error instanceof Error ? error.message : "Unable to load Fog-of-War evidence.");
-      })
-      .finally(() => {
-        if (active) setFogLoading(false);
+        setFogIntelRecord(null);
+        setFogRequestResult({
+          requestKey: fogRequestKey,
+          error: error instanceof Error ? error.message : "Unable to load Fog-of-War evidence.",
+        });
       });
     return () => {
       active = false;
     };
-  }, [fogMode, fogTeam, fogMapName, side, fogClockWindow, fogSpot?.u, fogSpot?.v, fogSpot?.zone]);
+  }, [fogMode, fogTeam, fogMapName, side, fogClockWindow, fogSpot?.u, fogSpot?.v, fogSpot?.zone, fogRequestKey]);
 
   const replayTrails = useMemo<ReplayPlayerTrail[]>(() => {
     if (!replay) return [];
