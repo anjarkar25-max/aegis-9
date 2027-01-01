@@ -38,6 +38,11 @@ function asStr(val: unknown, fallback = ""): string {
   return typeof val === "string" && val.trim() ? val.trim() : fallback;
 }
 
+function formatClock(seconds: number): string {
+  const elapsed = Math.floor(seconds);
+  return `${Math.floor(elapsed / 60).toString().padStart(2, "0")}:${(elapsed % 60).toString().padStart(2, "0")}`;
+}
+
 function normalizePlayer(raw: PlayerDossier): ChampionPlayer {
   const rec = raw as unknown as Record<string, unknown>;
   const kills = asNum(rec.kills, 0);
@@ -101,6 +106,7 @@ function normalizePlayer(raw: PlayerDossier): ChampionPlayer {
     const gameId = asStr(h.game_id, "");
     const killsInRound = asNum(h.kill_count ?? h.kills_in_round ?? h.kills, 0);
     const sKills = asNum(h.sniper_kills ?? h.op_kills, 0);
+    const clockSeconds = asNum(h.clock_seconds, 0);
     const impactTag = asStr(h.impact_tag) || null;
     const rawWeapon = asStr(h.weapon_name ?? h.weapon);
     const missingWeapon = !rawWeapon || ["unclassified", "unknown", "none", "n/a"].includes(rawWeapon.toLowerCase());
@@ -126,7 +132,7 @@ function normalizePlayer(raw: PlayerDossier): ChampionPlayer {
       weaponName,
       weaponSource,
       tacticalSubtitle: asStr(h.tactical_subtitle) || null,
-      clockStr: asStr(h.clock_str) || null,
+      clockStr: clockSeconds > 0 ? asStr(h.clock_str) || formatClock(clockSeconds) : null,
       highlightNote: asStr(h.highlight_note ?? h.summary ?? h.headline) || null,
       raw: h,
     };

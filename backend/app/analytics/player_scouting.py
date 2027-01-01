@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from math import floor
 from typing import Any
@@ -126,6 +127,15 @@ def _ability_archetype(slot_key: str, ability_name: str) -> str:
     return "utility"
 
 
+def _display_ability_name(ability_name: str) -> str:
+    normalized = re.sub(r"[-_]+", " ", str(ability_name or "").strip().casefold())
+    return re.sub(
+        r"(^|[\s/])([a-z])",
+        lambda match: f"{match.group(1)}{match.group(2).upper()}",
+        normalized,
+    )
+
+
 def _timing_prior(agent_name: str, slot_key: str, ability_name: str) -> dict[str, float]:
     archetype = _ability_archetype(slot_key, ability_name)
     if archetype == "mobility":
@@ -200,7 +210,15 @@ def _ability_counter_callout(
         "utility": "Vary the setup and hold a crossfire through the cast instead of giving up the lane early.",
     }[archetype]
     source = "Sparse-sample estimate" if timing_estimated else "Observed pattern"
-    return f"{source}: {ability_name} leans {timing}; {advice}"
+    return f"{source}: {_display_ability_name(ability_name)} leans {timing}; {advice}"
+
+
+def _signature_timing_callout(ability_name: str, leading_bucket: str, share_pct: int) -> str:
+    timing_phrase = {"early": "before 00:20", "mid": "from 00:20 to 00:54", "late": "at 00:55 or later"}[leading_bucket]
+    return (
+        f"Their {_display_ability_name(ability_name)} most often leans {timing_phrase} ({share_pct}% of the displayed timing profile); "
+        "hold the punish until the cast is committed."
+    )
 
 
 def _fallback_map_callout(map_name: str) -> str | None:
@@ -792,11 +810,7 @@ def _build_ability_intel(
         }
         if signature:
             ability_name, leading_bucket, share_pct = signature
-            timing_phrase = {"early": "before 00:20", "mid": "from 00:20 to 00:54", "late": "at 00:55 or later"}[leading_bucket]
-            item["counter_callout"] = (
-                f"Their {ability_name} most often leans {timing_phrase} ({share_pct}% of the displayed timing profile); "
-                "hold the punish until the cast is committed."
-            )
+            item["counter_callout"] = _signature_timing_callout(ability_name, leading_bucket, share_pct)
         else:
             item["counter_callout"] = slot_callouts["Q"]
         result.append(item)

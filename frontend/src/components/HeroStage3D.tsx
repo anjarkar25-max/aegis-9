@@ -18,6 +18,13 @@ export interface HeroStage3DProps {
   abilityIntel?: PlayerAbilityIntel | null;
 }
 
+function formatAbilityName(abilityName: string): string {
+  return abilityName
+    .replace(/[-_]+/g, " ")
+    .toLowerCase()
+    .replace(/(^|[\s/])([a-z])/g, (_match, separator: string, letter: string) => `${separator}${letter.toUpperCase()}`);
+}
+
 function estimatedAbilityTiming(abilityName: string, slot: "Q" | "E" | "X", role: string) {
   const name = abilityName.toLowerCase();
   let archetype = "utility";
@@ -58,7 +65,7 @@ function estimatedCounterCallout(abilityName: string, archetype: string, profile
     ultimate: "Spread the crossfire and deny the ultimate's first target before challenging its follow-through.",
     utility: "Vary the setup and hold a crossfire through the cast instead of giving up the lane early.",
   };
-  return `Sparse-data model: ${abilityName} leans ${leading}; ${advice[archetype]}`;
+  return `Sparse-data model: ${formatAbilityName(abilityName)} leans ${leading}; ${advice[archetype]}`;
 }
 
 export default function HeroStage3D({
@@ -131,7 +138,9 @@ export default function HeroStage3D({
   }
 
   const counterTip =
-    kit.archetype === "wind"
+    kit.agentKey === "vyse"
+      ? "Bait the Shear wall to split the entry, then turn from the Arc Rose flash and trade as it fades."
+      : kit.archetype === "wind"
       ? "Bait dash / vertical peek with early recon before committing rifles."
       : kit.archetype === "seismic"
         ? "Play anti-flash off-angles and hold default after initial stun wave fades."

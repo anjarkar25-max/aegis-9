@@ -8,8 +8,11 @@ from fastapi.testclient import TestClient
 from backend.app.main import app
 from backend.app.analytics.player_scouting import (
     _classify_reel,
+    _ability_counter_callout,
+    _display_ability_name,
     _format_clock,
     _resolve_cast_agent,
+    _signature_timing_callout,
     _timing_bucket,
     enrich_player_scouting,
 )
@@ -109,6 +112,13 @@ def test_ability_timing_boundaries_and_clock_format() -> None:
     assert _timing_bucket(None) is None
     assert _timing_bucket(-1) is None
     assert _format_clock(44.9) == "00:44"
+
+
+def test_ability_timing_notes_format_slugs_as_title_case() -> None:
+    assert _display_ability_name("steel-garden") == "Steel Garden"
+    assert _display_ability_name("arc_rose") == "Arc Rose"
+    assert "Steel Garden" in _ability_counter_callout("steel-garden", "utility", "late", True)
+    assert "Their Arc Rose" in _signature_timing_callout("arc-rose", "early", 60)
 
 
 def test_cast_agent_resolution_requires_unambiguous_metadata() -> None:

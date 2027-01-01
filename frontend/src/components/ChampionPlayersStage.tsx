@@ -1379,7 +1379,7 @@ export default function ChampionPlayersStage({
                 }}
                 type="button"
               >
-                {tm}
+                {tm.replace(/\s*\(\d+\)$/, "")}
               </button>
             ))}
           </div>

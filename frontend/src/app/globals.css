@@ -9631,15 +9631,17 @@ body.aegis-replay-live [data-aegis-replay-dock="true"],
 }
 
 .champ-reel-bottom small {
-  display: block;
   max-width: 245px;
   overflow: hidden;
   color: #cbd5e1;
   font-family: var(--font-mono);
   font-size: 7px;
-  line-height: 1.25;
+  line-height: 1.45;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
 }
 
 .champ-vs-header {
@@ -10296,8 +10298,54 @@ body.aegis-replay-live [data-aegis-replay-dock="true"],
 }
 
 .bhs-counter-popover {
-  margin: 0 8px 3px;
-  padding: 6px 7px;
+  flex: 0 0 auto;
+  align-self: stretch;
+  min-height: max-content;
+  overflow: visible;
+  margin: 0 8px 10px;
+  padding: 8px 9px;
+}
+
+.bhs-counter-copy {
+  min-height: 0;
+}
+
+.bhs-timing-row {
+  color: #e2e8f0;
+  font-size: 8px;
+  line-height: 1.4;
+}
+
+.bhs-timing-row small {
+  color: #a8b7c9;
+  font-size: 7px;
+}
+
+.bhs-counter-callout {
+  line-height: 1.45;
+}
+
+.bhs-counter-sample {
+  display: block;
+  color: #a8b7c9;
+  font-size: 7px;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.bhs-dock {
+  flex-shrink: 0;
+}
+
+.champ-reel-bottom > div > span {
+  display: -webkit-box;
+  overflow: hidden;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 /* Compact bottom roster: 26px controls, 46px cards, and a 4px scroll rail. */
