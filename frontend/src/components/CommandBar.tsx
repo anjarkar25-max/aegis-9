@@ -15,6 +15,7 @@ import {
 import { findMapAsset } from "@/lib/assets";
 import { playSfx } from "@/lib/sfx";
 import RoundEvidenceChips from "@/components/RoundEvidence";
+import VerificationAuditStrip from "@/components/VerificationAuditStrip";
 
 interface CommandBarProps {
   teams: string[];
@@ -681,7 +682,7 @@ export default function CommandBar({
                 <span className={`ai-engine-pill${aiResult.engine.startsWith("gemini") ? " gemini" : ""}`}>
                   {aiResult.engine.startsWith("gemini")
                     ? `✦ ${aiResult.engine.toUpperCase()} · GROUNDED`
-                    : "⚡ SQLITE STRATEGIST · 0% HALLUCINATION"}
+                    : "⚡ SQLITE STRATEGIST · AUDITED"}
                 </span>
                 <strong style={{ fontFamily: "var(--font-display)", fontSize: 15, letterSpacing: "0.03em", color: "#ece8e1" }}>
                   {aiResult.headline}
@@ -716,6 +717,7 @@ export default function CommandBar({
                 ))}
               </ul>
             )}
+            <VerificationAuditStrip verification={aiResult.verification} />
             <div className="answer-meta">
               <span>{aiResult.sample_rounds}R · {aiResult.sample_matches}M</span>
               <span className={`confidence-tag confidence-${aiResult.confidence_label}`}>
