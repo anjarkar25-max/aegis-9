@@ -1348,8 +1348,10 @@ useEffect(() => {
                 onToggleHeatmap={() => setShowHeatmap((v) => !v)}
                 view25D={view25D}
                 onToggle25D={() => setView25D((v) => !v)}
+                onEnableFog2D={() => setView25D(false)}
                 selectedTeam={selectedTeam}
                 opponentTeam={opponentTeam}
+                scoutingTeam={activeMatchupData ? opponentTeam : selectedTeam}
                 side={side}
                 theaterMode={theaterMode}
                 utilityData={utilityData}

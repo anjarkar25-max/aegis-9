@@ -34,6 +34,7 @@ from backend.app.analytics.brief_engine import (
     get_round_replay,
 )
 from backend.app.analytics.backtest_engine import run_held_out_backtest
+from backend.app.analytics.fog_of_war import predict_unseen_teammates
 from backend.app.analytics.matchup_engine import (
     get_matchup_collision,
     list_featured_matchups,
@@ -180,6 +181,26 @@ def analytics_backtest(
 ) -> dict[str, Any]:
     try:
         return run_held_out_backtest(get_store(), team, map_name, half_life_days)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/analytics/fog-of-war")
+def analytics_fog_of_war(
+    team: str = Query(..., min_length=1),
+    map_name: str = Query(..., min_length=1),
+    side: str = "all",
+    spotted_u: float | None = None,
+    spotted_v: float | None = None,
+    spotted_zone: str | None = None,
+    clock_window: str = "early",
+    half_life_days: float = Query(default=45.0, gt=0.0),
+) -> dict[str, Any]:
+    try:
+        return predict_unseen_teammates(
+            get_store(), team, map_name, side, spotted_u, spotted_v,
+            spotted_zone, clock_window, half_life_days,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

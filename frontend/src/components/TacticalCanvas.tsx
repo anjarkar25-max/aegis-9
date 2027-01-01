@@ -5,7 +5,10 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEven
 import {
   postCritiqueStrat,
   postExplainRound,
+  fetchFogOfWar,
   type SideFilter,
+  type FogClockWindow,
+  type FogOfWarResponse,
   type StratCritiqueResponse,
   type CastToAimVector,
   type MapInfo,
@@ -46,6 +49,7 @@ interface TacticalCanvasProps {
   onClearReplay?: () => void;
   selectedTeam?: string;
   opponentTeam?: string;
+  scoutingTeam?: string;
   side?: SideFilter;
   theaterMode?: boolean;
   onToggleTheater?: () => void;
@@ -55,6 +59,7 @@ interface TacticalCanvasProps {
   onToggleHeatmap?: () => void;
   emptyMapHint?: EmptyMapHint | null;
   onSelectMap?: (mapName: string) => void;
+  onEnableFog2D?: () => void;
 }
 
 interface MapRect {
@@ -759,6 +764,7 @@ export default function TacticalCanvas({
   onClearReplay,
   selectedTeam = "",
   opponentTeam = "",
+  scoutingTeam,
   side = "all",
   theaterMode = false,
   onToggleTheater,
@@ -768,6 +774,7 @@ export default function TacticalCanvas({
   onToggleHeatmap,
   emptyMapHint = null,
   onSelectMap,
+  onEnableFog2D,
 }: TacticalCanvasProps) {
   useEffect(() => {
     document.body.classList.toggle("aegis-replay-live", Boolean(replay));
@@ -778,6 +785,15 @@ export default function TacticalCanvas({
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const holoCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [fogMode, setFogMode] = useState(false);
+  const [fogClockWindow, setFogClockWindow] = useState<FogClockWindow>("early");
+  const [fogSpot, setFogSpot] = useState<{ u: number; v: number; zone?: string } | null>(null);
+  const [fogIntel, setFogIntel] = useState<FogOfWarResponse | null>(null);
+  const [fogLoading, setFogLoading] = useState(false);
+  const [fogError, setFogError] = useState<string | null>(null);
+  const fogModeRef = useRef(false);
+  const fogSpotRef = useRef<{ u: number; v: number; zone?: string } | null>(null);
+  const fogIntelRef = useRef<FogOfWarResponse | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const [recording, setRecording] = useState(false);
   const [voiceCast, setVoiceCast] = useState(false);
@@ -826,6 +842,34 @@ export default function TacticalCanvas({
     playSfx("tick");
     if (onToggleHeatmap) onToggleHeatmap();
     else setLocalShowHeatmap((v) => !v);
+  };
+  const toggleFogMode = () => {
+    if (view25D && fogMode) {
+      if (onEnableFog2D) onEnableFog2D();
+      else if (onToggle25D) onToggle25D();
+      else setLocalView25D(false);
+      setTelestratorTool("off");
+      setHoverCard(null);
+      return;
+    }
+    const next = !fogMode;
+    if (next) {
+      if (view25D) {
+        if (onEnableFog2D) onEnableFog2D();
+        else if (onToggle25D) onToggle25D();
+        else setLocalView25D(false);
+      }
+      setTelestratorTool("off");
+      setFogSpot(null);
+    } else {
+      setFogSpot(null);
+      setTelestratorTool("off");
+    }
+    setFogIntel(null);
+    setFogError(null);
+    setFogMode(next);
+    setHoverCard(null);
+    playSfx("radar");
   };
 
   const [holoAngles, setHoloAngles] = useState({ rx: 43, rz: -6 });
@@ -883,6 +927,57 @@ export default function TacticalCanvas({
   const playing = Boolean(replayKey) && (playback.key === replayKey ? playback.playing : true);
   const imageFailed = !mapInfo?.display_image_url ||
     (imageStatus.url === mapInfo.display_image_url && imageStatus.failed);
+  const fogTeam = (scoutingTeam?.trim() || opponentTeam.trim() || selectedTeam.trim()).trim();
+  const fogMapName = mapInfo?.name ?? "";
+
+  useEffect(() => {
+    fogModeRef.current = fogMode;
+    fogSpotRef.current = fogSpot;
+    fogIntelRef.current = fogIntel;
+  }, [fogMode, fogSpot, fogIntel]);
+
+  useEffect(() => {
+    setFogSpot(null);
+    setFogIntel(null);
+    setFogError(null);
+  }, [fogTeam, fogMapName, side]);
+
+  useEffect(() => {
+    if (!fogMode || !fogMapName || !fogTeam) {
+      setFogIntel(null);
+      setFogError(null);
+      setFogLoading(false);
+      return;
+    }
+    let active = true;
+    setFogLoading(true);
+    setFogError(null);
+    void fetchFogOfWar({
+      team: fogTeam,
+      mapName: fogMapName,
+      side,
+      spottedU: fogSpot?.u,
+      spottedV: fogSpot?.v,
+      spottedZone: fogSpot?.zone,
+      clockWindow: fogClockWindow,
+    })
+      .then((response) => {
+        if (!active) return;
+        setFogIntel(response);
+        setFogError(null);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setFogIntel(null);
+        setFogError(error instanceof Error ? error.message : "Unable to load Fog-of-War evidence.");
+      })
+      .finally(() => {
+        if (active) setFogLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [fogMode, fogTeam, fogMapName, side, fogClockWindow, fogSpot?.u, fogSpot?.v, fogSpot?.zone]);
 
   const replayTrails = useMemo<ReplayPlayerTrail[]>(() => {
     if (!replay) return [];
@@ -2133,6 +2228,95 @@ export default function TacticalCanvas({
         drawTelestratorStroke(context, draftStrokeRef.current, rect, now);
       }
 
+      const fogSpotPosition = fogSpotRef.current;
+      if (fogModeRef.current && fogSpotPosition) {
+        const fogData = fogIntelRef.current;
+        const spotX = rect.x + fogSpotPosition.u * rect.width;
+        const spotY = rect.y + fogSpotPosition.v * rect.height;
+        const predictions = fogData?.predicted_teammates.slice(0, 3) ?? [];
+        if (fogData?.lurk_alert && !predictions.some((item) => item.zone === fogData.lurk_alert?.zone)) {
+          predictions.push(fogData.lurk_alert);
+        }
+        for (const [index, prediction] of predictions.entries()) {
+          const x = rect.x + prediction.u * rect.width;
+          const y = rect.y + prediction.v * rect.height;
+          const isLurk = fogData?.lurk_alert?.zone === prediction.zone;
+          const color = isLurk ? "#F59E0B" : index === 0 ? "#34D399" : "#00D8FF";
+          const radius = 15 + Math.min(100, Math.max(0, prediction.probability_pct)) * 0.13;
+          context.save();
+          context.strokeStyle = `${color}bb`;
+          context.lineWidth = 1.4;
+          context.setLineDash([5, 5]);
+          context.beginPath();
+          context.moveTo(spotX, spotY);
+          context.lineTo(x, y);
+          context.stroke();
+          context.setLineDash([]);
+          context.shadowColor = color;
+          context.shadowBlur = 12;
+          context.fillStyle = `${color}22`;
+          context.beginPath();
+          context.arc(x, y, radius, 0, Math.PI * 2);
+          context.fill();
+          context.strokeStyle = color;
+          context.lineWidth = 2;
+          context.beginPath();
+          context.arc(x, y, radius, 0, Math.PI * 2);
+          context.stroke();
+          const badge = `${isLurk ? "LURK · " : ""}${prediction.zone.toUpperCase()} · ${Math.round(prediction.probability_pct)}%`;
+          context.font = "bold 8px ui-monospace, monospace";
+          const badgeWidth = Math.min(220, context.measureText(badge).width + 12);
+          const badgeX = Math.max(rect.x, Math.min(rect.x + rect.width - badgeWidth, x - badgeWidth / 2));
+          const badgeY = Math.max(rect.y + 3, y - radius - 19);
+          context.fillStyle = "rgba(5, 9, 18, 0.94)";
+          context.strokeStyle = `${color}cc`;
+          context.lineWidth = 1;
+          context.beginPath();
+          context.roundRect(badgeX, badgeY, badgeWidth, 16, 3);
+          context.fill();
+          context.stroke();
+          context.fillStyle = isLurk ? "#FDE68A" : "#E2F8FF";
+          context.textAlign = "center";
+          context.textBaseline = "middle";
+          context.fillText(badge, badgeX + badgeWidth / 2, badgeY + 8, badgeWidth - 8);
+          context.restore();
+        }
+
+        const pulse = (now % 1300) / 1300;
+        context.save();
+        context.strokeStyle = "#FF4655";
+        context.lineWidth = 2;
+        context.shadowColor = "#FF4655";
+        context.shadowBlur = 14;
+        context.globalAlpha = 1 - pulse;
+        context.beginPath();
+        context.arc(spotX, spotY, 8 + pulse * 18, 0, Math.PI * 2);
+        context.stroke();
+        context.globalAlpha = 1;
+        context.fillStyle = "rgba(40, 8, 15, 0.96)";
+        context.beginPath();
+        context.arc(spotX, spotY, 7, 0, Math.PI * 2);
+        context.fill();
+        context.strokeStyle = "#FF4655";
+        context.stroke();
+        const spotLabel = `SPOTTED: ${(fogData?.spotted.zone || "ZONE LOCK").toUpperCase()}`;
+        context.font = "bold 8px ui-monospace, monospace";
+        const labelWidth = Math.min(220, context.measureText(spotLabel).width + 12);
+        const labelX = Math.max(rect.x, Math.min(rect.x + rect.width - labelWidth, spotX - labelWidth / 2));
+        const labelY = Math.max(rect.y + 3, spotY - 30);
+        context.fillStyle = "rgba(34, 7, 13, 0.96)";
+        context.strokeStyle = "rgba(255, 70, 85, 0.9)";
+        context.beginPath();
+        context.roundRect(labelX, labelY, labelWidth, 16, 3);
+        context.fill();
+        context.stroke();
+        context.fillStyle = "#FFE4E6";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(spotLabel, labelX + labelWidth / 2, labelY + 8, labelWidth - 8);
+        context.restore();
+      }
+
       const cursor = cursorUvRef.current;
       if (cursor.active && !state.replay) {
         const hudText = `UV ${cursor.u.toFixed(3)} · ${cursor.v.toFixed(3)}${state.view25D ? " · 3D HOLO ARENA" : ""}${spotlight ? ` · LOCK ${spotlight.toUpperCase()}` : ""}`;
@@ -2202,6 +2386,7 @@ export default function TacticalCanvas({
   }
 
   function handlePointerDown(event: PointerEvent<HTMLCanvasElement>) {
+    if (fogMode) return;
     if (telestratorTool === "off") {
       if (view25D) {
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -2248,6 +2433,11 @@ export default function TacticalCanvas({
     const coords = screenToMapUv(event);
     cursorUvRef.current = { u: coords.u, v: coords.v, active: coords.inside };
 
+    if (fogMode) {
+      setHoverCard(null);
+      return;
+    }
+
     if (drawingRef.current && draftStrokeRef.current) {
       if (draftStrokeRef.current.tool === "arrow") {
         draftStrokeRef.current.points[1] = { u: coords.u, v: coords.v };
@@ -2290,6 +2480,16 @@ export default function TacticalCanvas({
   }
 
   function handleCanvasClick(event: MouseEvent<HTMLCanvasElement>) {
+    if (fogMode) {
+      const coordinates = screenToMapUv(event);
+      if (!coordinates.inside) return;
+      setFogSpot({ u: coordinates.u, v: coordinates.v });
+      setFogIntel(null);
+      setFogError(null);
+      setHoverCard(null);
+      playSfx("radar");
+      return;
+    }
     if (telestratorTool !== "off") return;
     if (orbitDragRef.current.moved) {
       orbitDragRef.current.moved = false;
@@ -2686,6 +2886,17 @@ export default function TacticalCanvas({
           </h2>
         </div>
         <div className="canvas-heading-meta">
+          {view25D && (
+            <button
+              aria-pressed={fogMode}
+              className={`layer-toggle${fogMode ? " selected" : ""}`}
+              onClick={toggleFogMode}
+              title="Switch to the calibrated 2D map and spot an enemy position"
+              type="button"
+            >
+              ◎ FOG-OF-WAR · 2D
+            </button>
+          )}
           <button
             aria-pressed={view25D}
             className={`holo-toggle-btn${view25D ? " active" : ""}`}
@@ -2788,6 +2999,17 @@ export default function TacticalCanvas({
 
       <div className="canvas-toolbar" style={{ gap: 5 }}>
         <span className="layer-caption">TELESTRATOR 2.0</span>
+        {!view25D && (
+          <button
+            aria-pressed={fogMode}
+            className={`layer-toggle fog-mode-toggle${fogMode ? " selected" : ""}`}
+            onClick={toggleFogMode}
+            title="Click the map to spot a position and query historical teammate co-occurrence"
+            type="button"
+          >
+            ◎ FOG-OF-WAR{fogMode ? " ON" : ""}
+          </button>
+        )}
         <button
           aria-pressed={telestratorTool === "pen"}
           className={`layer-toggle${telestratorTool === "pen" ? " selected" : ""}`}
@@ -2981,18 +3203,128 @@ export default function TacticalCanvas({
             role="img"
             style={{
               cursor:
-                telestratorTool !== "off"
+                fogMode || telestratorTool !== "off"
                   ? "crosshair"
                   : view25D
                     ? isOrbiting
                       ? "grabbing"
                       : "grab"
                     : "default",
-              touchAction: telestratorTool !== "off" || view25D ? "none" : "auto",
+              touchAction: fogMode || telestratorTool !== "off" || view25D ? "none" : "auto",
             }}
           />
         </div>
         </div>
+
+        {fogMode && !view25D && (
+          <aside className="fog-intel-card" aria-label="Fog-of-War historical teammate intelligence">
+            <header className="fog-intel-head">
+              <div>
+                <span className="fog-intel-kicker">AEGIS-9 // CONDITIONAL READ</span>
+                <strong>FOG-OF-WAR <i>·</i> {fogTeam || "TEAM PENDING"}</strong>
+              </div>
+              <button aria-label="Close Fog-of-War mode" onClick={toggleFogMode} type="button">×</button>
+            </header>
+            <div className="fog-clock-pills" aria-label="Select round clock window">
+              {([
+                ["early", "EARLY 0–35s"],
+                ["mid", "MID 35–70s"],
+                ["all", "ALL"],
+              ] as const).map(([windowName, label]) => (
+                <button
+                  aria-pressed={fogClockWindow === windowName}
+                  className={fogClockWindow === windowName ? "active" : ""}
+                  key={windowName}
+                  onClick={() => setFogClockWindow(windowName)}
+                  type="button"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {fogIntel?.available_hot_zones.length ? (
+              <div className="fog-hot-zones">
+                <span>QUICK-SPOT · OBSERVED HOT ZONES</span>
+                <div>
+                  {fogIntel.available_hot_zones.map((zone) => (
+                    <button
+                      key={zone.zone}
+                      onClick={() => {
+                        setFogSpot({ u: zone.u, v: zone.v, zone: zone.zone });
+                        setFogIntel(null);
+                      }}
+                      type="button"
+                    >
+                      {zone.zone} <small>{zone.round_count}R</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            <div className="fog-intel-status" role="status">
+              {fogLoading ? "INDEXING ROUND CO-OCCURRENCE…" : fogError ? `TELEMETRY ERROR · ${fogError}` : fogSpot
+                ? `${fogIntel?.spotted.zone ? `SPOTTED: ${fogIntel.spotted.zone}` : "SPOT LOCKED"} · ${fogIntel?.spotted.matched_rounds ?? 0}/${fogIntel?.spotted.total_scoped_rounds ?? 0} ROUNDS`
+                : "CLICK THE MAP OR SELECT AN OBSERVED HOT ZONE"}
+            </div>
+            {fogSpot && fogIntel && fogIntel.predicted_teammates.length > 0 && (
+              <div className="fog-prediction-list">
+                <div className="fog-prediction-title">
+                  <strong>UNSEEN TEAMMATE ZONES</strong>
+                  <span>{fogIntel.status === "sparse" ? "SMALL SAMPLE" : "HISTORICAL CO-OCCURRENCE"}</span>
+                </div>
+                {fogIntel.predicted_teammates.slice(0, 3).map((prediction) => {
+                  const isLurk = fogIntel.lurk_alert?.zone === prediction.zone;
+                  const topPlayer = prediction.top_players[0];
+                  return (
+                    <article className={`fog-prediction${isLurk ? " lurk" : ""}`} key={prediction.zone}>
+                      <div className="fog-prediction-row">
+                        <strong>{prediction.zone}</strong>
+                        <b>{Math.round(prediction.probability_pct)}%</b>
+                      </div>
+                      <div className="fog-probability-track">
+                        <i style={{ width: `${Math.min(100, Math.max(0, prediction.probability_pct))}%` }} />
+                      </div>
+                      <div className="fog-prediction-meta">
+                        <span>{topPlayer ? `${topPlayer.player}${topPlayer.agent ? ` · ${topPlayer.agent}` : ""}` : "PLAYER NOT IDENTIFIED"}</span>
+                        <span>{prediction.matched_rounds}/{fogIntel.spotted.matched_rounds} ROUNDS</span>
+                      </div>
+                      {prediction.evidence_rounds.length > 0 && (
+                        <div className="fog-proof-pills" aria-label={`Round proofs for ${prediction.zone}`}>
+                          {prediction.evidence_rounds.map((proof) => (
+                            <button
+                              key={`${proof.series_id}-${proof.map_name}-${proof.round_number}`}
+                              onClick={() => onEvidenceSelect(proof)}
+                              title={`Open ${proof.map_name} round ${proof.round_number}`}
+                              type="button"
+                            >
+                              R{proof.round_number}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+            {fogSpot && fogIntel && fogIntel.predicted_teammates.length === 0 && (
+              <div className="fog-empty-result">
+                NO MATCHED ROUND EVIDENCE FOR THIS SPOT · TRY AN OBSERVED HOT ZONE OR ANOTHER CLOCK WINDOW
+              </div>
+            )}
+            {fogIntel?.lurk_alert && (
+              <div className="fog-lurk-alert">
+                <strong>⚠ FLANK / LURK ALERT</strong>
+                <span>{fogIntel.lurk_alert.zone} · {Math.round(fogIntel.lurk_alert.probability_pct)}% weighted co-occurrence</span>
+              </div>
+            )}
+            {fogIntel && (
+              <small className="fog-provenance-note">
+                Historical same-round evidence; not live positions. {fogIntel.spotted.small_sample_warning ? "Small sample: interpret cautiously." : "Round proofs are clickable."}
+              </small>
+            )}
+          </aside>
+        )}
 
         {/* Interactive 2.5D Orbit HUD */}
         {view25D && !replay && (

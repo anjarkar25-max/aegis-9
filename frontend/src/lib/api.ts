@@ -987,6 +987,80 @@ export interface BacktestResponse {
   reason?: string;
 }
 
+export type FogClockWindow = "early" | "mid" | "late" | "all";
+
+export interface FogZoneEvidence {
+  series_id: string;
+  map_name: string;
+  round_number: number;
+}
+
+export interface FogPlayerEvidence {
+  player: string;
+  agent: string | null;
+  count: number;
+}
+
+export interface FogPredictedZone {
+  zone: string;
+  u: number;
+  v: number;
+  probability_pct: number;
+  raw_probability_pct: number;
+  matched_rounds: number;
+  top_players: FogPlayerEvidence[];
+  evidence_rounds: FogZoneEvidence[];
+}
+
+export interface FogHotZone {
+  zone: string;
+  u: number;
+  v: number;
+  round_count: number;
+}
+
+export interface FogOfWarResponse {
+  status: "ok" | "sparse" | "no_matches";
+  team: string;
+  map_name: string;
+  side: SideFilter;
+  clock_window: FogClockWindow;
+  spotted: {
+    zone: string | null;
+    u: number | null;
+    v: number | null;
+    matched_rounds: number;
+    total_scoped_rounds: number;
+    small_sample_warning: boolean;
+  };
+  predicted_teammates: FogPredictedZone[];
+  lurk_alert: FogPredictedZone | null;
+  available_hot_zones: FogHotZone[];
+}
+
+export function fetchFogOfWar(params: {
+  team: string;
+  mapName: string;
+  side?: SideFilter;
+  spottedU?: number | null;
+  spottedV?: number | null;
+  spottedZone?: string | null;
+  clockWindow?: FogClockWindow;
+  halfLifeDays?: number;
+}): Promise<FogOfWarResponse> {
+  const query = new URLSearchParams({
+    team: params.team,
+    map_name: params.mapName,
+    side: params.side ?? "all",
+    clock_window: params.clockWindow ?? "early",
+    half_life_days: String(params.halfLifeDays ?? 45),
+  });
+  if (params.spottedU != null) query.set("spotted_u", String(params.spottedU));
+  if (params.spottedV != null) query.set("spotted_v", String(params.spottedV));
+  if (params.spottedZone) query.set("spotted_zone", params.spottedZone);
+  return requestJson(`/api/analytics/fog-of-war?${query.toString()}`);
+}
+
 export function fetchBacktest(
   team: string,
   mapName: string,
